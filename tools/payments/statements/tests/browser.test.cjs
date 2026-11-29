@@ -305,3 +305,69 @@ test('To collect is the default, carries prior shares, deducts payments and keep
   await page.screenshot({path:`/private/tmp/statement-collect-${width}.png`,fullPage:true});await page.close();
  }}finally{await browser.close();}
 });
+
+test('older activity links open the full review after sign-in and preserve the selected view',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const oldToken='c'.repeat(43), url='http://localhost/tools/payments/statements/';
+  for(const width of [1280,390]){
+   const page=await browser.newPage({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.addInitScript(()=>{
+    const session={id:'owner',getToken:async()=> 'mock-owner-token'};
+    window.Clerk={
+     session:sessionStorage.getItem('signed-in')?session:null,
+     load:async()=>{},addListener(listener){this.listener=listener;},unmountSignIn(){},
+     mountSignIn(node,options){
+      const signIn=document.createElement('button');
+      signIn.textContent='Test sign-in';
+      signIn.onclick=()=>{
+       if(options.forceRedirectUrl!==location.href) throw Error('Sign-in lost its destination');
+       sessionStorage.setItem('signed-in','yes');
+       this.session=session;this.listener({session});
+      };
+      node.replaceChildren(signIn);
+     },
+    };
+   });
+   await page.route('**/*',async route=>{
+    const req=route.request(), requestUrl=new URL(req.url());
+    if(requestUrl.hostname==='localhost'){
+     const file=requestUrl.pathname.endsWith('/')?'index.html':path.basename(requestUrl.pathname);
+     if(file.endsWith('.svg'))return route.abort();
+     const relative=requestUrl.pathname.includes('/assets/')?path.join(root,'../../../',requestUrl.pathname.slice(requestUrl.pathname.indexOf('/assets/')+1)):path.join(root,file);
+     return route.fulfill({body:await fs.readFile(relative),contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html'});
+    }
+    if(requestUrl.hostname.startsWith('clerk.'))return route.fulfill({body:'',contentType:'text/javascript'});
+    if(requestUrl.hostname.endsWith('.convex.cloud')){
+     const {path:endpoint,args}=req.postDataJSON();
+     let value;
+     if(endpoint.endsWith(':replacement')){
+      assert.equal(req.headers().authorization,'Bearer mock-owner-token');
+      assert.equal(args.token,oldToken);
+      value={token};
+     }else value=args.token===oldToken?{replaced:true}:fixture();
+     return route.fulfill({json:{status:'success',value}});
+    }
+    return route.abort();
+   });
+   const params='&view=all&sort=oldest&totals=charges';
+   await page.goto(url+'#'+oldToken+params);
+   await page.getByRole('button',{name:'Test sign-in'}).waitFor();
+   assert.equal(await page.locator('.row').count(),0);
+   await page.getByRole('button',{name:'Test sign-in'}).click();
+   await page.waitForURL(url+'#'+token+params);
+   await page.locator('.row').first().waitFor();
+   assert.equal(await page.locator('#totals-title').textContent(),'Purchase history');
+   await page.reload();
+   assert.equal(await page.locator('.row').first().getAttribute('data-id'),'1');
+   await page.locator('#balances-view').click();
+   await page.goBack();
+   assert.equal(await page.locator('#totals-title').textContent(),'Purchase history');
+   await page.goForward();
+   assert.match(await page.locator('#totals-title').textContent(),/To collect/);
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
+ }finally{await browser.close();}
+});

@@ -86,3 +86,28 @@ test('ignore and restore persist separately from allocations and reject stale, r
  await f.run('saveView',{token,view:{filter:'ignored',search:''}});assert.equal((await f.run('view',{token})).view.filter,'ignored');
  f.tables.paymentStatements[0].enabled=false;await assert.rejects(f.run('save',{...assign,expectedVersion:3,ignored:true}),/unavailable/);
 });
+
+test('a replaced activity link requires sign-in and rejects old edits and source requests',async()=>{
+ const f=fixture({email:'owner@example.com',emailVerified:true});
+ const [source,target]=f.tables.paymentStatements;
+ source.sourceType='csv';
+ target.sourceType='pdf';
+ const args={sourceId:'s1',targetId:'s2',sourceVersions:[{id:'r1',version:0},{id:'r2',version:0}]};
+ await assert.rejects(f.run('replaceReview',args),/cannot be linked/);
+ target.owner=source.owner;
+ await assert.rejects(f.run('replaceReview',{...args,sourceVersions:[]}),/changed/);
+ await f.run('replaceReview',args);
+ await f.run('replaceReview',args);
+ assert.equal(JSON.stringify(await f.run('review',{token})),JSON.stringify({replaced:true}));
+ assert.equal((await f.run('replacement',{token})).token,otherToken);
+ assert.equal((await f.run('list')).find(row=>row._id==='s1').replaced,true);
+ await assert.rejects(f.run('save',assign),/unavailable/);
+ await assert.rejects(f.run('source',{token}),/unavailable/);
+ await assert.rejects(f.run('view',{token}),/unavailable/);
+ const noAuth=fixture();
+ noAuth.tables.paymentStatements[0].replacedBy='s2';
+ await assert.rejects(noAuth.run('replacement',{token}),/not authorized/);
+ target.enabled=false;
+ await assert.rejects(f.run('replacement',{token}),/unavailable/);
+ assert.equal(f.tables.paymentStatementRows[0].version,0);
+});

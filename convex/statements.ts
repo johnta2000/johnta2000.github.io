@@ -5,16 +5,43 @@ import { authorized } from './cardPayments';
 import { allocation, statementRow, statementView } from './statementTables';
 
 const money = (n: number) => Number.isSafeInteger(n) && Math.abs(n) <= 100000000;
-async function access(ctx: QueryCtx | MutationCtx, token: string) {
+async function access(ctx: QueryCtx | MutationCtx, token: string, allowReplacement = false) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw Error('This statement link is unavailable.');
   const statement = await ctx.db.query('paymentStatements').withIndex('by_token', q => q.eq('token', token)).unique();
-  if (!statement?.enabled) throw Error('This statement link is unavailable.');
+  if (!statement?.enabled || (statement.replacedBy && !allowReplacement)) throw Error('This statement link is unavailable.');
   return statement;
 }
 export const review = query({ args: { token: v.string() }, handler: async (ctx, { token }) => {
-  const s = await access(ctx, token);
+  const s = await access(ctx, token, true);
+  if (s.replacedBy) return { replaced: true };
   const rows = await ctx.db.query('paymentStatementRows').withIndex('by_statement', q => q.eq('statementId', s._id)).collect();
   return { title: s.title, period: s.period, sourceType: s.sourceType || 'pdf', sourceName: s.sourceName || 'statement.pdf', dueDate: s.dueDate, balanceCents: s.balanceCents, view: { filter: s.view?.filter === 'auto' ? 'unassigned' : s.view?.filter ?? 'unassigned', search: s.view?.search ?? '' }, viewVersion: s.viewVersion ?? 0, rows: rows.sort((a,b) => a.order-b.order).map(({ statementId, _creationTime, ...r }) => r) };
+} });
+export const replacement = query({ args: { token: v.string() }, handler: async (ctx,{token}) => {
+  const user = await authorized(ctx);
+  const source = await access(ctx,token,true);
+  if (source.owner !== user.workspaceOwner || !source.replacedBy) throw Error('This statement link is unavailable.');
+  const target = await ctx.db.get(source.replacedBy);
+  if (!target?.enabled || target.owner !== source.owner || target.replacedBy) throw Error('This statement link is unavailable.');
+  return {token:target.token};
+} });
+export const replaceReview = internalMutation({ args: {
+  sourceId: v.id('paymentStatements'),
+  targetId: v.id('paymentStatements'),
+  sourceVersions: v.array(v.object({id:v.id('paymentStatementRows'),version:v.number()})),
+}, handler: async (ctx,{sourceId,targetId,sourceVersions}) => {
+  const source = await ctx.db.get(sourceId);
+  const target = await ctx.db.get(targetId);
+  if (!source?.enabled || source.sourceType !== 'csv' || !target?.enabled || target.sourceType === 'csv' ||
+      source.owner !== target.owner || target.replacedBy || (source.replacedBy && source.replacedBy !== targetId)) {
+    throw Error('The reviews cannot be linked.');
+  }
+  const rows = await ctx.db.query('paymentStatementRows').withIndex('by_statement',q=>q.eq('statementId',sourceId)).collect();
+  const versions = new Map(sourceVersions.map(row=>[row.id,row.version]));
+  if (versions.size !== rows.length || rows.some(row=>versions.get(row._id)!==row.version)) {
+    throw Error('The activity split changed. Check its assignments before linking the reviews.');
+  }
+  await ctx.db.patch(sourceId,{replacedBy:targetId});
 } });
 export const view = query({ args: { token: v.string() }, handler: async (ctx, { token }) => {
   const s = await access(ctx, token);
@@ -46,7 +73,7 @@ export const source = internalQuery({ args: { token: v.string() }, handler: asyn
 export const list = query({ args: {}, handler: async ctx => {
   const user = await authorized(ctx);
   const statements = await ctx.db.query('paymentStatements').withIndex('by_owner', q => q.eq('owner',user.workspaceOwner)).collect();
-  return statements.sort((a,b) => b.createdAt-a.createdAt).map(({ _id, title, period, token, enabled }) => ({ _id, title, period, token, enabled }));
+  return statements.sort((a,b) => b.createdAt-a.createdAt).map(({ _id, title, period, token, enabled, replacedBy }) => ({ _id, title, period, token, enabled, replaced: !!replacedBy }));
 } });
 export const revoke = mutation({ args: { id: v.id('paymentStatements') }, handler: async (ctx,{id}) => {
   const user = await authorized(ctx), s = await ctx.db.get(id);

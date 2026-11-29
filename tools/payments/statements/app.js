@@ -3,6 +3,7 @@
 const API='https://rapid-shark-565.convex.cloud', FILE='https://rapid-shark-565.convex.site/statement-pdf';
 const $=id=>document.getElementById(id), people=['parents','john','jevin','other'];
 const token=location.hash.slice(1).split('&')[0], pending=new Map(), expandedRows=new Set(), failures=new Map(), needsRefresh=new Set();
+let openingReplacement=false;
 const pdfHome=$('pdf-panel').parentElement;
 let data=null,filter='unassigned',editing=null,pdfUrl=null,pdfLoading=null,request=0,saveWarning='',managerEpoch=0,sharedViewVersion=null,viewSaving=false,desiredView=null,viewRevision=0,viewTimer=null,viewRetryDelay=1000,viewReading=false;
 const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -149,7 +150,7 @@ function updateRow(r){
 }
 
 function clearReview(){++request;for(const entry of pending.values())entry.resolve(false);pending.clear();needsRefresh.clear();failures.clear();closePdf();data=null;sharedViewVersion=null;desiredView=null;clearTimeout(viewTimer);$('review').hidden=true;$('balance').hidden=true;$('copy-link').hidden=true;$('transactions').replaceChildren();if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;StatementPdf.reset();$('pdf-open').removeAttribute('href');$('edit-dialog').close();editing=null;}
-async function refresh(silent=false){if(pending.size||editing||viewSaving||desiredView)return;const seq=++request;try{const value=await call('query','review',{token});if(seq!==request||pending.size||editing||viewSaving||desiredView)return;const oldRows=new Map((data?.rows||[]).map(r=>[r._id,r]));const sameList=data&&data.rows.length===value.rows.length&&value.rows.every(r=>oldRows.has(r._id));value.rows=value.rows.map(r=>{const old=oldRows.get(r._id);if(old){delete old.allocation;delete old.ignored;delete old.collectionAllocation;delete old.collectionNote;Object.assign(old,r);return old;}return r;});const viewChanged=sharedViewVersion!==(value.viewVersion??0);data=value;if(viewChanged){sharedViewVersion=value.viewVersion??0;if(!linkedView||sameList){filter=normalizeFilter(value.view?.filter);if(linkedView)writeLinkView(true);}$('search').value=value.view?.search||'';}needsRefresh.clear();$('status').textContent='';syncViewControls();if(sameList&&!viewChanged&&filter==='all'&&!$('search').value){updateTotals();data.rows.forEach(updateRow);}else render();}catch(e){if(seq!==request)return;if(/unavailable/.test(e.message)){clearReview();$('status').textContent='This statement link is unavailable. Ask John for a current link.';}else if(!silent||!data){$('status').textContent='Could not load the statement. Check your connection, then reload this page.';}else{saveWarning='Could not refresh. Displaying the last loaded version.';saved();}}}
+async function refresh(silent=false){if(openingReplacement||pending.size||editing||viewSaving||desiredView)return;const seq=++request;try{const value=await call('query','review',{token});if(seq!==request||pending.size||editing||viewSaving||desiredView)return;if(value.replaced){openingReplacement=true;clearReview();void manager(true);return;}const oldRows=new Map((data?.rows||[]).map(r=>[r._id,r]));const sameList=data&&data.rows.length===value.rows.length&&value.rows.every(r=>oldRows.has(r._id));value.rows=value.rows.map(r=>{const old=oldRows.get(r._id);if(old){delete old.allocation;delete old.ignored;delete old.collectionAllocation;delete old.collectionNote;Object.assign(old,r);return old;}return r;});const viewChanged=sharedViewVersion!==(value.viewVersion??0);data=value;if(viewChanged){sharedViewVersion=value.viewVersion??0;if(!linkedView||sameList){filter=normalizeFilter(value.view?.filter);if(linkedView)writeLinkView(true);}$('search').value=value.view?.search||'';}needsRefresh.clear();$('status').textContent='';syncViewControls();if(sameList&&!viewChanged&&filter==='all'&&!$('search').value){updateTotals();data.rows.forEach(updateRow);}else render();}catch(e){if(seq!==request)return;if(/unavailable/.test(e.message)){clearReview();$('status').textContent='This statement link is unavailable. Ask John for a current link.';}else if(!silent||!data){$('status').textContent='Could not load the statement. Check your connection, then reload this page.';}else{saveWarning='Could not refresh. Displaying the last loaded version.';saved();}}}
 function allocationLabel(row){if(!row.allocation)return null;return people.find(p=>row.allocation[p]===row.amountCents&&people.filter(x=>x!==p).every(x=>(row.allocation[x]??0)===0))||'split';}
 function render(){
  $('review').hidden=false;$('balance').hidden=false;$('copy-link').hidden=false;$('title').textContent=data.title;$('period').textContent=data.period;$('balance-amount').textContent=money(data.balanceCents);$('due-date').textContent=data.dueDate?'Due '+new Date(data.dueDate+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Due date not provided';
@@ -299,12 +300,77 @@ $('reset-filter-draft').onclick=()=>{setPicker('filter-assignment','all');setPic
 $('filters-form').onsubmit=e=>{e.preventDefault();updateFilterPreview();if($('apply-filters').disabled)return;filter=$('filter-assignment').value;kindFilter=$('filter-kind').value;dateFrom=$('date-from').value;dateTo=$('date-to').value;closeFilterPanel(false);writeLinkView(true,false);renderRows();queueView();};
 $('search').oninput=()=>{if(data){renderRows();queueView(200);}};
 $('export').onclick=()=>{const cell=(value,index)=>'"'+String(value??'').replace(index===1||index===people.length+5?/^[=+@\t\r-]/:/^[=+@\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['Date','Description','Type','Amount',...people.map(title),'Unassigned','Note',data.sourceType==='csv'?'CSV row':'PDF page','Ignored amount'],...data.rows.map(r=>[r.date,r.description,r.kind,(r.amountCents/100).toFixed(2),...people.map(p=>r.allocation&&!r.ignored?((r.allocation[p]??0)/100).toFixed(2):''),r.allocation||r.ignored?'':(r.amountCents/100).toFixed(2),r.note,r.page,r.ignored?(r.amountCents/100).toFixed(2):''])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='statement-split.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-async function manager(){
- $('manager').hidden=false;$('status').textContent='Sign in to see your statement library. Shared review links open without sign-in.';
- async function script(src,attributes={}){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';Object.entries(attributes).forEach(([k,v])=>s.setAttribute(k,v));s.onload=resolve;s.onerror=reject;document.head.append(s);});}
- try{await script('https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js');await script('https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':'pk_live_Y2xlcmsuam9obi10YS5jb20k'});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});let previous=null;
- async function update({session}){if(previous===session?.id)return;previous=session?.id;const epoch=++managerEpoch;$('statement-list').replaceChildren();if(!session){$('status').textContent='Sign in to manage statement links.';window.Clerk.mountSignIn($('sign-in'));return;}window.Clerk.unmountSignIn($('sign-in'));try{let auth=await session.getToken();try{auth=await session.getToken({template:'convex'})||auth;}catch{}const statements=await call('query','list',{},auth);if(epoch!==managerEpoch)return;$('status').textContent=statements.length?'Only shared review links open without sign-in.':'No statements imported yet.';for(const s of statements){const card=el('article',undefined,'statement-card'),details=el('div');details.append(el('h2',s.title),el('p',s.period,'muted'));const actions=el('div');if(s.enabled){const a=el('a','Open review ↗','button');a.href='#'+s.token;actions.append(a);const revoke=el('button','Disable link');revoke.onclick=async()=>{if(!confirm('Disable this statement link? Everyone using it will lose access.'))return;revoke.disabled=true;try{const fresh=await session.getToken({template:'convex'}).catch(()=>session.getToken());await call('mutation','revoke',{id:s._id},fresh);previous=undefined;await update({session});}catch{$('status').textContent='Could not disable the link. Please try again.';revoke.disabled=false;}};actions.append(revoke);}else actions.append(el('span','Link disabled'));card.append(details,actions);$('statement-list').append(card);}}catch{if(epoch===managerEpoch)$('status').textContent='Sign in with an approved Payments account to see statements.';}}
- window.Clerk.addListener(update);await update({session:window.Clerk.session});
+async function manager(replacing=false){
+ $('manager').hidden=false;
+ $('status').textContent=replacing?'Sign in to open the full statement.':'Sign in to see your statement library. Shared review links open without sign-in.';
+ async function script(src,attributes={}){
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';
+   Object.entries(attributes).forEach(([k,v])=>s.setAttribute(k,v));
+   s.onload=resolve;s.onerror=reject;document.head.append(s);
+  });
+ }
+ try{
+  await script('https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js');
+  await script('https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':'pk_live_Y2xlcmsuam9obi10YS5jb20k'});
+  await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
+  let previous=null;
+  const sessionToken=async session=>{
+   const auth=await session.getToken();
+   try{return await session.getToken({template:'convex'})||auth;}catch{return auth;}
+  };
+  async function update({session}){
+   if(previous===session?.id)return;
+   previous=session?.id;
+   const epoch=++managerEpoch;
+   $('statement-list').replaceChildren();
+   if(!session){
+    $('status').textContent=replacing?'Sign in to open the full statement.':'Sign in to manage statement links.';
+    window.Clerk.mountSignIn($('sign-in'),replacing?{forceRedirectUrl:location.href}:undefined);
+    return;
+   }
+   window.Clerk.unmountSignIn($('sign-in'));
+   try{
+    const auth=await sessionToken(session);
+    if(replacing){
+     const replacement=await call('query','replacement',{token},auth);
+     if(epoch!==managerEpoch)return;
+     if(!/^[A-Za-z0-9_-]{43}$/.test(replacement.token)||replacement.token===token)throw Error('Invalid replacement.');
+     const params=linkParams();
+     location.replace(location.pathname+location.search+'#'+replacement.token+(params.size?'&'+params:''));
+     return;
+    }
+    const statements=await call('query','list',{},auth);
+    if(epoch!==managerEpoch)return;
+    $('status').textContent=statements.length?'Only shared review links open without sign-in.':'No statements imported yet.';
+    for(const s of statements){
+     const card=el('article',undefined,'statement-card'),details=el('div'),actions=el('div');
+     details.append(el('h2',s.title),el('p',s.period,'muted'));
+     if(s.enabled){
+      const a=el('a',s.replaced?'Open full statement ↗':'Open review ↗','button');
+      a.href='#'+s.token;actions.append(a);
+      const revoke=el('button','Disable link');
+      revoke.onclick=async()=>{
+       if(!confirm('Disable this statement link? Everyone using it will lose access.'))return;
+       revoke.disabled=true;
+       try{
+        await call('mutation','revoke',{id:s._id},await sessionToken(session));
+        previous=undefined;await update({session});
+       }catch{
+        $('status').textContent='Could not disable the link. Please try again.';
+        revoke.disabled=false;
+       }
+      };
+      actions.append(revoke);
+     }else actions.append(el('span','Link disabled'));
+     card.append(details,actions);$('statement-list').append(card);
+    }
+   }catch{
+    if(epoch===managerEpoch)$('status').textContent=replacing?'Could not open the full statement. Check that you are signed in with an approved Payments account and reload.':'Sign in with an approved Payments account to see statements.';
+   }
+  }
+  window.Clerk.addListener(update);
+  await update({session:window.Clerk.session});
  }catch{$('status').textContent='Could not load sign-in. Reload this page to try again.';}
 }
 window.addEventListener('hashchange',()=>{if(location.hash.slice(1).split('&')[0]!==token)location.reload();});
