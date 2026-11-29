@@ -111,3 +111,25 @@ test('a replaced activity link requires sign-in and rejects old edits and source
  await assert.rejects(f.run('replacement',{token}),/unavailable/);
  assert.equal(f.tables.paymentStatementRows[0].version,0);
 });
+
+test('later CSV payments update the review total atomically and retries are idempotent',async()=>{
+ const f=fixture();
+ const args={statementId:'s1',date:'2026-11-20',description:'Automatic payment',amountCents:-7500};
+ await assert.rejects(f.run('appendActivityPayment',args),/CSV review/);
+ f.tables.paymentStatements[0].sourceType='csv';
+ await assert.rejects(f.run('appendActivityPayment',{...args,date:'2026-02-31'}),/Invalid/);
+ await assert.rejects(f.run('appendActivityPayment',{...args,date:'2026-09-01'}),/conflict/);
+ await assert.rejects(f.run('appendActivityPayment',{...args,amountCents:7500}),/Invalid/);
+ const first=await f.run('appendActivityPayment',args);
+ const retry=await f.run('appendActivityPayment',args);
+ assert.equal(first.id,retry.id);
+ assert.equal(retry.balanceCents,-500);
+ const review=await f.run('review',{token});
+ assert.equal(review.balanceCents,-500);
+ assert.equal(review.rows.length,3);
+ assert.equal(review.rows[2].page,0);
+ assert.equal(review.rows[2].kind,'payment');
+ assert.equal(review.rows[2].allocation,undefined);
+ assert.equal(review.rows.reduce((sum,row)=>sum+row.amountCents,0),review.balanceCents);
+ assert.equal(f.tables.paymentStatements[0].storageId,'private-file');
+});

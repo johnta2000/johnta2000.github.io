@@ -371,3 +371,23 @@ test('older activity links open the full review after sign-in and preserve the s
   }
  }finally{await browser.close();}
 });
+
+test('a later payment counts in reviewed activity and has no original CSV row',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const width of [1280,390]){
+   const original=fixture();
+   const payment={_id:'later',date:'2026-11-20',description:'Automatic payment',amountCents:-7500,kind:'payment',page:0,note:'',version:0};
+   const source={...original,sourceType:'csv',sourceName:'activity.csv',dueDate:'',balanceCents:6821,rows:[...original.rows,payment]};
+   const {page,errors}=await setup(browser,width,900,source);
+   assert.equal(await page.locator('#balance-label').textContent(),'Net reviewed activity');
+   assert.equal(await page.locator('#balance-amount').textContent(),'$68.21');
+   const row=page.locator('[data-id="later"]');
+   await row.locator('summary').click();
+   await row.getByText('Added after CSV export').waitFor();
+   assert.equal(await row.locator('.source').count(),0);
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
+ }finally{await browser.close();}
+});

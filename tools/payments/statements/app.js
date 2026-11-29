@@ -99,7 +99,7 @@ function updateTotals(){
  $('progress-bar').max=data.rows.length;$('progress-bar').value=assigned+ignored;saved();
 }
 function renderReconciliation(math){
- const chargeMode=totalsMode==='charges',csv=data.sourceType==='csv',ready=math.collectionReady&&!csv&&!pending.size&&!failures.size&&!saveWarning;
+ const chargeMode=totalsMode==='charges',csv=data.sourceType==='csv',hasLaterPayments=csv&&data.rows.some(row=>row.page===0),ready=math.collectionReady&&!csv&&!pending.size&&!failures.size&&!saveWarning;
  $('totals-title').textContent=chargeMode?'Purchase history':ready?'To collect':'To collect · provisional';
  $('unassigned-label').textContent=chargeMode?'Unassigned':'Unassigned adjustments';
  $('totals-help').textContent=chargeMode?'This period’s purchases, refunds, fees and interest, split by person. Prior balances and card payments stay in the statement reconciliation below.':csv?'Payments reduce the assigned shares. This CSV has no opening balance; confirm the issuer balance before requesting money.':'What remains after the prior split and allocated card payments. Purchases stay in their original history. Resolve unassigned adjustments before making final payment requests.';
@@ -110,11 +110,11 @@ function renderReconciliation(math){
   if(mode===totalsMode)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
  }
  const equation=$('statement-equation');equation.replaceChildren();
- for(const [label,amount] of [['New charges & refunds',math.charges],[csv?'Opening balance not provided':'Carried balance',csv&&!data.rows.some(r=>r.kind==='opening')?null:math.opening],['Card payments',math.payments],[csv?'Net imported activity':'Statement balance',data.balanceCents]]){
+ for(const [label,amount] of [['New charges & refunds',math.charges],[csv?'Opening balance not provided':'Carried balance',csv&&!data.rows.some(r=>r.kind==='opening')?null:math.opening],['Card payments',math.payments],[csv?(hasLaterPayments?'Net reviewed activity':'Net imported activity'):'Statement balance',data.balanceCents]]){
   const card=el('div',undefined,'equation-item');card.append(el('span',label),el('strong',amount===null?'—':money(amount)));equation.append(card);
  }
  $('statement-math-status').textContent=math.importMatches?csv?'Imported activity arithmetic matches':'Statement arithmetic matches':'Imported amounts need review';
- $('statement-math-help').textContent=csv?'The imported activity includes payments and refunds. No opening balance was provided; this is not the issuer’s current balance.':'New charges + carried balance + card payments = statement balance. Older charges stay with their original statement. Paying the card does not by itself mean someone has reimbursed you.';
+ $('statement-math-help').textContent=csv?'The reviewed activity includes payments and refunds. No opening balance was provided; this is not the issuer’s current balance.':'New charges + carried balance + card payments = statement balance. Older charges stay with their original statement. Paying the card does not by itself mean someone has reimbursed you.';
  const context=data.rows.filter(r=>r.kind==='opening'&&(r.collectionNote||r.note)).map(r=>r.collectionNote||r.note).join('\n');
  $('prior-context').textContent=context;$('prior-context').hidden=!context;
  if(chargeMode){
@@ -154,13 +154,15 @@ async function refresh(silent=false){if(openingReplacement||pending.size||editin
 function allocationLabel(row){if(!row.allocation)return null;return people.find(p=>row.allocation[p]===row.amountCents&&people.filter(x=>x!==p).every(x=>(row.allocation[x]??0)===0))||'split';}
 function render(){
  $('review').hidden=false;$('balance').hidden=false;$('copy-link').hidden=false;$('title').textContent=data.title;$('period').textContent=data.period;$('balance-amount').textContent=money(data.balanceCents);$('due-date').textContent=data.dueDate?'Due '+new Date(data.dueDate+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Due date not provided';
- $('balance-label').textContent=data.sourceType==='csv'?'Net imported activity':'Statement balance';
+ const hasLaterPayments=data.sourceType==='csv'&&data.rows.some(row=>row.page===0);
+ $('balance-label').textContent=data.sourceType==='csv'?(hasLaterPayments?'Net reviewed activity':'Net imported activity'):'Statement balance';
+ if(hasLaterPayments)$('period').textContent+=' · Includes later payments';
  $('show-pdf').textContent=data.sourceType==='csv'?'Download source CSV ↗':'View statement ↗';
  $('reconciliation-help').textContent=data.sourceType==='csv'?'Totals allocate the imported activity only. The CSV provides no opening balance, so these are not verified current balances. Unassigned items are never assumed to belong to John.':'Charge allocations show this period’s spending after refunds. Balance allocations additionally include assigned opening balances and payments. Ignored rows still count toward the issuer’s statement, even when excluded from person totals. Unassigned items are never assumed to belong to John.';
  updateTotals();
  const kinds={opening:'Opening balance',purchase:'Purchases',credit:'Credits & adjustments',payment:'Card payments',fee:'Fees',interest:'Interest'};
  $('breakdown').replaceChildren();for(const [kind,label] of Object.entries(kinds)){const sum=data.rows.filter(r=>r.kind===kind).reduce((s,r)=>s+r.amountCents,0);if(!sum)continue;const n=el('div',undefined,'breakdown-row');n.append(el('span',label),el('strong',money(sum)));$('breakdown').append(n);}
- const sum=data.rows.reduce((s,r)=>s+r.amountCents,0);$('reconciled').textContent=sum===data.balanceCents?'Imported amounts match':'Imported amounts need review';
+ const sum=data.rows.reduce((s,r)=>s+r.amountCents,0);$('reconciled').textContent=sum===data.balanceCents?(hasLaterPayments?'Reviewed amounts match':'Imported amounts match'):'Amounts need review';
  renderRows();restoreFilterPanel();
 }
 function renderRows(){
@@ -196,7 +198,9 @@ function row(r){
  const edit=el('button','Split / note','quiet edit-row');edit.disabled=!!r.ignored||pending.has(r._id)||needsRefresh.has(r._id);edit.onclick=()=>openEditor(r);secondary.append(edit);
  {const undo=el('button','Clear label','quiet clear-row');undo.hidden=!r.allocation;undo.disabled=!!r.ignored||needsRefresh.has(r._id);undo.setAttribute('aria-label','Clear assignment for '+r.description);undo.onclick=()=>saveRow(r,null,r.note);secondary.append(undo);}
  secondary.append(ignore);
- const source=el('button',data.sourceType==='csv'?`CSV row ${r.page} ↗`:`PDF p. ${r.page} ↗`,'quiet source');source.onclick=()=>showPdf(r.page);secondary.append(source);details.append(secondary);
+ if(r.page===0)secondary.append(el('span','Added after CSV export','muted'));
+ else{const source=el('button',data.sourceType==='csv'?`CSV row ${r.page} ↗`:`PDF p. ${r.page} ↗`,'quiet source');source.onclick=()=>showPdf(r.page);secondary.append(source);}
+ details.append(secondary);
  const noteText=el('p',r.note,'row-note');noteText.hidden=!r.note;details.append(noteText);
  details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)expandedRows.add(r._id);else expandedRows.delete(r._id);});item.append(details);return item;
 }
@@ -299,7 +303,7 @@ for(const id of ['filter-assignment','filter-kind','date-from','date-to'])$(id).
 $('reset-filter-draft').onclick=()=>{setPicker('filter-assignment','all');setPicker('filter-kind','all');setPicker('filter-period','all');$('date-from').value='';$('date-to').value='';$('custom-dates').hidden=true;updateFilterPreview();};
 $('filters-form').onsubmit=e=>{e.preventDefault();updateFilterPreview();if($('apply-filters').disabled)return;filter=$('filter-assignment').value;kindFilter=$('filter-kind').value;dateFrom=$('date-from').value;dateTo=$('date-to').value;closeFilterPanel(false);writeLinkView(true,false);renderRows();queueView();};
 $('search').oninput=()=>{if(data){renderRows();queueView(200);}};
-$('export').onclick=()=>{const cell=(value,index)=>'"'+String(value??'').replace(index===1||index===people.length+5?/^[=+@\t\r-]/:/^[=+@\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['Date','Description','Type','Amount',...people.map(title),'Unassigned','Note',data.sourceType==='csv'?'CSV row':'PDF page','Ignored amount'],...data.rows.map(r=>[r.date,r.description,r.kind,(r.amountCents/100).toFixed(2),...people.map(p=>r.allocation&&!r.ignored?((r.allocation[p]??0)/100).toFixed(2):''),r.allocation||r.ignored?'':(r.amountCents/100).toFixed(2),r.note,r.page,r.ignored?(r.amountCents/100).toFixed(2):''])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='statement-split.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('export').onclick=()=>{const cell=(value,index)=>'"'+String(value??'').replace(index===1||index===people.length+5?/^[=+@\t\r-]/:/^[=+@\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['Date','Description','Type','Amount',...people.map(title),'Unassigned','Note',data.sourceType==='csv'?'CSV row':'PDF page','Ignored amount'],...data.rows.map(r=>[r.date,r.description,r.kind,(r.amountCents/100).toFixed(2),...people.map(p=>r.allocation&&!r.ignored?((r.allocation[p]??0)/100).toFixed(2):''),r.allocation||r.ignored?'':(r.amountCents/100).toFixed(2),r.note,r.page||'',r.ignored?(r.amountCents/100).toFixed(2):''])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='statement-split.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 async function manager(replacing=false){
  $('manager').hidden=false;
  $('status').textContent=replacing?'Sign in to open the full statement.':'Sign in to see your statement library. Shared review links open without sign-in.';

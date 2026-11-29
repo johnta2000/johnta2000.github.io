@@ -95,6 +95,39 @@ export const setCarryover = mutation({ args: { id: v.id('paymentStatementRows'),
   await ctx.db.patch(args.id, { collectionAllocation: args.allocation ?? undefined, collectionNote: args.allocation ? args.note.trim() : undefined, version: row.version+1, updatedAt: Date.now() });
   return { version: row.version+1 };
 } });
+// Later payments belong to the review, with page 0 denoting activity outside its original CSV.
+export const appendActivityPayment = internalMutation({ args:{
+  statementId:v.id('paymentStatements'),
+  date:v.string(),
+  description:v.string(),
+  amountCents:v.number(),
+}, handler: async (ctx,{statementId,date,description,amountCents}) => {
+  const statement = await ctx.db.get(statementId);
+  if (!statement?.enabled || statement.replacedBy || statement.sourceType !== 'csv') throw Error('Active CSV review required.');
+  const posted = new Date(date);
+  const merchant = description.trim();
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(posted.getTime()) ||
+      posted.toISOString().slice(0,10)!==date || !merchant || merchant.length>1000 ||
+      !money(amountCents) || amountCents>=0) throw Error('Invalid card payment.');
+  const rows = await ctx.db.query('paymentStatementRows').withIndex('by_statement',q=>q.eq('statementId',statementId)).collect();
+  const matching = rows.find(row=>row.kind==='payment' && row.date===date &&
+    row.amountCents===amountCents && row.description===merchant);
+  if (matching) return {id:matching._id,balanceCents:statement.balanceCents};
+  const latestImportedDate = rows.filter(row=>row.page>0).reduce((latest,row)=>row.date>latest?row.date:latest,'');
+  const balanceCents = statement.balanceCents+amountCents;
+  if (date<=latestImportedDate || rows.length>=500 || !money(balanceCents) ||
+      rows.reduce((sum,row)=>sum+row.amountCents,0)!==statement.balanceCents) {
+    throw Error('Payment would conflict with the imported activity.');
+  }
+  const order = Math.max(-1,...rows.map(row=>row.order))+1;
+  const id = await ctx.db.insert('paymentStatementRows',{
+    statementId,date,description:merchant,amountCents,kind:'payment',page:0,order,note:'',
+    version:0,updatedAt:Date.now(),
+  });
+  await ctx.db.patch(statementId,{balanceCents});
+  return {id,balanceCents};
+} });
+
 // Imports run through the deployment's authenticated administrator API. No public import endpoint.
 export const importStatement = internalMutation({ args: { token:v.string(), title:v.string(), period:v.string(), sourceType:v.optional(v.union(v.literal('pdf'),v.literal('csv'))), sourceName:v.optional(v.string()), dueDate:v.string(), balanceCents:v.number(), fingerprint:v.string(), storageId:v.id('_storage'), rows:v.array(v.object(statementRow)) }, handler: async (ctx,args) => {
   const owner = process.env.CARD_PAYMENTS_WORKSPACE_OWNER?.trim();

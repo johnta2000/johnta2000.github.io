@@ -56,7 +56,7 @@ const apply=process.argv.includes('--apply');
  const latest=await call('/api/get_config_hashes',{version:'1.41.0'});
  const fingerprint=x=>JSON.stringify(x.moduleHashes.map(m=>[m.path,m.hash]).sort());
  if(fingerprint(latest)!==fingerprint(hashes))throw Error('Production changed during preparation; retry against latest');
- const diff=await call('/api/deploy2/finish_push',{startPush:start,dryRun:!apply,message:'Support authenticated statement replacements'},true);
+ const diff=await call('/api/deploy2/finish_push',{startPush:start,dryRun:!apply,message:'Deploy statement review updates'},true);
  // Never print startPush, which contains environment variables.
  fs.writeFileSync(path.join(backups,'deployment-diff.json'),JSON.stringify(diff),{mode:0o600});
  const component=diff.componentDiffs?.[''];
