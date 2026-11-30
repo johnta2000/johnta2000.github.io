@@ -2,6 +2,7 @@
   const endpoints = {
     rally: 'https://dashing-heron-837.convex.cloud',
     tools: 'https://rapid-shark-565.convex.cloud',
+    exchange: 'https://dusty-rooster-363.convex.cloud',
   };
   const el = Object.fromEntries(['title', 'intro', 'status', 'sign-in', 'retry', 'directory', 'apps', 'empty', 'account', 'email', 'sign-out'].map(id => [id, document.getElementById(id)]));
   let activeSession;
@@ -96,6 +97,7 @@
       // Each app's existing Convex function decides access; no client-side email allowlist.
       const checks = [
         ['rally', endpoints.rally, 'rally:listEvents'],
+        ['exchange', endpoints.exchange, 'exchange:verify'],
         ['standups', endpoints.tools, 'standups:verify'],
         ['sleep', endpoints.tools, 'sleep:verify'],
         ['monitoring', endpoints.tools, 'monitoring:verify'],
@@ -128,6 +130,7 @@
       if (values.paymentQuestions) addApp('Payment questions', '../tools/payment/questions/', 'Notes and screenshots for charges and reimbursements.');
       if (values.costco) addApp('Costco archive', '../tools/costco/', 'Search orders, items, and private receipt images.');
       if (values.packing) addApp('Packing', '../tools/packing/', 'A fresh packing checklist for every trip.');
+      if (values.exchange) addApp('Friends Exchange', '../tools/friends-exchange/', 'Private offers, shared plans, and member statements.');
       if (values.andrew) addApp('Andrew Mission Control', '../tools/andrew/', 'Article progress, updates, and social account performance.');
       if (values.nextcardLaunches) addApp('NextCard Launches', '../tools/launches/', 'Plan a launch, choose channels, and track distribution.');
       if (values.rent) {

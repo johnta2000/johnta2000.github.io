@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Friends Exchange · John Ta</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="../../assets/css/searchable-select.css" />
+    <script
+      async
+      data-clerk-script
+      crossorigin="anonymous"
+      src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"
+    ></script>
+    <script
+      async
+      data-clerk-script
+      crossorigin="anonymous"
+      data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k"
+      src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
+    ></script>
+    <script defer src="../../assets/js/searchable-select.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="#board">Friends Exchange</a><span id="viewer"></span
+        ><button id="account" hidden>Sign out</button>
+      </div>
+      <nav id="nav" hidden aria-label="Exchange"></nav>
+    </header>
+    <main id="content" tabindex="-1">
+      <h1>Friends Exchange</h1>
+      <p>Checking your invitation…</p>
+    </main>
+    <dialog id="detail" aria-labelledby="detail-title"></dialog>
+    <noscript>Enable JavaScript to sign in to the Exchange.</noscript>
+  </body>
+</html>

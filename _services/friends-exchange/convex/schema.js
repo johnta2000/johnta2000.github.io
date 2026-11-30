@@ -1,0 +1,66 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+const str = v.string(),
+  num = v.number(),
+  person = v.id("people"),
+  plan = v.id("plans"),
+  post = v.id("posts");
+export default defineSchema({
+  people: defineTable({
+    name: str,
+    label: str,
+    email: v.optional(str),
+    subject: v.optional(str),
+    state: str,
+  })
+    .index("email", ["email"])
+    .index("subject", ["subject"]),
+  posts: defineTable({
+    person,
+    creator: v.optional(person),
+    type: str,
+    title: str,
+    terms: str,
+    details: str,
+    expires: str,
+    state: str,
+    plan: v.optional(plan),
+    sample: v.optional(v.boolean()),
+  }),
+  replies: defineTable({ post, person, message: str }).index("post", ["post"]),
+  plans: defineTable({
+    owner: person,
+    title: str,
+    capacity: num,
+    price: str,
+    schedule: str,
+    access: str,
+  }),
+  seats: defineTable({ plan, person, state: str, start: str, end: str })
+    .index("plan", ["plan"])
+    .index("person", ["person"]),
+  periods: defineTable({
+    plan,
+    start: str,
+    end: str,
+    total: num,
+    shares: v.array(v.object({ person, cents: num })),
+  }).index("plan", ["plan"]),
+  entries: defineTable({
+    plan,
+    period: v.id("periods"),
+    person: v.optional(person),
+    kind: str,
+    cents: num,
+    date: str,
+    note: str,
+    by: person,
+  }).index("plan", ["plan"]),
+  commands: defineTable({
+    person,
+    key: str,
+    result: str,
+    op: str,
+    fingerprint: v.optional(str),
+  }).index("request", ["person", "key"]),
+});

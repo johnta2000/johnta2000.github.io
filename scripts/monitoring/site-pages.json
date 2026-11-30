@@ -151,6 +151,13 @@
     "title": "Costco archive — John Ta"
   },
   {
+    "app": "friends-exchange",
+    "path": "/tools/friends-exchange/",
+    "file": "tools/friends-exchange/index.html",
+    "analytics": false,
+    "title": "Friends Exchange · John Ta"
+  },
+  {
     "path": "/tools/jobs/",
     "file": "tools/jobs/index.html",
     "analytics": false,
