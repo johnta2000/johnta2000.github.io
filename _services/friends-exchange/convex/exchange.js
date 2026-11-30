@@ -32,13 +32,6 @@ function day(x, optional = false) {
     fail("Choose a valid date.");
   return x;
 }
-function dollars(x, signed = false) {
-  if (!/^-?\d{1,7}(\.\d{1,2})?$/.test(String(x)))
-    fail("Enter a dollar amount with up to two decimal places.");
-  const cents = Math.round(Number(x) * 100);
-  if (!cents || (!signed && cents < 0)) fail("Check the amount.");
-  return cents;
-}
 function emailAddress(x) {
   const s = clean(x, 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) fail("Enter a valid email address.");
@@ -105,48 +98,6 @@ export const board = query({
     const names = Object.fromEntries(people.map((p) => [p._id, p.name]));
     const posts = await ctx.db.query("posts").order("desc").collect(),
       replies = await ctx.db.query("replies").collect();
-    const plans = await ctx.db.query("plans").collect(),
-      mine = [],
-      full = new Set();
-    for (const p of plans) {
-      const manager = p.owner === me._id,
-        seats = await indexed(ctx, "seats", "plan", p._id).collect(),
-        own = seats.filter((s) => s.person === me._id);
-      if (seats.filter((s) => ["invited", "active"].includes(s.state)).length >= p.capacity)
-        full.add(p._id);
-      if (!manager && !own.length) continue;
-      const accepted = manager || own.some((s) => ["active", "ended"].includes(s.state));
-      const related = accepted ? await indexed(ctx, "periods", "plan", p._id).collect() : [];
-      const entries = accepted ? await indexed(ctx, "entries", "plan", p._id).collect() : [];
-      mine.push({
-        ...p,
-        manager,
-        accepted,
-        ownerName: names[p.owner],
-        seats: seats
-          .filter((s) => manager || s.person === me._id)
-          .map((s) => ({ ...s, name: names[s.person] })),
-        periods: related
-          .filter((per) => manager || per.shares.some((s) => s.person === me._id))
-          .map((per) => ({
-            ...per,
-            shares: per.shares
-              .filter((s) => manager || s.person === me._id)
-              .map((s) => ({ ...s, name: names[s.person] })),
-          })),
-        entries: entries
-          .filter((e) => manager || e.person === me._id)
-          .map((e) => ({ ...e, name: names[e.person] || "Provider" })),
-        pool:
-          accepted && (manager || own.some((s) => s.state === "active"))
-            ? entries.reduce(
-                (sum, e) =>
-                  sum + (e.kind === "payment" ? e.cents : e.kind === "bill" ? -e.cents : 0),
-                0,
-              )
-            : null,
-      });
-    }
     return {
       me: { id: me._id, name: me.name, admin: me.admin },
       people: people
@@ -156,20 +107,22 @@ export const board = query({
             ? { id: p._id, name: p.name, label: p.label, email: p.email || "", state: p.state }
             : { id: p._id, name: p.name },
         ),
-      plans: mine,
-      posts: posts.map((p) => ({
-        ...p,
-        state: stateOf(p) === "Open" && full.has(p.plan) ? "Filled" : stateOf(p),
-        seller: names[p.person],
-        managed: p.person === me._id || me.admin,
-        contact:
-          people.find((a) => a._id === p.person)?.state === "active" ? names[p.person] : "John",
-        replies: replies
-          .filter(
-            (r) => r.post === p._id && (p.person === me._id || me.admin || r.person === me._id),
-          )
-          .map((r) => ({ ...r, name: names[r.person] })),
-      })),
+      plans: [], // Older clients expect this field when opening the board.
+      posts: posts
+        .filter((p) => !p.plan)
+        .map((p) => ({
+          ...p,
+          state: stateOf(p),
+          seller: names[p.person],
+          managed: p.person === me._id || me.admin,
+          contact:
+            people.find((a) => a._id === p.person)?.state === "active" ? names[p.person] : "John",
+          replies: replies
+            .filter(
+              (r) => r.post === p._id && (p.person === me._id || me.admin || r.person === me._id),
+            )
+            .map((r) => ({ ...r, name: names[r.person] })),
+        })),
     };
   },
 });
@@ -230,30 +183,21 @@ async function change(ctx, me, op, d) {
   }
   if (op === "post") {
     const fields = listing(d);
-    let person = me._id,
-      plan;
+    if (d.plan) fail("Seat listings are unavailable. Open the board to post an offer.");
+    let person = me._id;
     if (d.person && d.person !== me._id) {
       if (!me.admin) fail("Only John can post on someone’s behalf.");
       person = (await record(ctx, "people", d.person))._id;
-    }
-    if (d.plan) {
-      const p = await record(ctx, "plans", d.plan);
-      if (p.owner !== me._id || person !== me._id || fields.type !== "offer")
-        fail("Only the plan manager can list its seat.");
-      const seats = await indexed(ctx, "seats", "plan", p._id).collect();
-      if (seats.filter((s) => ["active", "invited"].includes(s.state)).length >= p.capacity)
-        fail("All seats are assigned.");
-      plan = p._id;
     }
     return await ctx.db.insert("posts", {
       ...fields,
       person,
       creator: me._id,
-      ...(plan ? { plan } : {}),
     });
   }
   if (op === "reply" || op === "close") {
     const p = await record(ctx, "posts", d.post);
+    if (p.plan) fail("This listing is unavailable.");
     if (op === "close") {
       if (p.person !== me._id && !me.admin) fail("Only the seller or organizer can close this.");
       await ctx.db.patch(p._id, { state: "Closed" });
@@ -265,135 +209,6 @@ async function change(ctx, me, op, d) {
       post: p._id,
       person: me._id,
       message: clean(d.message, 800),
-    });
-  }
-  if (op === "plan") {
-    const capacity = Number(d.capacity);
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) fail("Choose 1–100 seats.");
-    const id = await ctx.db.insert("plans", {
-      owner: me._id,
-      title: clean(d.title, 100),
-      capacity,
-      price: clean(d.price, 120),
-      schedule: clean(d.schedule, 120),
-      access: clean(d.access || "", 500, false),
-    });
-    await ctx.db.insert("seats", {
-      person: me._id,
-      plan: id,
-      state: "active",
-      start: day(d.start),
-      end: "",
-    });
-    return id;
-  }
-  const p = await record(ctx, "plans", d.plan),
-    manager = p.owner === me._id,
-    seats = await indexed(ctx, "seats", "plan", p._id).collect();
-  const occupied = seats.filter((s) => ["active", "invited"].includes(s.state)).length;
-  if (op === "seatRequest" || op === "seatInvite") {
-    let person = me._id;
-    if (op === "seatInvite") {
-      if (!manager) fail("Manager access required.");
-      const target = await record(ctx, "people", d.person);
-      if (target.state !== "active") fail("Invite this friend to the Exchange first.");
-      person = target._id;
-    } else {
-      const post = await record(ctx, "posts", d.post);
-      if (post.plan !== p._id || stateOf(post) !== "Open") fail("This opening is unavailable.");
-    }
-    if (
-      occupied >= p.capacity ||
-      seats.some((s) => s.person === person && !["ended", "declined"].includes(s.state))
-    )
-      fail("No available seat or an invitation already exists.");
-    return await ctx.db.insert("seats", {
-      plan: p._id,
-      person,
-      state: op === "seatInvite" ? "invited" : "requested",
-      start: op === "seatInvite" ? day(d.start) : "",
-      end: "",
-    });
-  }
-  if (["approve", "accept", "decline", "end"].includes(op)) {
-    const s = await record(ctx, "seats", d.seat);
-    if (s.plan !== p._id) fail("Seat unavailable.");
-    if (op === "approve" && manager && s.state === "requested" && occupied < p.capacity) {
-      await ctx.db.patch(s._id, { state: "invited", start: day(d.start) });
-    } else if (op === "accept" && s.person === me._id && s.state === "invited") {
-      await ctx.db.patch(s._id, { state: "active" });
-    } else if (
-      op === "decline" &&
-      (manager || s.person === me._id) &&
-      ["invited", "requested"].includes(s.state)
-    ) {
-      await ctx.db.patch(s._id, { state: "declined" });
-    } else if (
-      op === "end" &&
-      s.person !== p.owner &&
-      (manager || s.person === me._id) &&
-      s.state === "active"
-    ) {
-      const end = day(d.end);
-      if (end < s.start || end > today())
-        fail("Choose an end date between the start date and today.");
-      await ctx.db.patch(s._id, { end, state: "ended" });
-    } else fail("This seat action is unavailable.");
-    return s._id;
-  }
-  if (!manager) fail("Only the plan manager records billing.");
-  if (op === "period") {
-    const start = day(d.start),
-      end = day(d.end),
-      total = dollars(d.total);
-    if (end < start) fail("End the period on or after its start.");
-    const history = await indexed(ctx, "periods", "plan", p._id).collect();
-    if (history.some((x) => x.start <= end && start <= x.end))
-      fail("Collection periods cannot overlap.");
-    const days = new Map();
-    for (const s of seats.filter((s) => ["active", "ended"].includes(s.state))) {
-      const first = s.start > start ? s.start : start,
-        last = s.end && s.end < end ? s.end : end;
-      if (first <= last)
-        days.set(
-          s.person,
-          (days.get(s.person) || 0) + 1 + (Date.parse(last) - Date.parse(first)) / 86400000,
-        );
-    }
-    if (!days.size) fail("No members held seats in this period.");
-    const sum = [...days.values()].reduce((a, b) => a + b);
-    const weights = [...days]
-      .map(([person, n]) => ({
-        person,
-        cents: Math.floor((total * n) / sum),
-        rest: (total * n) % sum,
-      }))
-      .sort((a, b) => b.rest - a.rest || a.person.localeCompare(b.person));
-    const extra = total - weights.reduce((n, s) => n + s.cents, 0);
-    return await ctx.db.insert("periods", {
-      plan: p._id,
-      start,
-      end,
-      total,
-      shares: weights.map((s, i) => ({ person: s.person, cents: s.cents + (i < extra ? 1 : 0) })),
-    });
-  }
-  if (op === "entry") {
-    const per = await record(ctx, "periods", d.period),
-      kind = d.kind;
-    if (per.plan !== p._id || !["payment", "bill", "adjustment"].includes(kind))
-      fail("Choose a valid transaction.");
-    if (kind !== "bill" && !per.shares.some((s) => s.person === d.person))
-      fail("Select a member from this period.");
-    return await ctx.db.insert("entries", {
-      plan: p._id,
-      period: per._id,
-      kind,
-      cents: dollars(d.amount, kind === "adjustment"),
-      date: day(d.date),
-      note: clean(d.note || "", 300, kind === "adjustment"),
-      by: me._id,
-      ...(kind === "bill" ? {} : { person: d.person }),
     });
   }
   fail("Unknown action.");

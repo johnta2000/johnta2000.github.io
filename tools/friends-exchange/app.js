@@ -26,8 +26,6 @@
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-  const money = (cents) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const date = (x) =>
     x
       ? new Date(x + "T12:00:00Z").toLocaleDateString("en-US", {
@@ -55,10 +53,9 @@
     `<dl>${pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
   const summary = (text) => `<p class="info">${esc(text)}</p>`;
   const row = (to, q, title, subtitle, right = "") =>
-    `<a class="row" href="${esc(hash(to, q))}"${["post/", "statement/"].some((s) => to.startsWith(s)) ? ' aria-haspopup="dialog"' : ""}><span><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></span><span class="right">${esc(right)}</span></a>`;
+    `<a class="row" href="${esc(hash(to, q))}"${to.startsWith("post/") ? ' aria-haspopup="dialog"' : ""}><span><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></span><span class="right">${esc(right)}</span></a>`;
   const back = (path, q, label) => link(path, q, label, "back");
   const person = (id) => data.people.find((p) => p.id === id);
-  const plan = (id) => data.plans.find((p) => p._id === id);
   const post = (id) => data.posts.find((p) => p._id === id);
   const tabs = (path, q, items, key) =>
     `<div class="pills">${items.map(([v, label]) => `<a href="${esc(hash(path, { ...q, [key]: v }))}"${(q[key] || "") === v ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</div>`;
@@ -70,6 +67,7 @@
     const matches = data.posts.filter(
       (p) =>
         (!q.type || p.type === q.type) &&
+        (q.scope !== "mine" || p.person === data.me.id || p.replies.length > 0) &&
         (q.closed === "1" || state(p) === "Open") &&
         words.every((w) =>
           [p.title, p.terms, p.details, p.seller, p.expires].join(" ").toLowerCase().includes(w),
@@ -109,7 +107,7 @@
           ["request", "Requests"],
         ],
         "type",
-      )}<input id="search" type="search" aria-label="Search the board" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div><div class="padded">${link("board", { ...q, closed: q.closed === "1" ? "" : "1" }, q.closed === "1" ? "Show open only" : "Include closed listings")}</div><div id="list">${boardRows(q)}</div></section>`;
+      )}<input id="search" type="search" aria-label="Search the board" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div><div class="padded links">${link("board", { ...q, scope: q.scope === "mine" ? "" : "mine" }, q.scope === "mine" ? "Show everyone’s activity" : "My activity")}${link("board", { ...q, closed: q.closed === "1" ? "" : "1" }, q.closed === "1" ? "Show open only" : "Include closed listings")}</div><div id="list">${boardRows(q)}</div></section>`;
     let searching = false;
     $("search").oninput = (e) => {
       const next = { ...q, q: e.target.value };
@@ -124,84 +122,6 @@
         a.href = hash("board", Object.fromEntries(query));
       });
     };
-  }
-  function myPlans() {
-    main.innerHTML =
-      h("Plans & access", "Your plans and seat invitations.") +
-      `<div class="actions">${edit("plan", {}, "Create a plan")}</div><div class="sheet">${data.plans.map((p) => row("plan/" + p._id, {}, p.title, p.manager ? "You manage this plan" : "Managed by " + p.ownerName, p.price)).join("") || summary("Create a plan or request an open seat from the board.")}</div>`;
-  }
-  function charge(p, period, who) {
-    const share = period.shares.find((s) => s.person === who);
-    if (!share) return null;
-    const lines = p.entries.filter((e) => e.period === period._id && e.person === who);
-    const paid = lines.filter((e) => e.kind === "payment").reduce((n, e) => n + e.cents, 0);
-    const assessed =
-      share.cents + lines.filter((e) => e.kind === "adjustment").reduce((n, e) => n + e.cents, 0);
-    return { share, assessed, paid, due: assessed - paid, lines };
-  }
-  function planView(p, q) {
-    const path = "plan/" + p._id,
-      sections = [["", "Members & access"]];
-    if (p.accepted)
-      sections.push(
-        ["pool", "Money pool"],
-        ["ledger", p.manager ? "Payment ledger" : "My statement"],
-      );
-    const head =
-      back("plans", {}, "All plans") +
-      h(p.title, "Managed by " + p.ownerName) +
-      tabs(path, q, sections, "tab");
-    if (q.tab && !p.accepted) {
-      main.innerHTML = head + summary("Accept the plan invitation to see your billing.");
-      return;
-    }
-    if (q.tab === "ledger") {
-      const periods = [...p.periods].sort((a, b) => b.start.localeCompare(a.start));
-      const members = new Map(periods.flatMap((t) => t.shares.map((s) => [s.person, s.name])));
-      main.innerHTML =
-        head +
-        `<section class="panel"><h2>${p.manager ? "Member payment history" : "Your payment history"}</h2><p>Choose a share to see its transactions.</p>${p.manager ? `<div class="actions">${edit("period", { plan: p._id }, "Add collection period")}</div>` : ""}${
-          !periods.length
-            ? summary("No collection periods have been recorded.")
-            : `<div class="scroll"><table><thead><tr><th>Member</th>${periods.map((t) => `<th>${date(t.start)} – ${date(t.end)}</th>`).join("")}</tr></thead><tbody>${[
-                ...members,
-              ]
-                .map(
-                  ([id, name]) =>
-                    `<tr><th>${esc(name)}</th>${periods
-                      .map((t) => {
-                        const c = charge(p, t, id);
-                        return `<td>${c ? link("statement/" + p._id, { period: t._id, person: id }, money(c.assessed) + " · " + (c.due === 0 ? "Paid" : c.due < 0 ? money(-c.due) + " credit" : money(c.due) + " due")) : "—"}</td>`;
-                      })
-                      .join("")}</tr>`,
-                )
-                .join("")}</tbody></table></div>`
-        }</section>`;
-      return;
-    }
-    if (q.tab === "pool") {
-      main.innerHTML =
-        head +
-        `<article class="panel"><h2>Pool balance</h2><p class="balance">${p.pool === null ? "Membership ended" : money(p.pool)}</p><p class="muted">Member payments received less bills paid to the provider.</p>${
-          p.manager
-            ? `<div class="actions">${edit("entry", { plan: p._id, kind: "bill" }, "Record provider bill")}${edit("period", { plan: p._id }, "Add collection period")}</div>${p.entries
-                .filter((e) => e.kind === "bill")
-                .map(
-                  (e) =>
-                    `<p>${date(e.date)} · Provider bill · ${money(e.cents)} ${esc(e.note)}</p>`,
-                )
-                .join("")}`
-            : ""
-        }</article>`;
-      return;
-    }
-    main.innerHTML =
-      head +
-      `<div class="panel"><h2>Plan terms</h2>${facts([
-        ["Price or share", p.price],
-        ["Collection schedule", p.schedule],
-        ["Capacity", p.capacity],
-      ])}<p>${esc(p.access)}</p></div><div class="panel"><h2>${p.manager ? "Members & invitations" : "Your seat"}</h2>${p.manager ? `<div class="actions">${edit("seatInvite", { plan: p._id }, "Invite a member")}${edit("post", { type: "offer", plan: p._id }, "Post an open seat")}</div>` : ""}${p.seats.map((s) => `<div class="row"><div><strong>${esc(s.name)}</strong><small>${esc(s.state)} ${s.start ? " · " + date(s.start) : ""}${s.end ? " – " + date(s.end) : ""}</small></div><div class="links">${p.manager && s.state === "requested" ? edit("approve", { plan: p._id, seat: s._id }, "Review request") : ""}${s.person === data.me.id && s.state === "invited" ? edit("accept", { plan: p._id, seat: s._id }, "Accept seat") : ""}${["requested", "invited"].includes(s.state) ? edit("decline", { plan: p._id, seat: s._id }, "Decline") : ""}${s.state === "active" && s.person !== p.owner ? edit("end", { plan: p._id, seat: s._id }, "End seat") : ""}</div></div>`).join("")}</div>`;
   }
   function directory() {
     if (!data.me.admin) return unavailable();
@@ -240,30 +160,8 @@
           ["Deadline", p.expires ? date(p.expires) : "Unspecified"],
           ["Contact", p.contact],
         ],
-      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${mayReply && p.plan ? edit("seatRequest", { plan: p.plan, post: p._id }, "Request a seat") : ""}${p.managed && state(p) === "Open" ? edit("close", { post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
+      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed && state(p) === "Open" ? edit("close", { post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
-    );
-  }
-  function statement(p, q) {
-    const per = p.periods.find((t) => t._id === q.period),
-      c = per && charge(p, per, q.person);
-    if (!c) return unavailable();
-    modal(
-      c.share.name + "’s statement",
-      `<p>${date(per.start)} – ${date(per.end)}</p>${facts([
-        ["Assessed", money(c.assessed)],
-        ["Paid", money(c.paid)],
-        ["Balance", money(c.due)],
-      ])}<h3>Transactions</h3><p>${date(per.start)} · Original share · ${money(c.share.cents)}</p>${c.lines
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map(
-          (e) =>
-            `<p class="detail-text">${date(e.date)} · ${esc(e.kind)} · ${money(e.cents)} ${esc(e.note)}</p>`,
-        )
-        .join(
-          "",
-        )}${p.manager ? `<div class="actions">${["payment", "adjustment"].map((kind) => edit("entry", { plan: p._id, period: per._id, person: q.person, kind }, kind === "payment" ? "Record payment" : "Add adjustment")).join("")}</div>` : ""}`,
-      hash("plan/" + p._id, { tab: "ledger" }),
     );
   }
   function unavailable() {
@@ -273,8 +171,28 @@
   }
   function draw() {
     if (!data) return;
-    const { view, id, q } = route(),
-      previous = dialog.open,
+    let { view, id, q } = route();
+    const pastEditor =
+      view === "edit" &&
+      ([
+        "plan",
+        "seatRequest",
+        "seatInvite",
+        "approve",
+        "accept",
+        "decline",
+        "end",
+        "period",
+        "entry",
+      ].includes(id) ||
+        (id === "post" && q.plan));
+    if (view === "activity" || ["plans", "plan", "statement"].includes(view) || pastEditor) {
+      q = view === "activity" ? { scope: "mine", closed: "1" } : {};
+      view = "board";
+      id = undefined;
+      history.replaceState(null, "", hash(view, q));
+    }
+    const previous = dialog.open,
       oldTarget = originControl;
     if (dialog.open) {
       dialog.close();
@@ -282,8 +200,6 @@
     }
     $("nav").innerHTML = [
       ["board", "Board"],
-      ["plans", "Plans & access"],
-      ["activity", "Activity"],
       ...(data.me.admin ? [["members", "Members"]] : []),
       ["edit/post", "＋ Add to board"],
     ]
@@ -301,26 +217,9 @@
         if (p) listing(p, q);
         else unavailable();
       }
-    } else if (view === "plans") myPlans();
-    else if (view === "plan" || view === "statement") {
-      const p = plan(id);
-      if (!p) unavailable();
-      else {
-        planView(p, view === "statement" ? { tab: "ledger" } : q);
-        if (view === "statement") statement(p, q);
-      }
     } else if (view === "members") directory();
     else if (view === "edit") editor(id, q);
-    else if (view === "activity") {
-      main.innerHTML =
-        h("Activity") +
-        `<section class="sheet">${
-          data.posts
-            .filter((p) => p.person === data.me.id || p.replies.length)
-            .map((p) => row("post/" + p._id, {}, p.title, p.seller, p.replies.length + " replies"))
-            .join("") || summary("Your posts and private replies will appear here.")
-        }</section>`;
-    } else unavailable();
+    else unavailable();
     if (notice) {
       const el = document.createElement("p");
       el.className = "notice";
@@ -341,8 +240,7 @@
   }
 
   function editor(op, q) {
-    const p = q.plan ? plan(q.plan) : null,
-      listing = q.post ? post(q.post) : null,
+    const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
     const fixed = {},
       fields = [];
@@ -354,16 +252,11 @@
     const field = (name, label, type = "text", value = "", required = true, options = []) =>
       fields.push({ name, label, type, value, required, options });
     if (op === "post") {
-      if (q.plan && (!p || !p.manager)) return unavailable();
       fixed.type = q.type === "request" ? "request" : "offer";
-      if (p) fixed.plan = p._id;
-      title = p
-        ? "Offer a plan seat"
-        : fixed.type === "offer"
-          ? "Offer something"
-          : "Ask for something";
-      cta = p ? "Post open seat" : fixed.type === "offer" ? "Post offer" : "Post request";
-      if (data.me.admin && !p)
+      const offer = fixed.type === "offer";
+      title = offer ? "Offer something" : "Ask for something";
+      cta = offer ? "Post offer" : "Post request";
+      if (data.me.admin)
         field(
           "person",
           "Listed for",
@@ -372,33 +265,11 @@
           true,
           data.people.map((m) => [m.id, m.name + (m.state === "guest" ? " · guest" : "")]),
         );
-      field(
-        "title",
-        p
-          ? "Listing title"
-          : fixed.type === "offer"
-            ? "What are you offering?"
-            : "What do you need?",
-        "text",
-        p ? p.title + " seat" : "",
-      );
-      field(
-        "terms",
-        fixed.type === "offer" ? "Price or terms" : "Budget or terms",
-        "text",
-        p?.price || "",
-        false,
-      );
-      field(
-        "expires",
-        p ? "Apply by" : fixed.type === "offer" ? "Expiration date" : "Needed by",
-        "date",
-        "",
-        false,
-      );
-      field("details", "Details", "textarea", p?.access || "", false);
+      field("title", offer ? "What are you offering?" : "What do you need?");
+      field("terms", offer ? "Price or terms" : "Budget or terms", "text", "", false);
+      field("expires", offer ? "Expiration date" : "Needed by", "date", "", false);
+      field("details", "Details", "textarea", "", false);
       hint = "Leave the date blank for no deadline. Only invited Exchange members see the listing.";
-      if (p) parent = hash("plan/" + p._id);
     } else if (op === "invite" || op === "guest") {
       if (!data.me.admin || (q.person && (!guest || guest.state !== "guest"))) return unavailable();
       title = op === "guest" ? "Add a guest seller" : "Invite a friend";
@@ -422,23 +293,12 @@
       target = () => parent;
       if (op === "label") field("label", "Your private label", "text", guest.label || "", false);
       else {
-        hint += " will lose access. Existing listings and payment history are retained.";
+        hint += " will lose access. Their listings and replies stay on the board.";
         cta = "Revoke access";
       }
     } else if (op === "profile") {
       title = "Your display name";
       field("name", "Name shown to friends", "text", data.me.name);
-    } else if (op === "plan") {
-      title = "Create a shared plan";
-      hint = "The plan starts privately. You can invite a friend or post an open seat afterward.";
-      field("title", "Plan name");
-      field("capacity", "Total seats, including you", "number", "2");
-      field("start", "Your seat starts", "date", today());
-      field("price", "Price per seat or split terms");
-      field("schedule", "When members settle");
-      field("access", "Eligibility and how to join", "textarea", "", false);
-      parent = "#plans";
-      target = (id) => hash("plan/" + id);
     } else if (op === "reply" || op === "close") {
       if (
         !listing ||
@@ -454,110 +314,7 @@
       if (op === "reply") field("message", "Your offer or message", "textarea");
       parent = hash("post/" + listing._id);
       target = () => parent;
-    } else if (op === "seatRequest") {
-      if (!listing || listing.plan !== q.plan || state(listing) !== "Open") return unavailable();
-      fixed.plan = q.plan;
-      fixed.post = q.post;
-      title = "Request this seat";
-      hint = listing.title + " · " + listing.terms;
-      cta = "Send seat request";
-      parent = hash("post/" + q.post);
-      target = () => "#plans";
-    } else {
-      if (!p) return unavailable();
-      fixed.plan = p._id;
-      parent = hash("plan/" + p._id);
-      target = () => parent;
-      if (op === "seatInvite") {
-        if (!p.manager) return unavailable();
-        title = "Invite a plan member";
-        field(
-          "person",
-          "Exchange member",
-          "select",
-          "",
-          true,
-          data.people
-            .filter(
-              (m) =>
-                m.state !== "guest" &&
-                m.state !== "invited" &&
-                m.id !== p.owner &&
-                !p.seats.some((s) => s.person === m.id && !["ended", "declined"].includes(s.state)),
-            )
-            .map((m) => [m.id, m.name]),
-        );
-        field("start", "Proposed start date", "date", today());
-        hint = p.price + " · " + p.schedule;
-      } else if (["approve", "accept", "decline", "end"].includes(op)) {
-        const seat = p.seats.find((s) => s._id === q.seat);
-        if (!seat) return unavailable();
-        fixed.seat = seat._id;
-        title = {
-          approve: "Approve seat request",
-          accept: "Accept plan invitation",
-          decline: "Decline seat",
-          end: "End membership",
-        }[op];
-        hint = [seat.name, p.price, p.schedule, seat.start ? date(seat.start) : ""]
-          .filter(Boolean)
-          .join(" · ");
-        if (op === "approve") field("start", "Agreed start date", "date", today());
-        if (op === "end") field("end", "Final day", "date", today());
-        cta = title;
-      } else if (op === "period") {
-        if (!p.manager) return unavailable();
-        title = "Add collection period";
-        hint =
-          "The total is split in proportion to each member’s days with a seat. Recorded periods keep their original shares.";
-        field("start", "Period starts", "date");
-        field("end", "Period ends", "date");
-        field("total", "Total to collect ($)", "money");
-        parent = hash("plan/" + p._id, { tab: "ledger" });
-      } else if (op === "entry") {
-        if (!p.manager) return unavailable();
-        fixed.kind = q.kind;
-        if (!["payment", "bill", "adjustment"].includes(q.kind)) return unavailable();
-        title = {
-          payment: "Record member payment",
-          bill: "Record provider bill paid",
-          adjustment: "Adjust member share",
-        }[q.kind];
-        if (!p.periods.length) {
-          main.innerHTML =
-            h(title) +
-            summary("Add a collection period first.") +
-            edit("period", { plan: p._id }, "Add collection period");
-          return;
-        }
-        if (q.kind === "bill") {
-          field(
-            "period",
-            "Collection period",
-            "select",
-            p.periods.at(-1)._id,
-            true,
-            p.periods.map((t) => [t._id, date(t.start) + " – " + date(t.end)]),
-          );
-          parent = hash("plan/" + p._id, { tab: "pool" });
-        } else {
-          const per = p.periods.find((t) => t._id === q.period),
-            c = per && charge(p, per, q.person);
-          if (!c) return unavailable();
-          fixed.period = q.period;
-          fixed.person = q.person;
-          hint = c.share.name + " · " + date(per.start) + " – " + date(per.end);
-          parent = hash("statement/" + p._id, { period: q.period, person: q.person });
-        }
-        field(
-          "amount",
-          q.kind === "adjustment" ? "Adjustment in dollars (negative for a credit)" : "Amount ($)",
-          "money",
-        );
-        field("date", "Transaction date", "date", today());
-        field("note", "Note", "text", "", q.kind === "adjustment");
-      } else return unavailable();
-    }
+    } else return unavailable();
     const key = "exchange:draft:" + data.me.id + ":" + location.hash;
     let draft = mem.get(key);
     if (!draft) {
@@ -578,15 +335,15 @@
         else if (f.type === "textarea")
           input = `<textarea ${attrs} maxlength="1000">${esc(value)}</textarea>`;
         else
-          input = `<input ${attrs} type="${f.type === "money" ? "text" : f.type}" ${f.type === "money" ? 'inputmode="decimal"' : ""} ${f.name === "expires" ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
+          input = `<input ${attrs} type="${f.type}" ${f.name === "expires" ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
         return `<div><label for="f-${name}">${esc(f.label)}${f.required ? "" : " <small>(optional)</small>"}</label>${input}</div>`;
       })
       .join("");
     main.innerHTML =
       `<a class="back" href="${esc(parent)}">Back</a>` +
       h(title) +
-      (op === "post" && !p
-        ? `<div class="actions">${link("edit/post", { type: "offer" }, "Offer something", "button")}${link("edit/post", { type: "request" }, "Ask for something", "button")}${link("plans", {}, "Offer a plan seat", "button")}</div>`
+      (op === "post"
+        ? `<div class="actions">${link("edit/post", { type: "offer" }, "Offer something", "button")}${link("edit/post", { type: "request" }, "Ask for something", "button")}</div>`
         : "") +
       `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>`;
     const form = $("editor");
@@ -695,7 +452,7 @@
     main.innerHTML =
       h(
         "Friends Exchange",
-        "An invite-only board for friends to share deals and split plan costs.",
+        "An invite-only board for friends to share offers and ask for deals or referrals.",
       ) +
       `<section class="panel"><p>${esc(message)}</p><div class="actions">${signed ? "" : '<button id="sign" class="primary">Sign in</button><button id="signup">Create account</button>'}<button id="retry">Try again</button></div></section>`;
     $("retry").onclick = () => location.reload();
@@ -777,7 +534,7 @@
       e.shiftKey ||
       e.altKey ||
       !a ||
-      !/^#(post|statement)\//.test(a.getAttribute("href") || "") ||
+      !(a.getAttribute("href") || "").startsWith("#post/") ||
       dialog.contains(a)
     )
       return;
