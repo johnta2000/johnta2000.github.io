@@ -1,10 +1,10 @@
 import {difference, metrics, weekdays} from './sample.mjs';
 import {ladderAxes} from './sample-history.mjs';
-import {lineGraphic, trendDetail, weekPager} from './trend-weeks.mjs';
-import {filters, measures, nav, read, rowsFor, valueFor} from './person-review.mjs';
+import {lineGraphic, periodControls, trendDetail} from './trend-weeks.mjs';
+import {measures, nav, read, rowsFor, valueFor} from './person-review.mjs';
 import {rangeMark} from './finalists.mjs';
 
-export const ladderViews={range:'Range',trend:'Trend',calendar:'Rank calendar',log:'Daily log'};
+export const ladderViews={trend:'Trend',range:'Range',calendar:'Rank calendar',log:'Daily log'};
 const dateNav=(c,i,label,extra='')=>nav(c,{night:c.week.dates[i]},label,c.s.night===c.week.dates[i], 'data-night="'+c.week.dates[i]+'" '+extra);
 
 function deltaLabel(key,value,average){
@@ -99,11 +99,10 @@ export function ladderReview(c){
     return '<li>'+nav(c,{inspect:selected?'':id,settings:false},label,false,'class="lr-row" data-person="'+id+'" aria-expanded="'+selected+'" aria-label="'+r.person.name+', '+valueFor(key,r,night)+range+'"')+'</li>';
   }).join('');
   const roster='<section class="lr-roster"><div class="lr-colheads"><span>Rank / member</span><span>'+read(key,axis.min)+' – '+read(key,axis.max)+'</span><span>'+(night?weekdays[dates.indexOf(night)]:key==='workout'?'Total':'Average')+'</span></div><ol>'+rowLinks+'</ol></section>';
-  const chartHasPager=c.s.ladder==='trend'&&inspect&&!c.week.byPerson[key][inspect].person.private;
-  const period=chartHasPager?'<small>'+c.week.label+' · 10 fictional members</small>':weekPager(c);
   return '<section class="lr-review"><div class="lr-toplinks">'+nav(c,{ladder:'',night:'',inspect:'',settings:false},'All designs',false,'class="backlink"')+nav(c,{overview:true,inspect:inspect||rows[0].person.id},'Compare all four',false,'class="backlink"')+'</div>'
-    +'<header><h1 tabindex="-1">Ladder + range</h1>'+period+'</header>'+filters(c)
-    +'<p class="lr-note"><i aria-hidden="true"></i>Weekly low–high · Dot marks '+(night?dateLabel(dates.indexOf(night)):'the daily average')+'</p><div class="lr-stage">'+roster+'<div class="lr-side">'+(inspect?panel(c,rows):'<p class="lr-empty">Select a member to compare four views of their week.</p>')+'</div></div>'
+    +'<header><h1 tabindex="-1">Ladder + range</h1><small>10 fictional members</small></header>'
+    +'<div class="lr-period-bar">'+periodControls(c)+'</div>'
+    +'<p class="lr-note"><i aria-hidden="true"></i>Weekly low–high · Dot marks '+(night?dateLabel(dates.indexOf(night)):'the daily average')+'</p><div class="lr-stage">'+roster+'<div class="lr-side">'+(inspect?panel(c,rows):'<p class="lr-empty">Select a member to see their week.</p>')+'</div></div>'
     +'</section>';
 }
 

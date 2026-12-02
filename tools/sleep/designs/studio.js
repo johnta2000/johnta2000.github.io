@@ -1,6 +1,6 @@
 import {ladderReview,ladderViews,positionLadderPanel} from './ladder-review.mjs';
 import {ladderWeek, switchWeek} from './sample-history.mjs';
-import {mountWeekScroll} from './trend-weeks.mjs';
+import {mountLadderPeriod} from './trend-weeks.mjs';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
@@ -114,8 +114,10 @@ function gallery() {
   const choosing=!!state.choose;
   const title=choosing?'Compare with '+designById[state.choose].name:'Group standings';
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
+  const ladderEntry='<div class="phone-entry lr-gallery-entry"><a data-nav href="'+href({ladder:'trend',night:dates[3]})+'">Ladder + range <span>Open Trend ↗</span></a>'
+    +'<a data-nav aria-label="Compare four member views" href="'+href({ladder:'trend',overview:true,night:dates[3],inspect:'jordan'})+'">Compare views</a></div>';
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':link(href({ladder:'range',overview:true,night:dates[3],inspect:'jordan'}),'Ladder + range <span>Compare four member views ↗</span>','phone-entry')+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+    (choosing?'':ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -134,10 +136,10 @@ function detail() {
   const extras=state.duel?matchup(c):link(href({duel:true})+'#matchup','Compare two people','match-link');
   return top+body+'<div class="extras">'+extras+rules()+'</div>';
 }
-let unmountWeekScroll;
+let unmountLadderPeriod;
 function render() {
-  unmountWeekScroll?.();
-  unmountWeekScroll=undefined;
+  unmountLadderPeriod?.();
+  unmountLadderPeriod=undefined;
   const dark=state.theme==='dark'||(state.theme==='auto'&&appearance.matches);
   document.documentElement.dataset.scheme=dark?'dark':'light';
   themeButton.innerHTML='<span class="theme-dot" aria-hidden="true"></span>'+({auto:'System',light:'Light',dark:'Dark'}[state.theme]);
@@ -146,12 +148,13 @@ function render() {
   document.querySelector('[data-studio-home]').href=href(galleryPatch);
   const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
   const week=state.ladder?ladderWeek(state.week):latestWeek;
-  page.innerHTML=state.ladder?ladderReview({s:state,url:href,week}):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  const context={s:state,url:href,week};
+  page.innerHTML=state.ladder?ladderReview(context):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
   document.getElementById('sample-period').textContent='Fictional readings · '+week.label+', '+week.start.slice(0,4);
   if(state.ladder){
     positionLadderPanel(page,narrowLadder.matches);
-    unmountWeekScroll=mountWeekScroll(page,week,(target,keyboard)=>{
-      navigate(href(switchWeek(week,target,state.night)),true);
+    unmountLadderPeriod=mountLadderPeriod(page,context,(target,keyboard)=>{
+      navigate(href(switchWeek(week,target,state.night)),true,true);
       if(keyboard)page.querySelector('.lr-trend-pages')?.focus({preventScroll:true});
     });
   }
@@ -162,9 +165,11 @@ function render() {
 }
 
 function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder),s.overview].join('/')}
-function navigate(dest,push) {
+function navigate(dest,push,fromMember=false) {
   const before=state, old=routeID(before), oldY=window.scrollY;
-  const ladderTop=page.querySelector('.lr-panel')?.getBoundingClientRect().top;
+  const member=page.querySelector('.lr-panel')?.getBoundingClientRect();
+  const bar=page.querySelector('.lr-period-bar')?.getBoundingClientRect();
+  const readingMember=fromMember||(bar?.top<=1&&member?.top<innerHeight&&member?.bottom>bar.bottom);
   const chartTop=page.querySelector('.pr-mode-inline .pr-trend')?.getBoundingClientRect().top;
   const next=new URL(dest,location.href);
   if(push && next.href===location.href)return;
@@ -174,8 +179,8 @@ function navigate(dest,push) {
   if(state.ladder && before.ladder && before.inspect!==state.inspect){
     const target=state.inspect?page.querySelector('#lr-person'):page.querySelector('.lr-row[data-person="'+before.inspect+'"]');
     target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'});
-  } else if(state.ladder && before.ladder && !state.overview && state.inspect && ladderTop!==undefined && narrowLadder.matches && push){
-    window.scrollBy(0,page.querySelector('.lr-panel').getBoundingClientRect().top-ladderTop);
+  } else if(state.ladder && before.ladder && !state.overview && state.inspect && member && readingMember && narrowLadder.matches && push){
+    window.scrollBy(0,page.querySelector('.lr-panel').getBoundingClientRect().top-member.top);
   } else if(state.personView && before.inspect && !state.inspect) {
     const row=page.querySelector('.pr-row[data-person="'+before.inspect+'"]');
     row?.focus({preventScroll:true});
@@ -218,8 +223,15 @@ document.addEventListener('click', e=>{
   if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
   const f=controlFocus(a),old=state;
-  navigate(a.href,true);
+  navigate(a.href,true,Boolean(a.closest('.lr-panel')));
   if(e.detail===0 && (!state.personView||old.inspect===state.inspect) && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
+});
+page.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && state.settings && e.target.closest('.lr-period-bar')){
+    e.preventDefault();
+    navigate(href({settings:false}),true);
+    page.querySelector('.lr-change')?.focus({preventScroll:true});
+  }
 });
 function dismissSheet(){navigate(href({inspect:''}),true)}
 page.addEventListener('cancel',e=>{

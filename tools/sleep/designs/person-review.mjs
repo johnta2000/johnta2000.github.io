@@ -11,13 +11,18 @@ export function nav(c,patch,label,active=false,attrs=''){
 function layouts(c){
   return '<nav class="pr-variants" aria-label="Detail mockup">'+Object.entries(personViews).map(([id,label])=>nav(c,{personView:id},label,c.s.personView===id)).join('')+'</nav>';
 }
+export function filterOptions(c){
+  const {night,metric,settings}=c.s;
+  const {dates}=c.week??latestWeek;
+  const period='<nav aria-label="Standings date">'+nav(c,{night:''},'Week',!night)+dates.map((d,i)=>nav(c,{night:d},weekdays[i]+' '+d.slice(-2),night===d)).join('')+'</nav>';
+  const choices='<nav aria-label="Standings metric">'+metricKeys.map(k=>nav(c,{metric:k},metrics[k].label,metric===k)).join('')+'</nav>';
+  return '<section id="standings-filters" class="pr-controls"'+(settings?'':' hidden')+'>'+choices+period+'</section>';
+}
 export function filters(c){
   const {night,metric,settings}=c.s;
   const {dates,dateLabel,label}=c.week??latestWeek;
   const control=nav(c,{settings:!settings},settings?'Done':'Change',false, 'class="pr-change" aria-expanded="'+settings+'"');
-  const period='<nav aria-label="Standings date">'+nav(c,{night:''},'Week',!night)+dates.map((d,i)=>nav(c,{night:d},weekdays[i]+' '+d.slice(-2),night===d)).join('')+'</nav>';
-  const choices='<nav aria-label="Standings metric">'+metricKeys.map(k=>nav(c,{metric:k},metrics[k].label,metric===k)).join('')+'</nav>';
-  return '<div class="pr-context"><span>'+metrics[metric].label+' · '+(night?dateLabel(dates.indexOf(night)):label)+'</span>'+control+'</div>'+(settings?'<section class="pr-controls">'+choices+period+'</section>':'');
+  return '<div class="pr-context"><span>'+metrics[metric].label+' · '+(night?dateLabel(dates.indexOf(night)):label)+'</span>'+control+'</div>'+(settings?filterOptions(c):'');
 }
 function trend(c, w) {
   const {metric: key, night} = c.s;
@@ -76,7 +81,7 @@ export function personReview(c){
     const summary='<i>'+(r.rank??'—')+'</i><strong>'+r.person.name+'</strong><b>'+valueFor(metric,r,night)+'</b><span aria-hidden="true">'+(selected?'−':'›')+'</span>';
     return '<li>'+nav(c,{inspect:selected?'':id,settings:false},summary,false,'class="pr-row" data-person="'+id+'" aria-expanded="'+selected+'"')+(mode==='inline'&&selected?panel:'')+'</li>';
   }).join('')+'</ol></div>';
-  const openLadder=nav(c,{personView:'',ladder:'range'},'Ladder + range',false,'class="backlink"');
+  const openLadder=nav(c,{personView:'',ladder:'trend'},'Ladder + range',false,'class="backlink"');
   const toolbar='<div class="pr-toolbar">'+openLadder+nav(c,{personView:'',inspect:'',settings:false},'All designs',false,'class="backlink"')+layouts(c)+'</div>';
   const board='<header class="pr-heading"><h1 tabindex="-1">'+(night?'Daily':'Weekly')+' standings</h1><small>10 fictional members</small></header>'+filters(c)+list;
   let body=board;
