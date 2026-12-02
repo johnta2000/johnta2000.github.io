@@ -1,4 +1,4 @@
-import {byPerson, dates, dateLabel, difference, format, gapReason, memberById, metricKeys, metrics, nightly, weekly, weekdays} from './sample.mjs';
+import {byPerson, dates, dateLabel, difference, format, gapReason, memberById, metricKeys, metrics, nightly, weekly, weeklyAxis, weekdays} from './sample.mjs';
 
 export const personViews = {inline:'Inline',sheet:'Detail sheet',profile:'Profile page'};
 const week='Nov 19–25';
@@ -18,15 +18,31 @@ function filters(c){
   const choices='<nav aria-label="Standings metric">'+metricKeys.map(k=>nav(c,{metric:k},metrics[k].label,metric===k)).join('')+'</nav>';
   return '<div class="pr-context"><span>'+metrics[metric].label+' · '+(night?dateLabel(dates.indexOf(night)):week)+'</span>'+control+'</div>'+(settings?'<section class="pr-controls">'+choices+period+'</section>':'');
 }
-function trend(c,w){
-  const {metric:key,night}=c.s;
-  const max=Math.max(...w.series.filter(Number.isFinite),1);
-  return '<div class="pr-trend"><div class="pr-section"><strong>'+metrics[key].label+'</strong><small>'+week+' · '+w.count+'/7 days</small></div><div class="pr-days">'+w.series.map((v,i)=>{
-    const reading=read(key,v);
-    const bar=v===null?'<i class="pr-gap"></i>':'<i style="height:'+Math.max(2,Math.round(42*v/max))+'px"></i>';
-    const body='<small>'+reading+'</small><span class="pr-bar">'+bar+'</span><b>'+weekdays[i]+'</b>';
-    return nav(c,{night:dates[i]},body,dates[i]===night,'aria-label="'+dateLabel(i)+', '+(v===null?'Missing':reading)+'"');
-  }).join('')+'</div><dl class="pr-stats">'+[['Low',w.low],['Daily average',w.avg],['High',w.high],['Spread',w.span]].map(([name,n])=>'<div><dt>'+name+'</dt><dd>'+(name==='Spread'?difference(key,n):read(key,n))+'</dd></div>').join('')+'</dl></div>';
+function trend(c, w) {
+  const {metric: key, night} = c.s;
+  const axis = weeklyAxis(key);
+  const days = w.series.map((value, day) => {
+    const recorded = Number.isFinite(value);
+    const label = recorded ? read(key, value) : 'Missing';
+    const mark = recorded
+      ? '<i class="pr-dot" style="left:' + axis.percent(value) + '%"></i>'
+      : '';
+    const body = '<span class="pr-day">' + weekdays[day] + ' <small>' + dates[day].slice(-2) + '</small></span>'
+      + '<span class="pr-track" aria-hidden="true">' + mark + '</span>'
+      + '<strong class="pr-day-value">' + label + '</strong>';
+    return nav(c, {night: dates[day]}, body, dates[day] === night,
+      'class="pr-chart-row" aria-label="' + dateLabel(day) + ', ' + metrics[key].label + ', ' + label + '"');
+  }).join('');
+  const labels = [axis.min, axis.max].map(v =>
+    '<span>' + read(key, v).replace('h 00m', 'h') + '</span>').join('');
+  const stats = [['Low', w.low], ['High', w.high], ['Spread', w.span]].map(([name, value]) =>
+    '<div><dt>' + name + '</dt><dd>' + (name === 'Spread' ? difference(key, value) : read(key, value)) + '</dd></div>').join('');
+  return '<figure class="pr-trend" style="--own-mean:' + axis.percent(w.avg) + '%">'
+    + '<figcaption class="pr-section"><strong>' + metrics[key].label + '</strong><small>' + week + ' · ' + w.count + '/7 days</small></figcaption>'
+    + '<div class="pr-chart-axis"><div class="pr-mean-key"><span>Week avg <b>' + read(key, w.avg) + '</b></span></div></div>'
+    + '<nav class="pr-days" aria-label="Daily ' + metrics[key].label.toLowerCase() + '">' + days + '</nav>'
+    + '<div class="pr-chart-axis" aria-hidden="true"><div class="pr-ticks">' + labels + '</div></div>'
+    + '<dl class="pr-stats">' + stats + '</dl></figure>';
 }
 function measures(c,person){
   const {night,metric}=c.s;

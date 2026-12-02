@@ -76,6 +76,15 @@ function weeklyRows(key) {
   }));
 }
 export const weekly = Object.fromEntries(metricKeys.map(k => [k, weeklyRows(k)]));
+// All member and standings plots use the same units and bounds for a metric.
+export function weeklyAxis(key) {
+  const values = weekly[key].flatMap(row => row.series.filter(Number.isFinite));
+  const step = key === 'sleep' ? 30 : key === 'workout' ? 15 : 5;
+  const min = values.length ? Math.floor(Math.min(...values) / step) * step : 0;
+  const upper = values.length ? Math.ceil(Math.max(...values) / step) * step : step;
+  const max = Math.max(min + step, upper);
+  return {min, max, percent: value => 100 * (value - min) / (max - min)};
+}
 export const byPerson = Object.fromEntries(metricKeys.map(k => [k, Object.fromEntries(weekly[k].map(r => [r.person.id,r]))]));
 export const nightly = Object.fromEntries(metricKeys.map(k => [k, dates.map((_, day) =>
   rank(weekly[k].map(r => ({...r, value:r.series[day]}))))]));

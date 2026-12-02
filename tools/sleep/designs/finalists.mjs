@@ -1,4 +1,4 @@
-import {weekly, nightly, dates, metrics, metricKeys, format, difference, gapReason, weekdays, dateLabel} from './sample.mjs';
+import {weekly, weeklyAxis, nightly, dates, metrics, metricKeys, format, difference, gapReason, weekdays, dateLabel} from './sample.mjs';
 
 export const finalists = {
   ladder: {name:'Rank ladder', short:'Ladder', caption:'Who leads this week?'},
@@ -8,13 +8,6 @@ export const finalists = {
 
 function reading(key, n) {
   return format(key, Number.isFinite(n) ? Math.round(n*10)/10 : null);
-}
-function axisFor(rows, key) {
-  const values=rows.flatMap(r=>r.series.filter(Number.isFinite));
-  const step=key==='sleep'?30:key==='workout'?15:5;
-  const min=Math.floor(Math.min(...values)/step)*step;
-  const max=Math.max(min+step,Math.ceil(Math.max(...values)/step)*step);
-  return {min,max,percent:v=>100*(v-min)/(max-min)};
 }
 function mark(r,axis,dot) {
   if(!r.count)return '<span></span>';
@@ -55,7 +48,7 @@ function board(c,id,rows,axis) {
 export function finalistsReview(c) {
   const {metric:key,night}=c.s, day=dates.indexOf(night);
   const rows=night?nightly[key][day]:weekly[key];
-  const axis=axisFor(rows,key);
+  const axis=weeklyAxis(key);
   const nav=(patch,label,selected)=>'<a data-nav href="'+c.url(patch)+'"'+(selected?' aria-current="true"':'')+'>'+label+'</a>';
   const period='<nav class="fin-period" aria-label="Ranking period">'+nav({night:''},'Week',!night)+nav({night:night||dates.at(-1)},'Day',Boolean(night))+'</nav>';
   const dateNav=night?'<nav class="fin-calendar" aria-label="Day to compare">'+dates.map((date,i)=>nav({night:date},weekdays[i]+' <strong>'+date.slice(-2)+'</strong>',date===night)).join('')+'</nav>':'';

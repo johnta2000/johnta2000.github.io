@@ -136,6 +136,7 @@ function render() {
 function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView)].join('/')}
 function navigate(dest,push) {
   const before=state, old=routeID(before), oldY=window.scrollY;
+  const chartTop=page.querySelector('.pr-mode-inline .pr-trend')?.getBoundingClientRect().top;
   const next=new URL(dest,location.href);
   if(push && next.href===location.href)return;
   if(push)history.pushState(null,'',next.href);
@@ -159,7 +160,11 @@ function navigate(dest,push) {
     if(push&&title){title.setAttribute('tabindex','-1');title.focus({preventScroll:true})}
   } else if(push) {
     if(before.duel && !state.duel) {page.querySelector('.match-link')?.focus();return}
-    window.scrollTo(0,oldY);
+    // A different day's ranking can move the expanded person several rows.
+    const chart=page.querySelector('.pr-mode-inline .pr-trend');
+    if(chart && chartTop!==undefined && before.night!==state.night)
+      window.scrollBy(0,chart.getBoundingClientRect().top-chartTop);
+    else window.scrollTo(0,oldY);
   }
 }
 function controlFocus(a) {
