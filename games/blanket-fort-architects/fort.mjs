@@ -146,22 +146,24 @@ export function inspect(fort, room) {
   const windowSeat = count === 1 && dogs[1].status === 'cozy' && slips.length > 0;
   const verdict = windowSeat ? 'Pepper got the window seat!' : count === 3 ? 'Room for three!' : count === 2 ? 'Two snug corgis' :
     count === 1 ? dogs.find(d => d.status === 'cozy').name + ' found a nook!' : 'Time for a little repair';
+  const outside = dogs.filter(d => d.status === 'outside');
   let note;
-  if (slips.length) {
+  if (outside.length) {
+    const direction = outside.every(d => d.x < SLOTS[left]) ? 'left edge' :
+      outside.every(d => d.x > SLOTS[right]) ? 'right edge' : 'ends';
+    const who = outside.length === dogs.length ? 'All three corgis' : outside.map(d => d.name).join(' and ');
+    note = who + ' rolled past the ' + direction + ' of the blanket.';
+    const covered = dogs.filter(d => d.status !== 'outside');
+    if (covered.length === 1) note += ' Only ' + covered[0].name + '’s bed was underneath it.';
+  } else if (slips.length) {
     const names = slips.map(i => LETTERS[i]).join(' and ');
     note = 'The books at ' + names + ' slipped off a pillow. Put the books underneath for a steadier stack.';
   } else if (count === 3) {
     note = 'All three fit beneath the blanket. The stacks held when the corgis rolled in.';
   } else {
-    const outside = dogs.find(d => d.status === 'outside');
-    if (outside) {
-      const end = outside.x < SLOTS[left] ? 'A' : 'E';
-      note = outside.name + ' landed beyond the blanket. Build at ' + end + ' and clip the blanket there to cover that mat.';
-    } else {
-      const low = dogs.find(d => d.status === 'low');
-      const j = SLOTS.findIndex(x => x >= low.x);
-      note = 'The blanket dipped over ' + low.name + '’s mat. Raise a support at ' + LETTERS[j - 1] + ' or ' + LETTERS[j] + ' to give the roof more lift.';
-    }
+    const low = dogs.filter(d => d.status === 'low');
+    const who = low.length === dogs.length ? 'all three corgis' : low.map(d => d.name).join(' and ');
+    note = 'The blanket reached every bed, but it sagged too low for ' + who + ' to fit underneath.';
   }
   return { dogs, count, supports, slips, windowSeat, verdict, note };
 }

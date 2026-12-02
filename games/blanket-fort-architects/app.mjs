@@ -1,11 +1,13 @@
-import { DOGS, LETTERS, ROOMS, SLOTS, change, inspect, occupied, pack, stock, unpack } from './fort.mjs';
-import { address, checkpoint, hasSnapshot, home, newFort, parse, pendingFort, recentFort, retrySaves, saveFort, undoFor } from './blueprint.mjs';
-import { createStage, paintCover, paintIcons } from './stage.mjs';
+import { DOGS, FLOOR, LETTERS, ROOMS, SLOTS, change, inspect, occupied, pack, pieceHeight, stock, unpack } from './fort.mjs?v=2';
+import { stepFor } from './coach.mjs';
+import { address, checkpoint, hasSnapshot, home, newFort, parse, pendingFort, recentFort, retrySaves, saveFort, undoFor } from './blueprint.mjs?v=2';
+import { createStage, paintCover, paintIcons } from './stage.mjs?v=2';
 
 const $ = id => document.getElementById(id);
 const stage=createStage($('stage'));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let current, undo=[], report=null, frame=0, started=0, progress=null, toastTimer=0, lastMove='', drop=null;
+let suggestion=null;
 const nameOf = k => k==='b'?'Books':'Pillow';
 const icon = name => '<svg class="ic" aria-hidden="true"><use href="#ic-'+name+'"></use></svg>';
 const pageFor = view => ['build','test','result'].includes(view)?'workshop':view;
@@ -15,7 +17,12 @@ for (const [i,x] of SLOTS.entries()) {
   const btn=document.createElement('button'); btn.type='button'; btn.className='spot';
   btn.dataset.slot=i; btn.style.setProperty('--pos',x/820*100+'%');
   const letter=document.createElement('span'); letter.textContent=LETTERS[i]; btn.append(letter);
-  btn.addEventListener('click',()=>useSpot(i)); $('spots').append(btn);
+  const hint=document.createElement('b'); hint.className='spot-tag'; btn.append(hint);
+  btn.addEventListener('click',e=>{
+    const keyboard=current?.assisted && e.detail===0;
+    useSpot(i);
+    if(keyboard && current?.view==='build') (document.querySelector('.spot.hint')||$('coach-act')).focus({preventScroll:true});
+  }); $('spots').append(btn);
 }
 for (const [i,room] of ROOMS.entries()) {
   const a=document.createElement('a'); a.className='room-card'; a.href=address(home(i)); a.dataset.nav='';
@@ -25,7 +32,8 @@ for (const [i,room] of ROOMS.entries()) {
   $('rooms').append(a);
 }
 for (const d of DOGS) {
-  const label=document.createElement('span'); label.className='mat-label'; label.textContent=d.name; $('mat-labels').append(label);
+  const label=document.createElement('span'); label.className='mat-label';
+  const name=document.createElement('b'); name.textContent=d.name; label.append(name,document.createElement('small')); $('mat-labels').append(label);
   const row=document.createElement('li'); row.innerHTML='<canvas width="80" height="80" aria-hidden="true"></canvas><span></span><small></small>';
   row.firstElementChild.dataset.dog=d.id; row.querySelector('span').textContent=d.name; $('dog-results').append(row);
 }
@@ -43,17 +51,23 @@ function draw() {
   if (current.view==='home') paintCover($('poster'));
   if (pageFor(current.view)==='workshop') stage.draw(current.fort,current.room,progress,report,current.at,drop);
 }
-function settlePiece(slot) {
+function animateEdit(duration, motion) {
   stopAnimation();
   if(reduced.matches) {draw();return;}
-  const start=performance.now(), layer=current.fort.stacks[slot].length-1;
+  const start=performance.now();
   function settle(now) {
-    const t=Math.min(1,(now-start)/220);
-    const offset=t<.60?24*(1-(t/.60)**2):5*Math.sin(Math.PI*(t-.60)/.40);
-    drop=t<1?{slot,layer,offset}:null; draw();
+    const t=Math.min(1,(now-start)/duration);
+    drop=t<1?motion(t):null; draw();
     if(t<1)frame=requestAnimationFrame(settle);
   }
   settle(start);
+}
+function settlePiece(slot,liftsRoof) {
+  const layer=current.fort.stacks[slot].length-1;
+  animateEdit(liftsRoof?540:220,t=>({
+    slot,layer,rise:liftsRoof?t*t*(3-2*t):1,
+    offset:liftsRoof?0:t<.60?24*(1-(t/.60)**2):5*Math.sin(Math.PI*(t-.60)/.40),
+  }));
 }
 function recordHistory(method='replaceState') {
   const data=current.fort?checkpoint(current,undo):null;
@@ -103,7 +117,7 @@ function renderHome() {
     if(i===current.room) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     a.querySelector('svg').style.visibility=i===current.room?'visible':'hidden';
   }
-  for(const mode of ['duo','solo']) $('start-'+mode).href='?view=build&room='+ROOMS[current.room].id+'&mode='+mode;
+  for(const mode of ['duo','solo']) $('start-'+mode).href='?view=build&room='+ROOMS[current.room].id+'&mode='+mode+(current.room===0?'&help=on':'');
   const saved=recentFort(); visibility('resume',Boolean(saved));
   if(saved) {
     $('resume').href=address(saved);
@@ -116,12 +130,29 @@ function instruction() {
     fort.clips?'The blanket is up. Roll in the corgis, or tap a stack to reclip it.':'Tap the first stack to clip one end of the blanket.';
   if(tool==='move') return at===null?'Tap the stack whose top piece you want to move.':'Holding the top piece from '+LETTERS[at]+'. Tap a new spot or return it to the kit.';
   if(!stock(fort,ROOMS[current.room])[tool]) return 'Choose another material from the kit.';
-  return (tool==='b'?'Tap a spot from A to E to place the books.':'Tap a spot from A to E to place a pillow.')+
-    (occupied(fort).length>=2 && !fort.clips?' You can clip the blanket now.':'');
+  if(!occupied(fort).length) return (tool==='b'?'Books selected.':'Pillow selected.')+' Tap A or E to start a stack at the edge of the rug.';
+  if(!fort.clips && occupied(fort).length>=2) return 'Tap a stack to add '+(tool==='b'?'books':'a pillow')+', or choose Blanket to stretch it between two stacks.';
+  return tool==='b'?'Tap a spot on the rug to place the books.':'Tap a spot on the rug to place a pillow.';
+}
+function showBeds(result, rolling=false) {
+  const words={cozy:'Fits',low:'Too low',outside:'Outside',bare:'No roof'};
+  const description=DOGS.map((dog,i)=>{
+    const item=$('mat-labels').children[i], state=result?.dogs[i].status||'bare';
+    item.dataset.state=rolling?'rolling':state;
+    item.lastElementChild.textContent=words[state]; item.lastElementChild.hidden=rolling;
+    return dog.name+' — '+words[state];
+  });
+  $('bed-count').textContent=rolling?'Rolling in…':(result?.count||0)+' / 3 fit';
+  $('stage').setAttribute('aria-label',rolling?'All three corgis are rolling toward their beds.':description.join('. ')+'.');
 }
 function renderBuilder() {
   const {fort,at,tool}=current, room=ROOMS[current.room], left=stock(fort,room), bases=occupied(fort);
+  report=inspect(fort,room);
+  suggestion=current.assisted?stepFor(fort,room,report):null;
+  showBeds(report);
   $('guide-link').href=address({...current,view:'guide',from:'build'});
+  $('help-link').href=address({...current,assisted:true,at:null});
+  $('free-link').href=address({...current,assisted:false,at:null,tool:left.b?'b':left.p?'p':fort.clips?'move':'blanket'});
   $('turn-badge').textContent=current.mode==='duo'?'Builder '+(fort.turn+1)+'’s turn':'Solo build';
   $('books-left').textContent=left.b+' left'; $('pillows-left').textContent=left.p+' left';
   $('cloth-state').textContent=fort.clips?'Clipped':bases.length>=2?'Ready':'2 stacks needed';
@@ -131,17 +162,32 @@ function renderBuilder() {
     b.disabled=k==='blanket'?bases.length<2:k==='move'?!bases.length:left[k]===0;
   }
   $('undo').disabled=!undo.length; $('test-fort').disabled=!fort.clips;
+  if(suggestion) {
+    $('coach-title').textContent=suggestion.title; $('coach-text').textContent=suggestion.text;
+    $('coach-act').textContent=suggestion.label;
+    visibility('coach-undo',undo.length>0);
+  }
   visibility('return-piece',tool==='move' && at!==null);
   $('instruction').textContent=instruction();
-  $('board-caption').textContent=lastMove || (fort.clips?'Blanket clipped from '+LETTERS[fort.clips[0]]+' to '+LETTERS[fort.clips[1]]+'.':'Build two stacks, then clip the blanket.');
+  $('board-caption').textContent=lastMove || (current.assisted?'Each corgi has a bed on the rug.':fort.clips?'Blanket clipped from '+LETTERS[fort.clips[0]]+' to '+LETTERS[fort.clips[1]]+'.':'The names mark their beds.');
+  $('spots').classList.toggle('guided',current.assisted);
   for(const [i,b] of [...$('spots').children].entries()) {
     const s=fort.stacks[i], desc=s?[...s].map(k=>nameOf(k).toLowerCase()).join(', then '):'empty';
-    b.setAttribute('aria-label','Spot '+LETTERS[i]+', '+desc); b.setAttribute('aria-pressed',String(i===at));
+    const target=suggestion?.target===i;
+    b.disabled=Boolean(current.assisted&&!target);
+    b.classList.toggle('hint',target);
+    b.setAttribute('aria-label',target?suggestion.label:'Spot '+LETTERS[i]+', '+desc); b.setAttribute('aria-pressed',String(i===at));
+    b.lastElementChild.textContent=target?suggestion.tag:'';
+    if(target) {
+      const height=[...s].reduce((sum,k)=>sum+pieceHeight(k),0);
+      b.style.setProperty('--stack-top',(FLOOR-height)/420*100+'%');
+    }
   }
 }
 function renderResults() {
   $('turn-badge').textContent='Fort tested';
   $('tucked-count').textContent=report.count+' of 3 tucked in'; $('verdict').textContent=report.verdict; $('advice').textContent=report.note;
+  showBeds(report);
   $('board-caption').textContent=report.slips.length?'Slipped supports · '+report.slips.map(i=>LETTERS[i]).join(', '):'The blanket has settled.';
   for (const [i,d] of report.dogs.entries()) {
     const li=$('dog-results').children[i], status=li.querySelector('small');
@@ -149,7 +195,11 @@ function renderResults() {
     li.querySelector('canvas').dataset.happy=String(d.status==='cozy');
   }
   paintIcons($('dog-results'));
-  $('revise').href=address({...current,view:'build',tool:'move',at:null});
+  const needsHelp=report.count<DOGS.length;
+  $('revise').textContent=needsHelp?'Help me fix this fort':'Edit this fort';
+  $('revise').href=address({...current,view:'build',assisted:needsHelp,tool:'move',at:null});
+  $('revise').className='button '+(needsHelp?'primary':'light');
+  $('next-room').className='button '+(needsHelp?'light':'primary');
   $('replay').href=address({...current,view:'test'});
   const next=current.room+1;
   $('next-room').textContent=next<ROOMS.length?'Next room':'Choose a room';
@@ -166,17 +216,21 @@ function render(focus=false) {
   if(view==='guide') {
     $('guide-back').href=address(current.from==='home'?home(current.room):{...current,view:current.from,from:undefined});
     $('guide-back').textContent=current.fort?'Back to the fort':'Back to the game';
+    $('empty-start').href='?view=build&room='+ROOMS[current.room].id+'&mode='+(current.mode||'duo');
+    $('practice').href='?view=build&room=reading&mode='+(current.mode||'duo')+'&help=on';
   }
   if(page==='workshop') {
     const room=ROOMS[current.room];
     $('room-meta').textContent='Room '+(current.room+1)+' of 3 · '+room.fabric;
     $('room-name').textContent=room.name;
     [...$('mat-labels').children].forEach((label,i)=>label.style.left=room.mats[i]/820*100+'%');
-    visibility('kit',view==='build'); visibility('spots',view==='build'); visibility('testing',view==='test'); visibility('result',view==='result');
+    visibility('kit',view==='build'&&!current.assisted); visibility('coach',view==='build'&&current.assisted);
+    visibility('spots',view==='build'); visibility('testing',view==='test'); visibility('result',view==='result');
     if(view==='build') renderBuilder();
     else {
       report=inspect(current.fort,room);
       if(view==='test') {
+        showBeds(report,true);
         $('turn-badge').textContent='Corgis incoming'; $('board-caption').textContent='Testing the fort…';
         $('test-line').textContent='Pepsi, Pepper, and Pee are rolling toward their mats.'; $('test-line').dataset.stage='';
         startAnimation();
@@ -191,7 +245,7 @@ function render(focus=false) {
 }
 function reject(message) { $('instruction').textContent=message; }
 function applyMove(kind,a,b) {
-  const before=current.fort, room=ROOMS[current.room], result=change(before,room,kind,a,b);
+  const before=current.fort, previous=report, room=ROOMS[current.room], result=change(before,room,kind,a,b);
   if(result.error) { reject(result.error); return; }
   stopAnimation();
   const fort=result.fort, left=stock(fort,room);
@@ -201,16 +255,27 @@ function applyMove(kind,a,b) {
   if(tool==='blanket' && occupied(fort).length<2) tool=left.b?'b':left.p?'p':'move';
   if(tool==='move' && !occupied(fort).length) tool='b';
   current={...current,fort,tool,at:null};
-  if(kind==='blanket') lastMove='Blanket clipped from '+LETTERS[fort.clips[0]]+' to '+LETTERS[fort.clips[1]]+'.';
+  if(kind==='blanket' && fort.clips[0]===0 && fort.clips[1]===4) lastMove='The blanket now reaches every bed.';
+  else if(kind==='blanket') lastMove='Blanket clipped from '+LETTERS[fort.clips[0]]+' to '+LETTERS[fort.clips[1]]+'.';
   else if(before.clips && !fort.clips) lastMove='The end came loose. Clip the blanket again.';
   else if(kind==='move') lastMove='Moved the top piece from '+LETTERS[a]+' to '+LETTERS[b]+'.';
   else if(kind==='lift') lastMove='Top piece returned to the kit.';
   else lastMove=nameOf(kind)+' placed at '+LETTERS[a]+'.';
   recordHistory(); save(); renderBuilder(); draw();
-  if(kind==='b'||kind==='p'||kind==='move') settlePiece(kind==='move'?b:a);
+  if(kind!=='blanket' && current.assisted && report && previous) {
+    const helped=report.dogs.filter((d,i)=>d.status==='cozy'&&previous.dogs[i].status!=='cozy');
+    if(helped.length) {
+      const who=helped.length===3?'All three corgis':helped.map(d=>d.name).join(' and ');
+      lastMove=who+(helped.length===1?' fits':' fit')+' under the blanket now.';
+      $('board-caption').textContent=lastMove;
+    }
+  }
+  if(kind==='blanket' && before.clips) animateEdit(680,t=>({fromClips:before.clips,pull:t*t*(3-2*t)}));
+  else if(kind==='b'||kind==='p'||kind==='move') settlePiece(kind==='move'?b:a,fort.clips && kind!=='move');
 }
 function useSpot(i) {
   if(current.view!=='build') return;
+  if(current.assisted) { if(suggestion?.target===i) followSuggestion(); return; }
   const {tool,at,fort}=current;
   if(tool==='b' || tool==='p') { applyMove(tool,i); return; }
   if(at===null) {
@@ -262,15 +327,25 @@ for(const b of document.querySelectorAll('[data-tool]')) {
   b.addEventListener('pointerup',e=>endDrag(e)); b.addEventListener('pointercancel',e=>endDrag(e,true));
 }
 $('return-piece').addEventListener('click',()=>{if(current.at!==null) applyMove('lift',current.at);});
-$('undo').addEventListener('click',()=>{
+function undoMove() {
   if(!undo.length) return;
   const fort=unpack(undo.at(-1),ROOMS[current.room]); if(!fort) return;
   stopAnimation();
   undo=undo.slice(0,-1); const left=stock(fort,ROOMS[current.room]);
   current={...current,fort,tool:left.b?'b':left.p?'p':fort.clips?'move':'blanket',at:null};
   lastMove='Last move undone.'; recordHistory(); save(); renderBuilder(); draw();
-});
-$('test-fort').addEventListener('click',()=>{if(current.fort.clips) go({...current,view:'test',at:null},{saveIt:true});});
+}
+function rollIn() {
+  if(current.view==='build' && current.fort.clips) go({...current,view:'test',at:null},{saveIt:true});
+}
+function followSuggestion() {
+  if(current.view!=='build'||!current.assisted||!suggestion) return;
+  if(suggestion.kind==='test') rollIn(); else applyMove(suggestion.kind,suggestion.a,suggestion.b);
+}
+$('undo').addEventListener('click',undoMove);
+$('coach-undo').addEventListener('click',undoMove);
+$('coach-act').addEventListener('click',followSuggestion);
+$('test-fort').addEventListener('click',rollIn);
 $('skip').addEventListener('click',finishTest);
 $('retry-save').addEventListener('click',()=>{retrySaves();warning();});
 async function copyFort(button) {
@@ -288,14 +363,17 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a[data-nav],a[data-start]'); if(!a) return;
   e.preventDefault();
   if(a.dataset.start) {
-    const next=a.dataset.start==='next', room=current.room+(next?1:0);
+    const start=a.dataset.start;
+    const room=start==='lesson'?0:current.room+(start==='next'?1:0);
     if(room>=ROOMS.length) { go(home()); return; }
-    go(newFort(room,next?current.mode:a.dataset.start),{saveIt:true,resetUndo:true}); return;
+    const mode=['duo','solo'].includes(start)?start:current.mode||'duo';
+    const assisted=start==='lesson'||(room===0&&['duo','solo'].includes(start));
+    go(newFort(room,mode,assisted),{saveIt:true,resetUndo:true}); return;
   }
   const dest=parse(new URL(a.href,location.href).search);
   if(address(dest)===address(current)) return;
   const replay=current.view==='result' && dest.view==='test';
-  go(dest,{replace:replay,saveIt:current.view==='result' && dest.view==='build'});
+  go(dest,{replace:replay,saveIt:dest.view==='build' && (current.view==='result'||current.assisted!==dest.assisted)});
 });
 window.addEventListener('popstate',()=>readLocation(true));
 window.addEventListener('storage',()=>{if(current.view==='home') renderHome();});

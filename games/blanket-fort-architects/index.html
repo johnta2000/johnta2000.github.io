@@ -8,7 +8,7 @@
   <title>Blanket Fort Architects · Pepsi, Pepper & Pee</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="preload" href="../corgi-curling/young-serif.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
   <svg class="symbols" aria-hidden="true">
@@ -34,7 +34,7 @@
           <div class="box-copy">
             <p class="format"><svg class="ic"><use href="#ic-duo"/></svg>1–2 players <span>·</span> One phone</p>
             <h1 tabindex="-1">Blanket Fort<br><em>Architects</em></h1>
-            <p class="pitch">Stack the books, fluff the pillows, and drape a blanket. Three very round corgis are coming to test your work.</p>
+            <p class="pitch">Can you fit Pepsi, Pepper, and Pee under one blanket? Make it wide enough for their beds and tall enough for their ears.</p>
             <div class="home-actions">
               <a class="button primary" id="start-duo" href="?view=build&amp;mode=duo" data-start="duo"><svg class="ic"><use href="#ic-duo"/></svg>Build together</a>
               <a class="button light" id="start-solo" href="?view=build&amp;mode=solo" data-start="solo">Play solo</a>
@@ -54,8 +54,9 @@
         </div>
         <div class="work-grid">
           <div class="board-panel">
+            <div class="bed-goal" id="bed-goal"><strong>Fit all three under the blanket</strong><span id="bed-count" aria-live="polite"></span></div>
             <div class="arena" id="arena">
-              <canvas id="stage" role="img" aria-label="The fort on the living room rug. Five building spots run from A on the left to E on the right."></canvas>
+              <canvas id="stage" role="img" aria-label="The three corgis’ beds and the fort on the living room rug."></canvas>
               <div class="mat-labels" id="mat-labels" aria-hidden="true"></div>
               <div class="spots" id="spots" role="group" aria-label="Building spots from left to right"></div>
             </div>
@@ -64,8 +65,17 @@
               <button class="plain" type="button" data-copy><svg class="ic"><use href="#ic-link"/></svg>Copy fort link</button>
             </div>
           </div>
+          <div class="panel coach" id="coach" hidden>
+            <div aria-live="polite" aria-atomic="true"><h2 id="coach-title"></h2><p id="coach-text"></p></div>
+            <button type="button" class="button primary full" id="coach-act"></button>
+            <div class="coach-options">
+              <a class="text-action" id="free-link" data-nav>Choose my own pieces</a>
+              <button type="button" class="plain" id="coach-undo">Undo</button>
+            </div>
+          </div>
           <div class="kit panel" id="kit">
             <h2>Building kit</h2>
+            <p class="instruction" id="instruction" aria-live="polite"></p>
             <div class="materials" role="group" aria-label="Choose a material">
               <button type="button" class="material" data-tool="b"><canvas data-piece="b" width="120" height="80" aria-hidden="true"></canvas><span><b>Books</b><small id="books-left"></small></span></button>
               <button type="button" class="material" data-tool="p"><canvas data-piece="p" width="120" height="80" aria-hidden="true"></canvas><span><b>Pillow</b><small id="pillows-left"></small></span></button>
@@ -75,9 +85,9 @@
               <button type="button" class="plain" id="move" data-tool="move"><svg class="ic"><use href="#ic-move"/></svg>Move a piece</button>
               <button type="button" class="plain" id="undo"><svg class="ic"><use href="#ic-undo"/></svg>Undo</button>
             </div>
-            <p class="instruction" id="instruction" aria-live="polite"></p>
             <button type="button" class="text-action" id="return-piece" hidden>Return this piece to the kit</button>
             <button type="button" class="button primary full" id="test-fort">Roll in the corgis</button>
+            <a class="text-action" id="help-link" data-nav>Show me a move</a>
           </div>
           <div class="panel moving-panel" id="testing" hidden>
             <p class="room-meta">Fort test</p><h2>Here they come!</h2>
@@ -106,7 +116,11 @@
           <li><canvas data-piece="blanket" width="120" height="80" aria-hidden="true"></canvas><div><h2>Clip the blanket and test</h2><p>Choose Blanket and tap two different stacks. A tall stack in between can lift a sagging roof. Roll in the corgis and see who fits.</p></div></li>
         </ol>
         <p class="guide-tip">To change a stack, choose <b>Move a piece</b>, tap its top piece, then tap a new spot or return it to the kit.</p>
-        <a class="button primary" id="guide-back" href="./" data-nav>Back to the game</a>
+        <div class="guide-actions">
+          <a class="button primary" id="practice" href="?view=build&amp;help=on" data-start="lesson">Try the two-move first fort</a>
+          <a class="button light" id="guide-back" href="./" data-nav>Back to the game</a>
+          <a class="text-action" id="empty-start" href="?view=build" data-start="empty">Start with an empty rug</a>
+        </div>
       </section>
       <section id="missing" class="paper-page" hidden>
         <h1 tabindex="-1">This fort link is incomplete</h1><p id="missing-note">Open the full copied link to see its blueprint.</p><a class="button primary" href="./" data-nav>Back to the game</a>
@@ -115,6 +129,6 @@
     <div id="copy-status" class="toast" role="status" hidden></div>
     <div id="copy-fallback" class="copy-fallback" hidden><label for="copy-value">Copy this fort link</label><input id="copy-value" type="text" readonly><button type="button" id="copy-done">Done</button></div>
   </div>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=2"></script>
 </body>
 </html>

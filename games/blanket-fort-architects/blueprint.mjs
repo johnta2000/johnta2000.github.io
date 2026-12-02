@@ -1,4 +1,5 @@
-import { ROOMS, emptyFort, pack, unpack } from './fort.mjs';
+import { ROOMS, emptyFort, pack, unpack } from './fort.mjs?v=2';
+import { openingFort } from './coach.mjs';
 
 const base = new URL('./', location.href).pathname;
 const prefix = 'blanket-fort-architects:1:';
@@ -9,8 +10,8 @@ const idOK = id => typeof id === 'string' && /^[a-z0-9-]{8,64}$/i.test(id);
 const pending = new Map();
 let recentMemory = null;
 
-export function newFort(room = 0, mode = 'duo') {
-  return { view:'build', room, mode, id:crypto.randomUUID(), fort:emptyFort(), tool:'b', at:null };
+export function newFort(room = 0, mode = 'duo', assisted = false) {
+  return { view:'build', room, mode, assisted, id:crypto.randomUUID(), fort:assisted ? openingFort(room) : emptyFort(), tool:'b', at:null };
 }
 export function home(room = 0) { return {view:'home',room}; }
 export function address(s) {
@@ -20,6 +21,7 @@ export function address(s) {
   if (s.view === 'guide' && s.from) q.set('from', s.from);
   if (s.fort) {
     q.set('mode', s.mode); q.set('fort', s.id); q.set('plan', pack(s.fort));
+    if (s.assisted) q.set('help', 'on');
     if (s.tool && s.tool !== 'b') q.set('tool', s.tool);
     if (Number.isInteger(s.at)) q.set('at', String(s.at));
   }
@@ -39,7 +41,7 @@ export function parse(search, allowNew = true) {
   const from = q.get('from') || 'home';
   if (view === 'guide' && from === 'home') return {view,room,from};
   if (!(gameViews.includes(view) || (view === 'guide' && gameViews.includes(from)))) return bad;
-  const mode = q.get('mode') || 'duo';
+  const mode = q.get('mode') || 'duo', assisted = q.get('help') === 'on';
   if (!modes.includes(mode)) return bad;
   let id=q.get('fort'), raw=q.get('plan');
   if (id && !idOK(id)) return bad;
@@ -49,17 +51,18 @@ export function parse(search, allowNew = true) {
     const saved=new URLSearchParams(stored.search);
     if (saved.get('fort')!==id || !saved.has('plan')) return bad;
     saved.set('view',view);
+    if (q.has('help')) saved.set('help',q.get('help'));
     if (view==='guide') saved.set('from',from);
     return parse(saved,false);
   }
   if (!id && !allowNew) return bad;
-  const fort = raw === null ? emptyFort() : unpack(raw,ROOMS[room]);
+  const fort = raw === null ? (assisted ? openingFort(room) : emptyFort()) : unpack(raw,ROOMS[room]);
   if (!fort || ((['test','result'].includes(view) || (view==='guide' && ['test','result'].includes(from))) && !fort.clips)) return bad;
   id ||= crypto.randomUUID();
   const tool=q.get('tool')||'b', a=q.get('at');
   if (!tools.includes(tool)) return bad;
   const at = a !== null && /^[0-4]$/.test(a) && ['blanket','move'].includes(tool) && fort.stacks[Number(a)] ? Number(a) : null;
-  return {view,room,mode,id,fort,tool,at,from:view==='guide'?from:undefined};
+  return {view,room,mode,id,fort,tool,at,assisted,from:view==='guide'?from:undefined};
 }
 const onlySearch = s => address(s).slice(base.length);
 export function checkpoint(s, undo) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOMS, SLOTS, change, emptyFort, inspect, pack, roofShape, stock, unpack } from '../../games/blanket-fort-architects/fort.mjs';
+import { openingFort, stepFor } from '../../games/blanket-fort-architects/coach.mjs';
 const room=ROOMS[0];
 
 test('builders alternate only on legal moves and inventory follows the physical pieces',()=>{
@@ -58,4 +59,33 @@ test('Pepper gets the surviving window only when the other bays fail during a sl
   const r=inspect(unpack('b..bpp..pb.04.1',room),room);
   assert.equal(r.windowSeat,true); assert.deepEqual(r.slips,[4]);
   assert.deepEqual(r.dogs.map(d=>d.status),['low','cozy','low']);
+});
+
+test('the opening teaches width then height through two real edits',()=>{
+  let fort=openingFort(0);
+  for(const [kind,target,expected] of [
+    ['blanket',4,['cozy','outside','outside']],['p',2,['cozy','low','cozy']],['test',undefined,['cozy','cozy','cozy']],
+  ]) {
+    const report=inspect(fort,room), step=stepFor(fort,room,report);
+    assert.deepEqual(report.dogs.map(d=>d.status),expected);
+    assert.equal(step.kind,kind); assert.equal(step.target,target);
+    if(kind!=='test') fort=change(fort,room,kind,step.a,step.b).fort;
+  }
+});
+
+test('help repairs existing narrow, full, crooked, empty and partially built forts using their own kits',()=>{
+  const plans=['bbb.ppp.p...01.0','b..bpp..pb.04.1','pb..pp..bb.04.0','p..b..bp.24.1','ppp.bbb....01.0','......0'];
+  for(const r of ROOMS) for(const plan of plans) {
+    let fort=unpack(plan,r); if(!fort) continue;
+    const seen=new Set();
+    for(;;) {
+      assert.ok(!seen.has(pack(fort)) && seen.size<24,plan+' '+r.id);
+      seen.add(pack(fort));
+      const step=stepFor(fort,r);
+      if(step.kind==='test') break;
+      const next=change(fort,r,step.kind,step.a,step.b);
+      assert.ok(next.fort,step.label); fort=next.fort;
+    }
+    assert.equal(inspect(fort,r).count,3);
+  }
 });

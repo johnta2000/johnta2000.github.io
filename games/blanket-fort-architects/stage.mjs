@@ -1,5 +1,5 @@
 import { drawPlush, portrait } from '../corgi-curling/plush.mjs?v=4';
-import { DOGS, FLOOR, ROOMS, SLOTS, pieceHeight, roofShape } from './fort.mjs';
+import { DOGS, FLOOR, ROOMS, SLOTS, pieceHeight, roofShape } from './fort.mjs?v=2';
 import { drawCover, drawRoom } from './room-art.mjs';
 
 const W = 820, H = 420, TAU = Math.PI * 2;
@@ -95,8 +95,8 @@ function stitchMat(c,x,dog) {
   c.restore();
 }
 const roofDepth=44;
-function lining(c, fort, room, roof) {
-  const [l,r]=fort.clips, left=SLOTS[l], right=SLOTS[r], base=FLOOR-10;
+function lining(c, room, roof, left, right) {
+  const base=FLOOR-10;
   const edge=[];
   for(let x=left;x<right;x+=7) edge.push([x+17,FLOOR-roof.heightAt(x)-roofDepth+2]);
   edge.push([right+17,FLOOR-roof.heightAt(right)-roofDepth+2]);
@@ -126,12 +126,12 @@ function lining(c, fort, room, roof) {
   }
   c.restore();
 }
-function quilt(c, fort, room, roof, heights) {
-  const [l,r]=fort.clips, left=SLOTS[l], right=SLOTS[r], depth=roofDepth;
+function quilt(c, room, roof, left, right) {
+  const depth=roofDepth;
   // The near hem follows the same curve used to test each corgi's headroom.
   function hem(x) {
-    if (x<left) return FLOOR-heights[l]+4+(left-x)*.85;
-    if (x>right) return FLOOR-heights[r]+4+(x-right)*.85;
+    if (x<left) return FLOOR-roof.heightAt(left)+4+(left-x)*.85;
+    if (x>right) return FLOOR-roof.heightAt(right)+4+(x-right)*.85;
     return FLOOR-roof.heightAt(x);
   }
   const start=left-17, end=right+17;
@@ -162,16 +162,18 @@ function quilt(c, fort, room, roof, heights) {
   stroke(c,samples.map(x=>[x,hem(x)]),room.colors[3],4);
   stroke(c,samples.map(x=>[x+17,hem(x)-depth]),room.colors[3],1.6);
   for (let x=start+4;x<end;x+=12) stroke(c,[[x,hem(x)+1],[x-1,hem(x)+5]],room.colors[1],2.6);
-  for (const i of fort.clips) {
-    const x=SLOTS[i], y=FLOOR-heights[i]-2;
+  for (const x of [left,right]) {
+    const y=FLOOR-roof.heightAt(x)-2;
     stroke(c,[[x-2,y-8],[x+1,y+2]],'#714d49',6);
     stroke(c,[[x-2,y-8],[x+1,y+2]],'#e5ba81',3.5);
   }
 }
-function waitingDogs(c) {
-  for (const [i, x] of [44,81,61].entries()) {
-    const y=[376,379,390][i]; c.save(); c.translate(x,y-13);
-    drawPlush(c,DOGS[i].id,29); c.restore();
+function dogsAtTheirBeds(c, room, preview) {
+  for (const [i, dog] of DOGS.entries()) {
+    const ground=FLOOR+(preview?.dogs[i].status==='low'?16:0);
+    c.save(); c.translate(room.mats[i],ground);
+    ellipse(c,0,2,dog.radius*.9,4,'#48354936'); c.translate(0,-dog.radius);
+    drawPlush(c,dog.id,dog.radius*106/48); c.restore();
   }
 }
 function rollingDogs(c, report, p) {
@@ -235,7 +237,9 @@ export function createStage(canvas) {
       if (stack) ellipse(c,x+3,FLOOR+2,49,6,'#4e364242');
       let attachedHeight=0;
       [...stack].forEach((kind,j)=>{
-        const natural=pieceHeight(kind), h=mix(natural,support?.heights[j]??natural,load);
+        const natural=pieceHeight(kind);
+        const rise=drop?.slot===i && drop.layer===j ? drop.rise : 1;
+        const h=mix(natural,support?.heights[j]??natural,load)*rise;
         const loose=test && support.slip>=0 && j>=support.slip;
         if (loose) {
           const direction=i===4?-1:i%2?-1:1;
@@ -251,10 +255,23 @@ export function createStage(canvas) {
       });
       heights.push(attachedHeight);
     });
-    const roof=fort.clips?roofShape(fort,room,heights,load):null;
-    if (roof) lining(c,fort,room,roof);
+    let roof=fort.clips?roofShape(fort,room,heights,load):null, left, right;
+    if (roof) {
+      [left,right]=fort.clips.map(i=>SLOTS[i]);
+      if(drop?.fromClips) {
+        const old=roofShape({...fort,clips:drop.fromClips},room,heights,load), next=roof;
+        const [oldLeft,oldRight]=drop.fromClips.map(i=>SLOTS[i]);
+        const newLeft=left, newRight=right, t=drop.pull;
+        left=mix(oldLeft,newLeft,t); right=mix(oldRight,newRight,t);
+        roof={heightAt(x) {
+          const f=cap((x-left)/(right-left));
+          return mix(old.heightAt(mix(oldLeft,oldRight,f)),next.heightAt(mix(newLeft,newRight,f)),t);
+        }};
+      }
+      lining(c,room,roof,left,right);
+    }
     for (const f of standing) { c.save(); c.translate(f.x,f.y); piece(c,f.kind,f.h,f.seed); c.restore(); }
-    if (roof) quilt(c,fort,room,roof,heights);
+    if (roof) quilt(c,room,roof,left,right);
     for (const f of fallen) {
       c.save(); c.translate(f.x,f.y); c.rotate(f.angle); piece(c,f.kind,f.h,f.seed); c.restore();
     }
@@ -262,7 +279,7 @@ export function createStage(canvas) {
       rollingDogs(c,report,progress);
       if(report.windowSeat) windowCurtains(c,room,report.dogs[1],progress);
     }
-    else waitingDogs(c);
+    else dogsAtTheirBeds(c,room,report);
   }
   return { draw };
 }

@@ -52,7 +52,26 @@ async function exercise(browser,touch) {
     await page.goForward(); assert.equal(q(page).get('room'),'rain');
     await page.locator('#rooms a').first().click();
     await click(page,'#guide-link',touch); await visible(page,'guide'); await direct(browser,page,'guide',opts);
-    await click(page,'#guide-back',touch); await click(page,'#start-duo',touch); await visible(page,'kit');
+    await click(page,'#guide-back',touch); await click(page,'#start-duo',touch); await visible(page,'coach');
+    assert.equal(await page.locator('#bed-count').innerText(),'1 / 3 fit');
+    assert.equal(await page.locator('#coach-title').innerText(),'Pepper and Pee are outside');
+    assert.ok(await page.locator('#kit').isHidden());
+    assert.equal(await page.locator('#spots button:enabled').count(),1);
+    await page.screenshot({path:path.join(out,device+'-first-fort.png'),fullPage:true});
+    // Tap the callout on the actual stack, then use the equivalent panel action.
+    await click(page,'.spot.hint .spot-tag',touch);
+    assert.equal(await page.locator('#turn-badge').innerText(),'Builder 2’s turn');
+    assert.equal(await page.locator('#bed-count').innerText(),'2 / 3 fit');
+    assert.match(await page.locator('#coach-title').innerText(),/too low for Pepper/);
+    assert.equal(await page.locator('#mat-labels [data-state=low] b').innerText(),'Pepper');
+    await direct(browser,page,'coach',opts);
+    await click(page,'#coach-undo',touch); assert.equal(await page.locator('#bed-count').innerText(),'1 / 3 fit');
+    await click(page,'#coach-act',touch); await click(page,'#coach-act',touch);
+    assert.equal(await page.locator('#bed-count').innerText(),'3 / 3 fit');
+    assert.equal(await page.locator('#coach-act').innerText(),'Roll in the corgis');
+    await click(page,'#coach-act',touch); await visible(page,'testing'); await click(page,'#skip',touch); await visible(page,'result');
+    assert.equal(await page.locator('#verdict').innerText(),'Room for three!');
+    await click(page,'#guide-link',touch); await click(page,'#empty-start',touch); await visible(page,'kit');
     const id=q(page).get('fort'); assert.equal(q(page).get('mode'),'duo');
     assert.equal(await page.locator('#turn-badge').innerText(),'Builder 1’s turn');
     assert.ok(await page.locator('#test-fort').isDisabled()); await layout(page);
@@ -79,7 +98,8 @@ async function exercise(browser,touch) {
     const resultURL=page.url(); await page.goBack(); await visible(page,'kit');
     assert.equal(q(page).get('plan'),blueprint); await page.goForward(); await visible(page,'result'); assert.equal(page.url(),resultURL);
     await click(page,'#replay',touch); await visible(page,'testing'); await click(page,'#skip',touch); await visible(page,'result');
-    await click(page,'#revise',touch); assert.equal(q(page).get('fort'),id);
+    await click(page,'#revise',touch); await visible(page,'coach'); assert.equal(q(page).get('fort'),id);
+    await click(page,'#free-link',touch); await visible(page,'kit'); assert.equal(q(page).get('plan'),blueprint);
     // Rebuild just the A support with its books on the floor.
     for (const [a,b] of [[0,1],[0,3],[1,0],[3,0]]) {
       await tool(page,'move',touch); await spot(page,a,touch); await spot(page,b,touch);
@@ -97,6 +117,11 @@ async function exercise(browser,touch) {
 async function soloAndRecovery(browser) {
   const context=await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce'});
   const page=await context.newPage(); await page.goto(base);
+  await click(page,'#start-solo'); await visible(page,'coach'); await layout(page);
+  assert.equal(await page.locator('#turn-badge').innerText(),'Solo build');
+  await page.locator('#coach-act').focus(); await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#bed-count').innerText(),'2 / 3 fit');
+  await page.goto(base);
   await page.locator('#rooms a').last().click(); await click(page,'#start-solo'); await visible(page,'kit');
   assert.equal(q(page).get('room'),'sleepover'); assert.equal(await page.locator('#turn-badge').innerText(),'Solo build');
   for(const [w,h] of [[320,568],[568,320],[375,667],[768,1024],[1024,768]]) {
@@ -123,6 +148,17 @@ async function soloAndRecovery(browser) {
   await visible(page,'result'); assert.equal(await page.locator('#verdict').innerText(),'Pepper got the window seat!');
   await page.locator('#arena').screenshot({path:path.join(out,'window-seat.png')});
   await page.goto(base+'?view=result&room=reading&plan=invalid'); await visible(page,'missing');
+  await page.goto(base+'?view=result&room=reading&mode=duo&fort=left-side-fort&plan=bbb.ppp.p...01.0&tool=blanket');
+  assert.match(await page.locator('#advice').innerText(),/Pepper and Pee rolled past the right edge.*Only Pepsi/);
+  await click(page,'#revise'); await visible(page,'coach'); assert.equal(q(page).get('fort'),'left-side-fort');
+  assert.equal(await page.locator('#coach-act').innerText(),'Move the books to the far right');
+  await click(page,'#coach-act'); assert.equal(q(page).get('plan'),'bb.ppp.p..b.01.1');
+  await click(page,'#free-link'); await visible(page,'kit');
+  const manual=page.url(); await click(page,'#help-link'); await visible(page,'coach');
+  await page.goBack(); assert.equal(page.url(),manual); await page.goForward(); await visible(page,'coach');
+  for(let i=0;i<16 && view(page)==='build';i++) await click(page,'#coach-act');
+  await visible(page,'result'); assert.equal(await page.locator('#tucked-count').innerText(),'3 of 3 tucked in');
+  assert.equal(q(page).get('fort'),'left-side-fort');
   await context.close();
 
   const blocked=await browser.newContext();
@@ -134,8 +170,8 @@ async function soloAndRecovery(browser) {
     };
   });
   const p=await blocked.newPage(); await p.goto(base); await click(p,'#start-solo'); await visible(p,'save-warning');
-  await place(p,'b',2); const url=p.url();
-  await direct(browser,p,'kit',{}); await p.evaluate(()=>{window.okToSave=true;}); await click(p,'#retry-save');
+  await click(p,'#coach-act'); const url=p.url();
+  await direct(browser,p,'coach',{}); await p.evaluate(()=>{window.okToSave=true;}); await click(p,'#retry-save');
   assert.ok(await p.locator('#save-warning').isHidden()); await p.goto(base); await click(p,'#resume'); assert.equal(p.url(),url);
   await blocked.close();
 }
