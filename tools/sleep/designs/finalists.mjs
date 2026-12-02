@@ -9,7 +9,7 @@ export const finalists = {
 function reading(key, n) {
   return format(key, Number.isFinite(n) ? Math.round(n*10)/10 : null);
 }
-function mark(r,axis,dot) {
+export function rangeMark(r,axis,dot) {
   if(!r.count)return '<span></span>';
   return '<span aria-hidden="true" class="fin-rail"><i style="left:'+axis.percent(r.low)+'%;width:'+(axis.percent(r.high)-axis.percent(r.low))+'%"></i>'+(Number.isFinite(dot)?'<b style="left:'+axis.percent(dot)+'%"></b>':'')+'</span>';
 }
@@ -40,7 +40,7 @@ function board(c,id,rows,axis) {
     const rangeLabel=r.count?', low '+reading(key,r.low)+', high '+reading(key,r.high):'';
     const aria=name+', '+(r.rank?'rank '+rank+', ':'')+valueLabel+' '+val+(delta?', '+delta+' compared with own week average':'')+(isLadder?'':rangeLabel);
     const person='<span class="fin-person">'+(isRange?'':'<i>'+rank+'</i>')+'<strong>'+name+'</strong></span>';
-    return '<li><a data-nav data-person="'+r.person.id+'" class="fin-row" aria-expanded="'+open+'" aria-label="'+aria+'" href="'+c.url({study:id,inspect:open?'':r.person.id})+'">'+person+(isLadder?'':mark(r,axis,night?r.value:r.avg))+'<b class="fin-value'+(r.rank===null?' muted':'')+'">'+val+(delta?'<small>'+delta+'</small>':'')+'</b></a>'+(open?details(c,r,key,id):'')+'</li>';
+    return '<li><a data-nav data-person="'+r.person.id+'" class="fin-row" aria-expanded="'+open+'" aria-label="'+aria+'" href="'+c.url({study:id,inspect:open?'':r.person.id})+'">'+person+(isLadder?'':rangeMark(r,axis,night?r.value:r.avg))+'<b class="fin-value'+(r.rank===null?' muted':'')+'">'+val+(delta?'<small>'+delta+'</small>':'')+'</b></a>'+(open?details(c,r,key,id):'')+'</li>';
   }).join('');
   const dailyCaption={ladder:'Who led on this day?',range:'Where did the day fall within each range?',combined:'Daily rank and each person’s weekly range.'};
   return '<article class="fin-board fin-'+id+'" data-board="study-'+id+'" data-chosen="'+(c.s.study===id)+'"><header><h2>'+meta.name+'</h2><p>'+(night?dailyCaption[id]:meta.caption)+'</p></header><div class="fin-head"><span>'+placeLabel+'</span>'+(isLadder?'':axisLabels)+'<span>'+valueLabel+(night?'<small class="fin-delta-label">vs own week avg</small>':'')+'</span></div><ol>'+list+'</ol></article>';
@@ -55,5 +55,5 @@ export function finalistsReview(c) {
   const title=night?'Daily standings':'The weekly standings';
   const subtitle=night?dateLabel(day)+' · '+rows.filter(r=>r.rank!==null).length+' of 10 sample members with readings':'Nov 19–25 · Ten fictional members';
   const legend=night?'Bars show the week’s low to high. Dots show the selected day.':'Same rank order in every view. Bars show low to high. Dots show the daily average.';
-  return '<section class="fin-study"><a class="backlink" data-nav href="'+c.url({study:'',inspect:''})+'">All designs</a><div class="fin-title"><div><h1 tabindex="-1">'+title+'</h1><p>'+subtitle+'</p></div><nav aria-label="Standings metric">'+metricKeys.map(k=>nav({metric:k},metrics[k].short,k===key)).join('')+'</nav></div><div class="fin-time">'+period+dateNav+'</div><nav class="fin-switch" aria-label="Mockup">'+Object.entries(finalists).map(([id,d])=>nav({study:id},d.short,id===c.s.study)).join('')+'</nav><p class="fin-key"><i aria-hidden="true"></i>'+legend+'</p><div class="fin-boards">'+Object.keys(finalists).map(id=>board(c,id,rows,axis)).join('')+'</div><a data-nav class="mobile-review-link" href="'+c.url({study:'',personView:'sheet'})+'">Compare member detail layouts ↗</a></section>';
+  return '<section class="fin-study"><a class="backlink" data-nav href="'+c.url({study:'',inspect:''})+'">All designs</a><div class="fin-title"><div><h1 tabindex="-1">'+title+'</h1><p>'+subtitle+'</p></div><nav aria-label="Standings metric">'+metricKeys.map(k=>nav({metric:k},metrics[k].short,k===key)).join('')+'</nav></div><div class="fin-time">'+period+dateNav+'</div><nav class="fin-switch" aria-label="Mockup">'+Object.entries(finalists).map(([id,d])=>nav({study:id},d.short,id===c.s.study)).join('')+'</nav><p class="fin-key"><i aria-hidden="true"></i>'+legend+'</p><div class="fin-boards">'+Object.keys(finalists).map(id=>board(c,id,rows,axis)).join('')+'</div><a data-nav class="mobile-review-link" href="'+c.url({study:'',ladder:'range'})+'">Ladder + range · Four member views ↗</a></section>';
 }

@@ -1,3 +1,4 @@
+import {ladderReview,ladderViews,positionLadderPanel} from './ladder-review.mjs';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
@@ -12,13 +13,18 @@ const fallback = document.getElementById('share-fallback');
 const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
-const defaults = {personView:'',study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const narrowLadder=window.matchMedia('(max-width:780px)');
+const defaults = {overview:false,ladder:'',personView:'',study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
 function read(url) {
   const p = url.searchParams, s = {...defaults};
-  if(Object.hasOwn(personViews,p.get('detail'))) {
+  if(Object.hasOwn(ladderViews,p.get('ladder'))) {
+    s.ladder=p.get('ladder');
+    s.overview=p.get('overview')==='1' && validPerson(p.get('inspect'));
+    if(dates.includes(p.get('night')))s.night=p.get('night');
+  } else if(Object.hasOwn(personViews,p.get('detail'))) {
     s.personView=p.get('detail');
     if(dates.includes(p.get('night'))) s.night=p.get('night');
   } else if(Object.hasOwn(finalists,p.get('study'))) {
@@ -67,7 +73,8 @@ function href(patch={}) {
   const s=nextState(patch), u=new URL(base.href), p=u.searchParams;
   if(s.settings)p.set('controls','open');
   if(s.inspect)p.set('inspect',s.inspect);
-  if(s.personView) {p.set('detail',s.personView);if(s.night)p.set('night',s.night)}
+  if(s.ladder) {p.set('ladder',s.ladder);if(s.overview&&s.inspect)p.set('overview','1');if(s.night)p.set('night',s.night)}
+  else if(s.personView) {p.set('detail',s.personView);if(s.night)p.set('night',s.night)}
   else if(s.study) {p.set('study',s.study);if(s.night)p.set('night',s.night)}
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
   else if(s.choose) p.set('compare',s.choose);
@@ -80,7 +87,7 @@ function href(patch={}) {
   if(s.side)p.set('side','2');
   return u.pathname+u.search;
 }
-const galleryPatch = {personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
+const galleryPatch = {overview:false,ladder:'',personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
 const designPatch = id => ({...galleryPatch,design:id, with:'', choose:'', duel:false, edit:false, side:0,rules:false});
 const choosePatch = id => ({...galleryPatch, choose:id});
 const link = (url, label, classes='') => '<a data-nav href="'+url+'" class="'+classes+'">'+label+'</a>';
@@ -99,7 +106,7 @@ function gallery() {
   const title=choosing?'Compare with '+designById[state.choose].name:'Group standings';
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+    (choosing?'':link(href({ladder:'range',overview:true,night:dates[3],inspect:'jordan'}),'Ladder + range <span>Compare four member views ↗</span>','phone-entry')+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -126,23 +133,30 @@ function render() {
   themeButton.title='Change appearance';
   document.querySelector('[data-studio-home]').href=href(galleryPatch);
   const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
-  page.innerHTML=state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  page.innerHTML=state.ladder?ladderReview({s:state,url:href}):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  if(state.ladder)positionLadderPanel(page,narrowLadder.matches);
   const sheet=page.querySelector('.pr-sheet');
   if(sheet){sheet.showModal();sheet.scrollTop=sheetScroll}
-  const title=state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
+  const title=state.ladder?'Ladder + range · '+ladderViews[state.ladder]:state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
   document.title=title+' · Sleepington';
 }
 
-function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView)].join('/')}
+function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder),s.overview].join('/')}
 function navigate(dest,push) {
   const before=state, old=routeID(before), oldY=window.scrollY;
+  const ladderTop=page.querySelector('.lr-panel')?.getBoundingClientRect().top;
   const chartTop=page.querySelector('.pr-mode-inline .pr-trend')?.getBoundingClientRect().top;
   const next=new URL(dest,location.href);
   if(push && next.href===location.href)return;
   if(push)history.pushState(null,'',next.href);
   state=read(next);fallback.hidden=true;notice.textContent='';
   render();
-  if(state.personView && before.inspect && !state.inspect) {
+  if(state.ladder && before.ladder && before.inspect!==state.inspect){
+    const target=state.inspect?page.querySelector('#lr-person'):page.querySelector('.lr-row[data-person="'+before.inspect+'"]');
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'});
+  } else if(state.ladder && before.ladder && !state.overview && state.inspect && ladderTop!==undefined && narrowLadder.matches && push){
+    window.scrollBy(0,page.querySelector('.lr-panel').getBoundingClientRect().top-ladderTop);
+  } else if(state.personView && before.inspect && !state.inspect) {
     const row=page.querySelector('.pr-row[data-person="'+before.inspect+'"]');
     row?.focus({preventScroll:true});
     row?.scrollIntoView({block:'nearest'});
@@ -204,6 +218,7 @@ page.addEventListener('pointerup',e=>{
 });
 page.addEventListener('pointercancel',()=>{backdropPointer=null});
 window.addEventListener('popstate',()=>navigate(location.href,false));
+narrowLadder.addEventListener('change',()=>{if(state.ladder)positionLadderPanel(page,narrowLadder.matches)});
 appearance.addEventListener('change',()=>{if(state.theme==='auto')render()});
 themeButton.addEventListener('click',()=>{
   const active=document.documentElement.dataset.scheme;
