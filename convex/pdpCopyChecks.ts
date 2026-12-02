@@ -5,7 +5,7 @@ import { query, mutation, internalQuery, internalMutation, action } from './_gen
 import type { QueryCtx } from './_generated/server';
 import type { Doc } from './_generated/dataModel';
 import { requireOwner } from './pdpApprovals';
-import { device, observation } from './pdpCopyTables';
+import { device, observation, campaignTerm } from './pdpCopyTables';
 import { checkedBullets, compareHighlights, staleAfter } from './lib/pdpCopy';
 
 import { publicPdpUrl } from './lib/pdpUrl.mjs';
@@ -17,6 +17,40 @@ const findRecord = (ctx:QueryCtx, key:string) =>
   ctx.db.query('pdpApprovals').withIndex('by_key', q=>q.eq('key',key)).unique();
 const targetRow = (ctx:QueryCtx, key:string, d:Device) =>
   ctx.db.query('pdpCopyTargets').withIndex('by_target', q=>q.eq('recordKey',key).eq('device',d)).unique();
+const campaignRow=(ctx:QueryCtx,key:string)=>ctx.db.query('pdpCopyCampaigns')
+  .withIndex('by_record',q=>q.eq('recordKey',key)).order('desc').first();
+
+export const syncCampaign=mutation({args:{recordKey:v.string(),productId:v.string(),programProductId:v.string(),
+  retrievedAt:v.number(),terms:v.array(campaignTerm),confirmRecordVersion:v.optional(v.number())},handler:async(ctx,args)=>{
+  await requireOwner(ctx);
+  const rec=await findRecord(ctx,args.recordKey), now=Date.now();
+  if(!rec || rec.value.archived || args.retrievedAt<now-3600000 || args.retrievedAt>now+60000 ||
+    !Number.isSafeInteger(args.retrievedAt) || args.terms.length>12)throw Error('Fetch current Affil terms for this active PDP.');
+  const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+  if(!uuid.test(args.productId) || !uuid.test(args.programProductId))throw Error('Invalid Affil product identity.');
+  const old=await campaignRow(ctx,rec.key);
+  const remap=old && (old.productId!==args.productId || old.programProductId!==args.programProductId ||
+    old.recordName!==rec.value.name || old.liveUrl!==rec.value.liveUrl);
+  if(remap && args.confirmRecordVersion!==rec.version)
+    throw Error('The mapped product changed. Review the product mapping before syncing.');
+  const terms=args.terms.map(t=>{
+    const u=new URL(t.sourceUrl);
+    if(u.origin!=='https://app.affil.ai' || u.username || u.password || u.pathname!=='/products/'+args.productId ||
+      u.searchParams.get('feedProgram')!==args.programProductId || u.searchParams.get('feedVersion')!==String(t.version) ||
+      !t.campaignId || t.campaignId.length>150 || !Number.isSafeInteger(t.version) || t.version<1 ||
+      !Number.isSafeInteger(t.publishedAt) || t.publishedAt<=0 || (t.expiresAt!==null && !Number.isSafeInteger(t.expiresAt)))
+      throw Error('Invalid published campaign provenance.');
+    return {...t,bullets:t.bullets.length?checkedBullets(t.bullets):[]};
+  }).sort((a,b)=>a.campaignId.localeCompare(b.campaignId)||a.version-b.version);
+  if(old && old.syncedAt>args.retrievedAt)return;
+  if(old && !remap && JSON.stringify(old.terms)===JSON.stringify(terms))await ctx.db.patch(old._id,{syncedAt:args.retrievedAt});
+  else await ctx.db.insert('pdpCopyCampaigns',{recordKey:rec.key,productId:args.productId,programProductId:args.programProductId,
+    recordName:rec.value.name,liveUrl:rec.value.liveUrl,terms,syncedAt:args.retrievedAt});
+}});
+export const mapping=query({args:{recordKey:v.string()},handler:async(ctx,{recordKey})=>{
+  await requireOwner(ctx);const row=await campaignRow(ctx,recordKey);
+  return row?{productId:row.productId,programProductId:row.programProductId,recordName:row.recordName}:null;
+}});
 function sources(record:Doc<'pdpApprovals'>, d:Device) {
   const value=record.value, primary=value.references?.[d];
   return [primary, ...(value.supportingReferences || []).filter(r=>r.device===d && r.surface==='pdp').map(r=>r.reference)]
@@ -67,12 +101,28 @@ async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, refere
   const latest=await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
   const meta={fileKey,dailyFile:active,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
     stale:!!latest && Date.now()-latest.checkedAt>staleAfter, run:latest?.run ?? null};
-  if (!latest || rec.version!==latest.version || latest.liveUrl!==rec.value.liveUrl) return {...meta,status:'pending'};
-  if ('error' in latest.outcome) return {...meta,status:'error',error:latest.outcome.error};
-  if (!source) return {...meta,status:'no-source'};
-  if (!base) return {...meta,status:'unverified'};
-  if (latest.checkedAt<base.reviewedAt) return {...meta,status:'pending'};
-  return {...meta,...compareHighlights(base.bullets,latest.outcome.bullets,detail)};
+  const current=latest?.version===rec.version && latest.liveUrl===rec.value.liveUrl?latest:null;
+  const observed=current && 'bullets' in current.outcome?current.outcome.bullets:null;
+  const pdf=!current?{status:'pending'}:'error' in current.outcome?{status:'error',error:current.outcome.error}:
+    !source?{status:'no-source'}:!base?{status:'unverified'}:current.checkedAt<base.reviewedAt?{status:'pending'}:
+    compareHighlights(base.bullets,current.outcome.bullets,detail);
+  const feed=await campaignRow(ctx,rec.key),now=Date.now();
+  const activeTerms=feed?.terms.filter(t=>t.publishedAt<=now && (t.expiresAt===null || t.expiresAt>now))||[];
+  const term=activeTerms.length===1?activeTerms[0]:null;
+  const sourceStatus=!feed?'unmapped':feed.liveUrl!==rec.value.liveUrl || feed.recordName!==rec.value.name?'mapping-changed':
+    now-feed.syncedAt>staleAfter?'feed-overdue':activeTerms.length>1?'ambiguous':!term?.bullets.length?'no-terms':null;
+  const compared=sourceStatus?{status:sourceStatus}:!observed || current!.checkedAt<term!.publishedAt?{status:'pending'}:
+    compareHighlights(term!.bullets,observed,detail);
+  const campaign={...compared,syncedAt:feed?.syncedAt??null,sourceUrl:term?.sourceUrl??null,version:term?.version??null};
+  let gateStatus=pdf.status;
+  if(meta.stale)gateStatus='stale';
+  else if(campaign.status==='mismatch' || campaign.status==='rates')gateStatus='issuer-mismatch';
+  else if(pdf.status!=='error' && pdf.status!=='pending'){
+    if(campaign.status==='match' && pdf.status==='rates')gateStatus='match';
+    else if(campaign.status==='match' && pdf.status==='no-source')gateStatus='issuer-only';
+    else if(pdf.status!=='mismatch' && ['feed-overdue','ambiguous','mapping-changed','pending','no-terms','unmapped'].includes(campaign.status))gateStatus='source-review';
+  }
+  return {...meta,...pdf,gateStatus,campaign};
 }
 export const review = query({args:{...target,reference:v.optional(v.string())},handler:async(ctx,args)=>{
   await requireOwner(ctx);
@@ -86,8 +136,8 @@ export const overview = query({args:{cursor:v.union(v.string(),v.null())},handle
   const rows=[];
   for (const rec of page.page.filter(r=>!r.value.archived)) for (const d of ['desktop','mobile'] as const) {
     const report=await resultFor(ctx,rec,d,undefined,false);
-    rows.push({key:rec.key,device:d,fileKey:report.fileKey,status:report.stale?'stale':report.status,
-      checkedAt:report.checkedAt});
+    rows.push({key:rec.key,device:d,fileKey:report.fileKey,status:report.gateStatus,
+      pdfStatus:report.status,campaignStatus:report.campaign.status,checkedAt:report.checkedAt});
   }
   return {rows,done:page.isDone,cursor:page.continueCursor};
 }});
@@ -117,7 +167,7 @@ export const recordBatch = internalMutation({args:{run:v.string(),items:v.array(
       .eq('recordKey',item.recordKey).eq('device',item.device)).unique();
     if (!existing) await ctx.db.insert('pdpCopyObservations',{...item,liveUrl:record.value.liveUrl,run});
     const report=await resultFor(ctx,record,item.device,undefined,false);
-    const status=report.stale?'stale':report.status;
+    const status=report.gateStatus;
     counts[status]=(counts[status]||0)+1;
   }
   return counts;

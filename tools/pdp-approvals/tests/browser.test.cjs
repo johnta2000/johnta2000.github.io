@@ -239,6 +239,31 @@ for(const width of [1440,390])test(`copy issue links restore the private referen
  }finally{await browser.close();}
 });
 
+for(const width of [1440,390])test(`published issuer terms verify the rates independently of the selected PDF at ${width}px`,async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});
+ try {
+  const sourceUrl='https://app.affil.ai/products/synthetic?feedVersion=2';
+  const current={status:'rates',gateStatus:'match',fileKey:'ref',dailyFile:'ref',page:2,matched:0,total:1,checkedAt:Date.now(),
+   rows:[{expectedNumber:1,liveNumber:1,kind:'rate',parts:[{side:'both',value:'Members’ APR is '},
+    {side:'approved',value:'XX.XX'},{side:'live',value:'12.34'},{side:'both',value:'%.'}]}],
+   campaign:{status:'match',matched:1,total:1,version:2,sourceUrl,syncedAt:Date.now(),rows:[]}};
+  const device=width===390?'mobile':'desktop',store={rows:[structuredClone(seed)],review:{[device]:current}};
+  const {page,errors}=await open(browser,{width,store,url:'https://www.john-ta.com/tools/pdp-approvals/?pdp=card-a&device='+device+'&check=1'});
+  const campaign=page.locator('#copy-check .copy-source');
+  await campaign.getByText('Affil published marketing bullets').waitFor();
+  assert.match(await campaign.innerText(),/1 of 1 bullets matched exactly/);
+  assert.equal(await campaign.getByRole('link',{name:'Open published version 2'}).getAttribute('href'),sourceUrl);
+  assert.equal(await campaign.locator('mark').count(),0);
+  assert.equal(await page.locator('#check-toggle').innerText(),'Copy check · Exact match');
+  assert.equal(await page.locator('#check-toggle').getAttribute('data-issue'),'false');
+  assert.match(await page.locator('#copy-check .copy-status').innerText(),/PDF contains rate placeholders/);
+  assert.deepEqual(await page.locator('#copy-check mark').allTextContents(),['XX.XX','12.34']);
+  assert.equal(page.url().includes('12.34'),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
 test('the scan reads rendered text, decodes entities and fails closed for ambiguous or missing lists',async()=>{
  const {visibleBullets}=await import('../../../scripts/pdp-approvals/scan.mjs');
  const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});

@@ -18,7 +18,7 @@ export function visibleBullets() {
   const children=[...list.children].filter(visible);
   if (!children.length || children.length>80 || children.some(el=>!el.matches('li,[role=listitem]') ||
       el.querySelector('ul,ol,[role=list]'))) return null;
-  const bullets=children.map(el=>el.innerText.replace(/[ \t\r\n\f\u00a0]+/g,' ').trim());
+  const bullets=children.map(el=>el.innerText.replace(/[ \t\r\n\f\u00a0]+/g,' ').replace(/^ | $/g,''));
   return bullets.every(s=>s.length>0 && s.length<=4000) && bullets.join('').length<=32000 ? bullets : null;
 }
 
@@ -36,6 +36,7 @@ export async function observe(browser,record,device) {
     await page.route('**/*',route=>route.request().isNavigationRequest() && route.request().frame()===page.mainFrame() &&
       !correct(route.request().url()) ? route.abort() : route.continue());
     const res=await page.goto(record.liveUrl,{waitUntil:'load',timeout:30000});
+    if (res?.status()===404) return finish({error:'not-found'});
     if (!res || res.status()!==200 || !await page.locator('h1:visible').count()) return finish({error:'unavailable'});
     if (!correct(page.url())) return finish({error:'redirect'});
     const heading=page.getByRole('heading',{name:/^(?:Card )?Highlights$/});

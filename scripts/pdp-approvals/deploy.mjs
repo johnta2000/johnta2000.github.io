@@ -39,6 +39,10 @@ const ownSchema = normalize(JSON.parse(schemaModule.exports.default.export())), 
 for (const table of ownSchema.tables) {
   const existing = merged.tables.find(t => t.tableName === table.tableName);
   const previous=structuredClone(table);
+  if(previous.tableName==='pdpCopyObservations'){
+    const errorType=previous.documentType.value.outcome.fieldType.value.find(member=>member.value?.error).value.error.fieldType;
+    errorType.value=errorType.value.filter(member=>member.value!=='not-found');
+  }
   if(previous.documentType?.value?.value?.fieldType?.value)delete previous.documentType.value.value.fieldType.value.supportingReferences;
   const legacy=structuredClone(previous);
   if(legacy.documentType?.value?.value?.fieldType?.value)delete legacy.documentType.value.value.fieldType.value.references;
@@ -73,7 +77,7 @@ if (mode !== 'verify') {
   const start = await request('/api/deploy2/start_push', push, true);
   if (before.config.authInfo && canonical(before.config.authInfo)!==canonical(start.appAuth)) throw Error('Unexpected authentication configuration.');
   let state; do { state = await request('/api/deploy2/wait_for_schema', { adminKey: credentials.adminKey, schemaChange: start.schemaChange, timeoutMs: 10000, dryRun }); if (!['inProgress','complete'].includes(state.type)) throw Error('Schema validation failed.'); } while (state.type === 'inProgress');
-  // New indexes are limited to the two new PDP tables by the exact merged-schema check.
+  // The merged schema retains every unrelated table and index.
   if (canonical((await metadata()).moduleHashes) !== canonical(before.moduleHashes)) throw Error('Concurrent backend change; do not finish.');
   const result = await request('/api/deploy2/finish_push', { adminKey: credentials.adminKey, startPush: start, dryRun, message: copyOnly ? 'Deploy exact PDP marketing copy checks' : 'Add device-specific PDP references and authenticated private PDF access; preserve existing services' }, true);
   if ((result.authDiff?.added || []).length || (result.authDiff?.removed || []).length) throw Error('Unexpected auth change.');

@@ -34,14 +34,24 @@ test('rate placeholders never pass and a missing apostrophe in a variable-rate s
   assert.equal(compare(ref,[live[0].replace(' - ',' – ')]).status,'mismatch');
   assert.equal(compare(ref,[live[0].replace('12.34','12.3')]).status,'mismatch');
 });
+test('Affil HTML is decoded exactly once while the visible spelling and punctuation remain literal',async()=>{
+ const {publishedText}=await import('../../../scripts/pdp-approvals/feed-text.mjs');
+ assert.equal(publishedText('Members&rsquo; <a href="https://example.com/">terms &amp; rates</a>.'),'Members’ terms & rates.');
+ assert.equal(publishedText('Show &amp;amp;.'),'Show &amp;.');
+ assert.equal(publishedText('Members&#39; <strong>copy</strong><br>here.'),"Members' copy here.");
+ assert.throws(()=>publishedText('<img alt="Unavailable text">'),/needs review/);
+ assert.throws(()=>publishedText('<span hidden>Hidden</span>'),/needs review/);
+});
 
 const bundle=buildSync({entryPoints:[path.resolve(__dirname,'../../../convex/pdpCopyChecks.ts')],bundle:true,write:false,platform:'node',format:'cjs'});
 const backend={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(backend,backend.exports,require);
 const api=backend.exports;
 function fixture() {
-  const now=Date.now(),record={key:'synthetic',version:3,value:{liveUrl:'https://nextcard.com/cards/synthetic',
+  const now=Date.now(),record={key:'synthetic',version:3,value:{name:'Synthetic card',liveUrl:'https://nextcard.com/cards/synthetic',
     references:{desktop:{fileKey:'approved',pdfPage:'2'}},supportingReferences:[{device:'desktop',surface:'marketplace',reference:{fileKey:'market',pdfPage:'1'}}]}};
   const data={pdpApprovals:[record],pdpCopyTargets:[],pdpCopyBaselines:[],pdpCopyObservations:[],
+    pdpCopyCampaigns:[{recordKey:'synthetic',recordName:'Synthetic card',liveUrl:record.value.liveUrl,syncedAt:now,
+      terms:[{version:2,publishedAt:now-3600000,expiresAt:null,sourceUrl:'https://app.affil.ai/products/test',bullets:['It’s approved.']}]}],
     pdpApprovalFiles:[{key:'approved',recordKey:'synthetic',device:'desktop',storageId:'file'}]};
   const ctx={auth:{getUserIdentity:async()=>({subject:'tester',issuer:'https://clerk.john-ta.com',email:'john@affil.ai',emailVerified:true})},
     db:{system:{get:async()=>({sha256:'digest'})},insert:async(name,row)=>{data[name].push(row);},
@@ -76,4 +86,46 @@ test('missing, failed, stale and superseded observations cannot yield a current 
   assert.equal((await read()).status,'error');
   record.version++;assert.equal((await read()).status,'pending');
   assert.equal((await api.recordBatch._handler(ctx,{run:'3-1',items:[item]})).pending,1);
+});
+
+test('a published campaign verifies rate placeholders only when the entire live list matches, and expires independently',async()=>{
+ const {ctx,source,target,record,data}=fixture();
+ const feed=data.pdpCopyCampaigns[0],term=feed.terms[0];
+ await api.saveBaseline._handler(ctx,{...source,bullets:['The rate that’s currently XX.XX% applies.']});
+ const copy=['The rate that’s currently 12.34% applies.'];term.bullets=copy;
+ const item={...target,version:3,liveUrl:record.value.liveUrl,checkedAt:Date.now(),outcome:{bullets:copy}};
+ await api.recordBatch._handler(ctx,{run:'1-1',items:[item]});
+ const read=()=>api.review._handler(ctx,target);let r=await read();
+ assert.equal(r.status,'rates');assert.equal(r.campaign.status,'match');assert.equal(r.gateStatus,'match');
+ data.pdpCopyObservations[0].outcome.bullets=['The rate thats currently 12.34% applies.'];
+ r=await read();assert.equal(r.gateStatus,'issuer-mismatch');assert.equal(r.status,'mismatch');
+ const approvedAt=data.pdpCopyBaselines[0].reviewedAt;
+ data.pdpCopyBaselines[0].reviewedAt=item.checkedAt+1;
+ r=await read();assert.equal(r.status,'pending');assert.equal(r.gateStatus,'issuer-mismatch');
+ data.pdpCopyBaselines[0].reviewedAt=approvedAt;
+ data.pdpCopyObservations[0].outcome.bullets=copy;
+ term.expiresAt=Date.now()-1;assert.equal((await read()).campaign.status,'no-terms');
+ term.expiresAt=null;feed.syncedAt-=31*3600000;assert.equal((await read()).gateStatus,'source-review');
+ feed.syncedAt=Date.now();feed.terms.push({...term,version:3});assert.equal((await read()).campaign.status,'ambiguous');
+ feed.terms.pop();term.publishedAt=Date.now()+3600000;assert.equal((await read()).campaign.status,'no-terms');
+});
+
+test('campaign sync binds issuer links to the product, program and published version and restricts remapping',async()=>{
+ const {ctx,data,record,now}=fixture();data.pdpCopyCampaigns=[];
+ const productId='00000000-0000-4000-8000-000000000001',programProductId='00000000-0000-4000-8000-000000000002';
+ const sourceUrl='https://app.affil.ai/products/'+productId+'?feedProgram='+programProductId+'&feedVersion=1';
+ const terms=[{campaignId:'sample',version:1,publishedAt:now-60000,expiresAt:null,sourceUrl,bullets:['Members’ rewards.']}];
+ const args={recordKey:record.key,productId,programProductId,retrievedAt:now,terms};
+ const sync=fields=>api.syncCampaign._handler(ctx,{...args,...fields});
+ for(const badUrl of [sourceUrl.replace('app.affil.ai','example.com'),sourceUrl.replace(productId,programProductId),
+  sourceUrl.replace('feedProgram='+programProductId,'feedProgram='+productId),sourceUrl.replace('feedVersion=1','feedVersion=2')])
+  await assert.rejects(sync({terms:[{...terms[0],sourceUrl:badUrl}]}),/provenance/);
+ await assert.rejects(sync({retrievedAt:now-2*3600000}),/Fetch current/);
+ await sync({});assert.equal(data.pdpCopyCampaigns.length,1);
+ record.value.name='Changed target';
+ await assert.rejects(sync({}),/mapping/);
+ await sync({confirmRecordVersion:record.version});assert.equal(data.pdpCopyCampaigns.length,2);
+ ctx.auth.getUserIdentity=async()=>null;
+ await assert.rejects(sync({}),/not authorized/);
+ await assert.rejects(api.mapping._handler(ctx,{recordKey:record.key}),/not authorized/);
 });

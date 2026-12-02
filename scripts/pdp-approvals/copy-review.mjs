@@ -4,10 +4,11 @@ import {join,relative,isAbsolute,dirname,basename,resolve} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {ConvexHttpClient} from 'convex/browser';
+import {publishedText} from './feed-text.mjs';
 
 const [command,input]=process.argv.slice(2);
-if (!['report','changes','import'].includes(command) || command!=='report' && !input)
-  throw Error('Use report, changes with a private fingerprint file, or import with a verified transcription file.');
+if (!['report','targets','feeds','changes','import'].includes(command) || ['feeds','changes','import'].includes(command) && !input)
+  throw Error('Use report, targets, feeds with current Affil product responses, changes with a fingerprint file, or import with verified PDF copy.');
 const root=await realpath(fileURLToPath(new URL('../../',import.meta.url)));
 function outsideCheckout(path) {
   const rel=relative(root,path);
@@ -25,7 +26,30 @@ const cred=await res.json();if(cred.url!==url || !cred.adminKey)throw Error('Une
 const client=new ConvexHttpClient(url,{logger:false});
 const issuer='https://clerk.john-ta.com',subject='pdp-copy-review';
 client.setAdminAuth(cred.adminKey,{issuer,subject,email:'john@affil.ai',emailVerified:true,tokenIdentifier:issuer+'|'+subject});
-if (command==='import') {
+if(command==='targets'){
+  const {records}=await client.query('pdpApprovals:workspace',{});
+  const targets=[];
+  for(const r of records.filter(r=>!r.value.archived))targets.push({recordKey:r.key,name:r.value.name,
+    ...(await client.query('pdpCopyChecks:mapping',{recordKey:r.key})||{})});
+  console.log(JSON.stringify(targets));
+} else if(command==='feeds'){
+  const path=await realpath(input);outsideCheckout(path);
+  const rows=JSON.parse(await readFile(path,'utf8'));
+  if(!Array.isArray(rows)||!rows.length)throw Error('No current Affil product responses supplied.');
+  let saved=0;
+  for(const r of rows)try{
+    const product=r.result;
+    if(!product?.productId || !Array.isArray(product.promotionalTerms))throw Error('Missing Affil product response.');
+    const terms=product.promotionalTerms.filter(t=>t.programProductId===r.programProductId).map(t=>({
+      campaignId:t.campaignId,version:t.version,publishedAt:Date.parse(t.publishedAt),
+      expiresAt:t.expiresAt===null?null:Date.parse(t.expiresAt),sourceUrl:t.dashboardUrl,bullets:t.marketingTerms.marketingBullets.map(publishedText)}));
+    await client.mutation('pdpCopyChecks:syncCampaign',{recordKey:r.recordKey,productId:product.productId,
+      programProductId:r.programProductId,retrievedAt:r.retrievedAt,terms,...(r.confirmRecordVersion?{confirmRecordVersion:r.confirmRecordVersion}:{})});
+    saved++;
+  }catch(error){console.error(r.recordKey+': '+error.message);}
+  console.log('Synced '+saved+' of '+rows.length+' Affil product references.');
+  if(saved!==rows.length)process.exitCode=1;
+} else if (command==='import') {
   const path=await realpath(input);outsideCheckout(path);
   const entries=JSON.parse(await readFile(path,'utf8'));
   if (!Array.isArray(entries) || !entries.length) throw Error('Empty transcription file.');
@@ -42,26 +66,31 @@ if (command==='import') {
   }
   console.log('Saved '+entries.length+' verified PDF transcriptions.');
 } else {
-  let cursor=null;const counts={},findings=[],scanTimes=[];
+  let cursor=null;const counts={},campaignCounts={},pdfCounts={},findings=[],scanTimes=[];
   do {
     const page=await client.query('pdpCopyChecks:overview',{cursor});
     for(const r of page.rows){
       counts[r.status]=(counts[r.status]||0)+1;scanTimes.push(r.checkedAt||0);
+      if(r.campaignStatus)campaignCounts[r.campaignStatus]=(campaignCounts[r.campaignStatus]||0)+1;
+      if(r.pdfStatus)pdfCounts[r.pdfStatus]=(pdfCounts[r.pdfStatus]||0)+1;
       if(r.status==='match')continue;
       const target={recordKey:r.key,device:r.device};
       const report=await client.query('pdpCopyChecks:review',target);
       const params=new URLSearchParams({filter:'copy',pdp:r.key,device:r.device,check:'1'});
       if(r.fileKey)params.set('reference',r.fileKey);
-      const details=(report.rows||[]).map(d=>({kind:d.kind,approvedBullet:d.expectedNumber,liveBullet:d.liveNumber,
+      const diffRows=rows=>(rows||[]).map(d=>({kind:d.kind,approvedBullet:d.expectedNumber,liveBullet:d.liveNumber,
         approved:d.parts.filter(p=>p.side!=='live').map(p=>p.value).join(''),live:d.parts.filter(p=>p.side!=='approved').map(p=>p.value).join('')}));
-      const fingerprint=createHash('sha256').update(JSON.stringify([r.status,r.fileKey,report.error,details])).digest('hex');
+      const details=diffRows(report.rows),issuerDiff=diffRows(report.campaign?.rows);
+      const fingerprint=createHash('sha256').update(JSON.stringify([r.status,r.fileKey,report.error,details,r.campaignStatus,
+        report.campaign?.sourceUrl,issuerDiff])).digest('hex');
       findings.push({...target,status:r.status,checkedAt:report.checkedAt,reason:report.error,fingerprint,
-        link:'https://www.john-ta.com/tools/pdp-approvals/?'+params,...(details.length?{details}:{})});
+        link:'https://www.john-ta.com/tools/pdp-approvals/?'+params,pdfStatus:r.pdfStatus,campaignStatus:r.campaignStatus,
+        campaignSource:report.campaign?.sourceUrl,...(issuerDiff.length?{issuerDiff}:{}),...(details.length?{details}:{})});
     }
     cursor=page.done?null:page.cursor;
   }while(cursor);
   if(!scanTimes.length)throw Error('No daily scan targets were returned.');
-  const coverage={counts,oldestCheck:Math.min(...scanTimes),latestCheck:Math.max(...scanTimes)};
+  const coverage={counts,campaignCounts,pdfCounts,oldestCheck:Math.min(...scanTimes),latestCheck:Math.max(...scanTimes)};
   if(command==='report')console.log(JSON.stringify({...coverage,findings},null,2));
   else {
     const dir=dirname(resolve(input));outsideCheckout(dir);

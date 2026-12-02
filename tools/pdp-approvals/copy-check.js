@@ -1,11 +1,15 @@
 window.PdpCopyReview=(()=>{
-  const labels={mismatch:'Copy differs',rates:'Rate values need approval',match:'Exact match',
+  const labels={mismatch:'Approved PDF differs',rates:'Rate values need approval',match:'Exact match',
     pending:'Awaiting a fresh scan',error:'Scan failed','no-source':'Approved PDF needed',
-    unverified:'Transcription needed',stale:'Scan overdue'};
-  const reasons={unsupported:'This production URL is outside the supported NextCard PDPs.',redirect:'The page redirected.',
+    unverified:'Transcription needed',stale:'Scan overdue','issuer-mismatch':'Issuer copy differs',
+    'issuer-only':'Issuer bullets match · PDF needed','source-review':'Affil terms need review'};
+  const feedLabels={match:'Exact match',mismatch:'Wording differs',rates:'Published values need review',pending:'Awaiting a current page read',
+    unmapped:'Product mapping needed','mapping-changed':'Confirm the product mapping','feed-overdue':'Source refresh overdue',
+    ambiguous:'Multiple active campaigns','no-terms':'No current published bullets'};
+  const reasons={unsupported:'This production URL is outside the supported NextCard PDPs.',redirect:'The page redirected.','not-found':'The saved production URL returned HTTP 404 (page not found).',
     unavailable:'The production page could not be read.',section:'The complete Highlights list could not be identified.',
     unstable:'The Highlights list kept changing during the scan.'};
-  const rank=['mismatch','error','stale','rates','pending','unverified','no-source'];
+  const rank=['issuer-mismatch','mismatch','error','stale','source-review','rates','pending','unverified','no-source','issuer-only'];
   let cached;
   const reset=()=>{cached=null;};
   const stamp=ts=>new Date(ts).toLocaleString(undefined,{timeZoneName:'short'});
@@ -56,15 +60,22 @@ window.PdpCopyReview=(()=>{
       if(!panel.isConnected || panel.dataset.importing==='true')return;
       const status=r.stale?'stale':r.status,label=labels[status];
       if(!label)throw Error('Missing result');
-      button.textContent='Copy check · '+label;
-      button.dataset.issue=String(status!=='match');
+      const gate=r.gateStatus || status;
+      button.textContent='Copy check · '+(labels[gate]||label);
+      button.dataset.issue=String(gate!=='match');
       const context={pending:'A new scan is required for this record revision and reference.',error:reasons[r.error],
         'no-source':'Attach an approved PDF for this device to establish the comparison.',
         unverified:'The approved Highlights bullets must be transcribed and checked against this PDF.',
-        rates:'The wording matches around numeric placeholders. The PDF does not supply the approved values.',
+        rates:r.campaign?.status==='match'?'The PDF uses placeholders. Every live bullet, including the rates, matches the published Affil version.':'The wording matches around numeric placeholders. The approved values need separate evidence.',
         stale:'The latest scan is over 30 hours old. The current page needs a fresh check.'};
       const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !record.value.archived;
-      panel.innerHTML=`<h3>Marketing copy check</h3><p class="copy-status"><strong>${esc(label)}</strong>${r.total!==undefined?' · '+r.matched+' of '+r.total+' approved bullets matched exactly':''}</p>
+      const campaign=r.campaign;
+      const campaignHtml=campaign?`<section class="copy-source"><h4>Affil published marketing bullets</h4><p><strong>${esc(feedLabels[campaign.status]||'Source unavailable')}</strong>${campaign.total!==undefined?' · '+campaign.matched+' of '+campaign.total+' bullets matched exactly':''}</p>
+        ${campaign.sourceUrl && /^https:\/\/app\.affil\.ai\/products\//.test(campaign.sourceUrl)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(campaign.sourceUrl)+'">Open published version '+esc(campaign.version)+'</a>':''}
+        ${campaign.syncedAt?'<p>Source checked '+esc(stamp(campaign.syncedAt))+'</p>':''}
+        ${campaign.rows?.length?'<ol class="copy-diffs">'+campaign.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}</section>`:'';
+      const pdfLabel=status==='rates' && campaign?.status==='match'?'PDF contains rate placeholders':label;
+      panel.innerHTML=`<h3>Marketing copy check</h3>${campaignHtml}<h4>Approved PDF</h4><p class="copy-status"><strong>${esc(pdfLabel)}</strong>${r.total!==undefined?' · '+r.matched+' of '+r.total+' approved bullets matched exactly':''}</p>
         <p>${r.checkedAt?'Scanned '+esc(stamp(r.checkedAt)):'No scan recorded'} · ${esc(device)}${r.page?' · approved PDF page '+r.page:''}${r.fileKey && r.fileKey===r.dailyFile?' · Daily reference':''}</p>
         ${context[status]?'<p>'+esc(context[status])+'</p>':''}
         ${r.rows?.length?'<ol class="copy-diffs">'+r.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}
