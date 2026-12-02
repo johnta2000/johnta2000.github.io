@@ -23,18 +23,19 @@ export function periodControls(c) {
     + person + metrics[metric].label + '</strong><small>' + day + '</small></span><i aria-hidden="true"></i>';
   const toggle = nav(c, {settings:!settings}, label, false,
     'class="pr-change lr-change" aria-expanded="' + settings + '" aria-controls="standings-filters"');
-  return '<div class="lr-period-line">' + toggle + weekPager(c) + '</div>' + filterOptions(c);
+  const back = inspect ? nav(c, {inspect:'', settings:false}, '<i aria-hidden="true"></i>', false,
+    'class="lr-mobile-back" data-return-standings aria-label="Back to standings" title="Back to standings"') : '';
+  return '<div class="lr-period-line">' + back + toggle + weekPager(c) + '</div>' + filterOptions(c);
 }
 
-export function lineGraphic(row, axis, points=false, selected=-1) {
+function lineGraphic(row, axis) {
   let path='',connected=false;
   row.series.forEach((v,i)=>{
     if(v===null){connected=false;return}
     path+=(connected?' L':' M')+(i+.5)*100+' '+(100-axis.percent(v));
     connected=true;
   });
-  const marks=points?row.series.map((v,i)=>v===null?'':'<ellipse cx="'+(i+.5)*100+'" cy="'+(100-axis.percent(v))+'" rx="'+(i===selected?12:7)+'" ry="'+(i===selected?6:3)+'"/>').join(''):'';
-  return '<svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'"/>'+marks+'</svg>';
+  return '<svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'"/></svg>';
 }
 
 function chartWeek(c, week, axis) {

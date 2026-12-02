@@ -1,8 +1,8 @@
-import {ladderReview,ladderViews,positionLadderPanel} from './ladder-review.mjs';
+import {renderLadder} from './ladder-review.mjs?v=trend-2';
 import {ladderWeek, switchWeek} from './sample-history.mjs';
-import {mountLadderPeriod} from './trend-weeks.mjs';
+import {mountLadderPeriod} from './trend-weeks.mjs?v=trend-2';
 import {personReview, personViews} from './person-review.mjs';
-import { finalists, finalistsReview } from './finalists.mjs';
+import { finalists, finalistsReview } from './finalists.mjs?v=trend-2';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
 import { dates, designById, directions, latestWeek, memberById, metricKeys } from './sample.mjs';
 import { board, matchup, thumbnail } from './boards.mjs';
@@ -16,15 +16,15 @@ const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
 const narrowLadder=window.matchMedia('(max-width:780px)');
-const defaults = {overview:false,ladder:'',personView:'',study:'',week:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const defaults = {ladder:'',personView:'',study:'',week:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
 function read(url) {
   const p = url.searchParams, s = {...defaults};
-  if(Object.hasOwn(ladderViews,p.get('ladder'))) {
-    s.ladder=p.get('ladder');
-    s.overview=p.get('overview')==='1' && validPerson(p.get('inspect'));
+  // Links previously shared from the four-way design study open the same person in Trend.
+  if (['trend','range','calendar','log'].includes(p.get('ladder'))) {
+    s.ladder='trend';
     const week=ladderWeek(p.get('week'),p.get('night'));
     s.week=week.start;
     if(week.dates.includes(p.get('night')))s.night=p.get('night');
@@ -79,7 +79,6 @@ function href(patch={}) {
   if(s.inspect)p.set('inspect',s.inspect);
   if(s.ladder) {
     p.set('ladder',s.ladder);
-    if(s.overview&&s.inspect)p.set('overview','1');
     if(s.week&&s.week!==latestWeek.start)p.set('week',s.week);
     if(s.night)p.set('night',s.night);
   }
@@ -96,7 +95,7 @@ function href(patch={}) {
   if(s.side)p.set('side','2');
   return u.pathname+u.search;
 }
-const galleryPatch = {overview:false,ladder:'',personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
+const galleryPatch = {ladder:'',personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
 const designPatch = id => ({...galleryPatch,design:id, with:'', choose:'', duel:false, edit:false, side:0,rules:false});
 const choosePatch = id => ({...galleryPatch, choose:id});
 const link = (url, label, classes='') => '<a data-nav href="'+url+'" class="'+classes+'">'+label+'</a>';
@@ -114,8 +113,7 @@ function gallery() {
   const choosing=!!state.choose;
   const title=choosing?'Compare with '+designById[state.choose].name:'Group standings';
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
-  const ladderEntry='<div class="phone-entry lr-gallery-entry"><a data-nav href="'+href({ladder:'trend',night:dates[3]})+'">Ladder + range <span>Open Trend ↗</span></a>'
-    +'<a data-nav aria-label="Compare four member views" href="'+href({ladder:'trend',overview:true,night:dates[3],inspect:'jordan'})+'">Compare views</a></div>';
+  const ladderEntry=link(href({ladder:'trend',night:dates[3]}),'Group standings <span>Open Trend ↗</span>','phone-entry');
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
     (choosing?'':ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
@@ -149,38 +147,90 @@ function render() {
   const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
   const week=state.ladder?ladderWeek(state.week):latestWeek;
   const context={s:state,url:href,week};
-  page.innerHTML=state.ladder?ladderReview(context):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  if (state.ladder) renderLadder(page,context);
+  else page.innerHTML=state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
   document.getElementById('sample-period').textContent='Fictional readings · '+week.label+', '+week.start.slice(0,4);
   if(state.ladder){
-    positionLadderPanel(page,narrowLadder.matches);
     unmountLadderPeriod=mountLadderPeriod(page,context,(target,keyboard)=>{
-      navigate(href(switchWeek(week,target,state.night)),true,true);
+      navigate(href(switchWeek(week,target,state.night)),true);
       if(keyboard)page.querySelector('.lr-trend-pages')?.focus({preventScroll:true});
     });
   }
   const sheet=page.querySelector('.pr-sheet');
   if(sheet){sheet.showModal();sheet.scrollTop=sheetScroll}
-  const title=state.ladder?'Ladder + range · '+ladderViews[state.ladder]:state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
+  const title=state.ladder?(state.inspect?memberById[state.inspect].name+' · Trend':'Group standings'):state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
   document.title=title+' · Sleepington';
 }
 
-function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder),s.overview].join('/')}
-function navigate(dest,push,fromMember=false) {
+function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder)].join('/')}
+function memberRow(id) {
+  return id && page.querySelector('.lr-row[data-person="'+id+'"]');
+}
+function canonicalizeLadder(url) {
+  if (state.ladder && (url.searchParams.get('ladder') !== 'trend' || url.searchParams.has('overview'))) {
+    history.replaceState(history.state,'',href());
+  }
+}
+function returnToMemberRow(id, anchor) {
+  const row = memberRow(id);
+  if (!row) return;
+  row.focus({preventScroll:true});
+  if (anchor?.id === id) {
+    const pinnedHeight = page.querySelector('.lr-period-bar').offsetHeight;
+    const target = Math.min(innerHeight - row.offsetHeight, Math.max(pinnedHeight, anchor.top));
+    window.scrollBy(0, row.getBoundingClientRect().top - target);
+  } else {
+    row.scrollIntoView({block:'nearest'});
+  }
+}
+function showLadderView(before, anchor) {
+  if (state.inspect) {
+    if (narrowLadder.matches) window.scrollTo(0,0);
+    page.querySelector('#lr-person')?.focus({preventScroll:true});
+  } else {
+    returnToMemberRow(before.inspect, anchor);
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const surface = state.inspect ? page.querySelector('.lr-panel') : narrowLadder.matches && page.querySelector('.lr-roster');
+    if (surface) surface.animate([{opacity:.75},{opacity:1}], {duration:140, easing:'ease-out'});
+  }
+}
+function closeTrend(destination) {
+  if (history.state?.lrOrigin === destination) history.back();
+  else navigate(destination,true);
+}
+function navigate(dest,push) {
   const before=state, old=routeID(before), oldY=window.scrollY;
-  const member=page.querySelector('.lr-panel')?.getBoundingClientRect();
-  const bar=page.querySelector('.lr-period-bar')?.getBoundingClientRect();
-  const readingMember=fromMember||(bar?.top<=1&&member?.top<innerHeight&&member?.bottom>bar.bottom);
   const chartTop=page.querySelector('.pr-mode-inline .pr-trend')?.getBoundingClientRect().top;
   const next=new URL(dest,location.href);
   if(push && next.href===location.href)return;
-  if(push)history.pushState(null,'',next.href);
-  state=read(next);fallback.hidden=true;notice.textContent='';
+  const after=read(next);
+  let anchor=history.state?.lrAnchor;
+  if (push) {
+    let entry=null;
+    if (before.ladder && after.ladder) {
+      const opening=after.inspect && after.inspect!==before.inspect;
+      const row=opening && memberRow(after.inspect);
+      if (row && row.getClientRects().length) {
+        anchor={id:after.inspect,top:row.getBoundingClientRect().top};
+      }
+      entry={lrAnchor:anchor};
+      if (!before.inspect && opening) {
+        // The browser Back button and the on-screen return link can share the original list entry.
+        const origin=href();
+        history.replaceState({...history.state,lrAnchor:anchor},'',origin);
+        entry.lrOrigin=origin;
+      }
+    }
+    history.pushState(entry,'',next.href);
+  }
+  state=after;
+  canonicalizeLadder(next);
+  history.scrollRestoration=state.ladder?'manual':'auto';
+  fallback.hidden=true;notice.textContent='';
   render();
   if(state.ladder && before.ladder && before.inspect!==state.inspect){
-    const target=state.inspect?page.querySelector('#lr-person'):page.querySelector('.lr-row[data-person="'+before.inspect+'"]');
-    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'});
-  } else if(state.ladder && before.ladder && !state.overview && state.inspect && member && readingMember && narrowLadder.matches && push){
-    window.scrollBy(0,page.querySelector('.lr-panel').getBoundingClientRect().top-member.top);
+    showLadderView(before,anchor);
   } else if(state.personView && before.inspect && !state.inspect) {
     const row=page.querySelector('.pr-row[data-person="'+before.inspect+'"]');
     row?.focus({preventScroll:true});
@@ -195,7 +245,7 @@ function navigate(dest,push,fromMember=false) {
     if(push)document.querySelector('#matchup h2')?.focus({preventScroll:true});
   } else if(old!==routeID(state)) {
     window.scrollTo(0,0);
-    const title=page.querySelector('h1');
+    const title=page.querySelector(state.ladder && state.inspect ? '#lr-person' : 'h1');
     if(push&&title){title.setAttribute('tabindex','-1');title.focus({preventScroll:true})}
   } else if(push) {
     if(before.duel && !state.duel) {page.querySelector('.match-link')?.focus();return}
@@ -223,14 +273,22 @@ document.addEventListener('click', e=>{
   if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
   const f=controlFocus(a),old=state;
-  navigate(a.href,true,Boolean(a.closest('.lr-panel')));
-  if(e.detail===0 && (!state.personView||old.inspect===state.inspect) && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
+  if (a.hasAttribute('data-return-standings')) {
+    closeTrend(a.pathname+a.search);
+    return;
+  }
+  navigate(a.href,true);
+  if(e.detail===0 && (!(state.personView||state.ladder)||old.inspect===state.inspect) && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
 });
-page.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && state.settings && e.target.closest('.lr-period-bar')){
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!state.ladder)return;
+  if (state.settings) {
     e.preventDefault();
     navigate(href({settings:false}),true);
     page.querySelector('.lr-change')?.focus({preventScroll:true});
+  } else if (state.inspect && fallback.hidden) {
+    e.preventDefault();
+    closeTrend(href({inspect:'',settings:false}));
   }
 });
 function dismissSheet(){navigate(href({inspect:''}),true)}
@@ -251,7 +309,6 @@ page.addEventListener('pointerup',e=>{
 });
 page.addEventListener('pointercancel',()=>{backdropPointer=null});
 window.addEventListener('popstate',()=>navigate(location.href,false));
-narrowLadder.addEventListener('change',()=>{if(state.ladder)positionLadderPanel(page,narrowLadder.matches)});
 appearance.addEventListener('change',()=>{if(state.theme==='auto')render()});
 themeButton.addEventListener('click',()=>{
   const active=document.documentElement.dataset.scheme;
@@ -285,9 +342,6 @@ page.addEventListener('click',async e=>{
   }
   await copy(message+' '+url,'Pick copied. Paste it into your group chat.',button);
 });
+canonicalizeLadder(new URL(location.href));
+if (state.ladder) history.scrollRestoration='manual';
 render();
-if (state.ladder==='trend' && state.inspect && !state.overview && narrowLadder.matches &&
-    performance.getEntriesByType('navigation')[0]?.type==='navigate') {
-  const row=page.querySelector('.lr-row[aria-expanded="true"]');
-  if(row&&row.getBoundingClientRect().top>innerHeight*.65)row.scrollIntoView({block:'start'});
-}

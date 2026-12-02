@@ -1,113 +1,81 @@
-import {difference, metrics, weekdays} from './sample.mjs';
+import {metrics, weekdays} from './sample.mjs';
 import {ladderAxes} from './sample-history.mjs';
-import {lineGraphic, periodControls, trendDetail} from './trend-weeks.mjs';
+import {periodControls, trendDetail} from './trend-weeks.mjs?v=trend-2';
 import {measures, nav, read, rowsFor, valueFor} from './person-review.mjs';
-import {rangeMark} from './finalists.mjs';
+import {rangeMark} from './finalists.mjs?v=trend-2';
 
-export const ladderViews={trend:'Trend',range:'Range',calendar:'Rank calendar',log:'Daily log'};
-const dateNav=(c,i,label,extra='')=>nav(c,{night:c.week.dates[i]},label,c.s.night===c.week.dates[i], 'data-night="'+c.week.dates[i]+'" '+extra);
-
-function deltaLabel(key,value,average){
-  if(value===null)return '—';
-  const precision=['sleep','workout'].includes(key)?1:10;
-  const delta=Math.round((value-average)*precision)/precision;
-  if(delta===0)return 'At average';
-  return (delta>0?'+':'−')+difference(key,Math.abs(delta));
-}
-function dayPicker(c,row){
-  const {dates,dateLabel}=c.week;
-  return '<nav class="lr-week" aria-label="Select a day">'+dates.map((date,i)=>
-    dateNav(c,i,'<small>'+weekdays[i]+'</small><strong>'+date.slice(-2)+'</strong>',
-      'aria-label="'+dateLabel(i)+', '+read(c.s.metric,row.series[i])+'"')
-  ).join('')+'</nav>';
-}
-function rangeDetail(c,row){
-  const {metric:key,night}=c.s;
-  const {dates,dateLabel}=c.week;
-  const axis=ladderAxes[key],value=night?row.series[dates.indexOf(night)]:row.avg;
-  return '<figure class="lr-interval"><figcaption>Weekly range <b>'+difference(key,row.span)+'</b></figcaption>'
-    +'<div class="lr-range-track"><i class="lr-range-stroke" style="left:'+axis.percent(row.low)+'%;width:'+(axis.percent(row.high)-axis.percent(row.low))+'%"></i>'
-    +'<i class="lr-average-mark" style="left:'+axis.percent(row.avg)+'%"></i>'
-    +(!night||value===null?'':'<b class="lr-value-mark" style="left:'+axis.percent(value)+'%"></b>')+'</div>'
-    +'<div class="lr-axis-label"><span>'+read(key,axis.min)+'</span><span>'+read(key,axis.max)+'</span></div>'
-    +'<div class="lr-legend"><span>┃ Week average</span>'+(night&&value!==null?'<span>● '+dateLabel(dates.indexOf(night))+'</span>':'')+'</div></figure>'+dayPicker(c,row);
-}
-function calendarDetail(c,row){
-  const key=c.s.metric;
-  const {dates,dateLabel,nightly}=c.week;
-  return '<section class="lr-calendar"><h3>Daily group rank</h3><div>'+row.series.map((v,i)=>{
-    const r=nightly[key][i].find(item=>item.person.id===row.person.id);
-    return dateNav(c,i,'<small>'+weekdays[i]+' '+dates[i].slice(-2)+'</small><strong>'+(r.rank?'#'+r.rank:'—')+'</strong><span>'+(v===null?'Missing':read(key,v))+'</span>',
-      'aria-label="'+dateLabel(i)+', '+(r.rank?'rank '+r.rank+', '+read(key,v):'Missing')+'"');
-  }).join('')+'</div></section>';
-}
-function logDetail(c,row){
-  const key=c.s.metric;
-  const {dateLabel}=c.week;
-  return '<div class="lr-log"><div class="lr-loghead"><span>Day</span><span>Reading</span><span>vs own average</span></div>'
-    +row.series.map((v,i)=>dateNav(c,i,'<span>'+dateLabel(i)+'</span><strong>'+(v===null?'Missing':read(key,v))+'</strong><small>'+deltaLabel(key,v,row.avg)+'</small>')).join('')+'</div>';
-}
-const detailViews={range:rangeDetail,trend:trendDetail,calendar:calendarDetail,log:logDetail};
-
-function panel(c,rows){
-  const {ladder,metric:key,inspect,night}=c.s;
-  const {byPerson,dates,dateLabel}=c.week;
-  const row=byPerson[key][inspect], ranked=rows.find(r=>r.person.id===inspect);
-  const title='<div class="lr-panelhead"><div><small>'+ (row.person.private?'Sample member':row.person.provider+' · '+row.count+'/7 days tracked')+'</small><h2 tabindex="-1" id="lr-person">'+row.person.name+'</h2></div>'+nav(c,{inspect:''},'Close',false,'class="pr-close"')+'</div>';
-  const tabs='<nav class="lr-tabs" aria-label="Member view">'+Object.entries(ladderViews).map(([id,name])=>nav(c,{ladder:id},name,ladder===id)).join('')+'</nav>';
-  let content='<p class="lr-empty">This member keeps their readings private.</p>';
-  if(!row.person.private){
-    const period=night?dateLabel(dates.indexOf(night)):c.week.label;
-    const weekRank=night&&row.rank?' · #'+row.rank+' for the week':'';
-    const reading='<div class="lr-reading"><small>'+metrics[key].label+' · '+period+'</small><div><strong>'+valueFor(key,ranked,night)+'</strong>'
-      +(ranked.rank?'<b>#'+ranked.rank+' in group'+weekRank+'</b>':'')+'</div></div>';
-    const facts='<dl class="lr-facts">'+[['Low',row.low],['Week avg',row.avg],['High',row.high]].map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+read(key,value)+'</dd></div>').join('')+'</dl>';
-    const chart=row.count||ladder==='trend'?detailViews[ladder](c,row):'';
-    content=reading+chart+(row.count?facts:'')+measures(c,inspect);
+function memberTrend(c, rows) {
+  const {metric, inspect, night} = c.s;
+  const {dates, dateLabel, byPerson} = c.week;
+  const row = byPerson[metric][inspect];
+  const source = row.person.private ? 'Private member' : row.person.provider + ' · ' + row.count + ' of 7 days tracked';
+  const close = nav(c, {inspect:'', settings:false}, '<span aria-hidden="true">×</span>', false,
+    'class="lr-close" data-return-standings aria-label="Close trend" title="Close trend"');
+  const heading = '<header class="lr-panelhead"><div><h2 id="lr-person" tabindex="-1">' + row.person.name
+    + '</h2><small>' + source + '</small></div>' + close + '</header>';
+  let body = '<p class="lr-empty">This member keeps their readings private.</p>';
+  if (!row.person.private) {
+    const ranked = rows.find(item => item.person.id === inspect);
+    const period = night ? dateLabel(dates.indexOf(night)) : c.week.label;
+    const weekRank = night && row.rank ? ' · #' + row.rank + ' for the week' : '';
+    const reading = '<div class="lr-reading"><small>' + metrics[metric].label + ' · ' + period
+      + '</small><div><strong>' + valueFor(metric,ranked,night) + '</strong>'
+      + (ranked.rank ? '<b>#' + ranked.rank + ' in group' + weekRank + '</b>' : '') + '</div></div>';
+    const facts = [['Low',row.low], ['Week avg',row.avg], ['High',row.high]];
+    const range = row.count ? '<dl class="lr-facts">' + facts.map(([label,value]) =>
+      '<div><dt>' + label + '</dt><dd>' + read(metric,value) + '</dd></div>').join('') + '</dl>' : '';
+    body = reading + trendDetail(c) + range + measures(c,inspect);
   }
-  return '<section class="lr-panel lr-'+ladder+'" aria-labelledby="lr-person">'+title+tabs+content+'</section>';
+  return '<section class="lr-panel" aria-labelledby="lr-person">' + heading + body + '</section>';
 }
-function comparison(c) {
-  const {inspect,metric:key,night}=c.s;
-  const {byPerson,nightly,dates,dateLabel}=c.week;
-  const w=byPerson[key][inspect], ranks=nightly[key].map(day=>day.find(r=>r.person.id===inspect));
-  const idx=dates.indexOf(night), current=idx<0?w:ranks[idx];
-  const axis=ladderAxes[key];
-  const dayLabel=idx<0?c.week.label:dateLabel(idx);
-  const descriptions={range:'Where does this reading sit between low and high?',trend:'How did their nights change from week to week?',calendar:'How did their group rank change?',log:'How far was each day from their average?'};
-  function thumbnail(id){
-    if(!w.count)return '<small>'+valueFor(key,current,night)+'</small>';
-    if(id==='range')return '<div class="lr-mini-range">'+rangeMark(w,axis,night?current.value:w.avg)+'<div><small>Low<br><b>'+read(key,w.low)+'</b></small><small>High<br><b>'+read(key,w.high)+'</b></small></div></div>';
-    if(id==='calendar')return '<div class="lr-mini-ranks">'+ranks.map((r,i)=>'<span '+(i===idx?'class="lit"':'')+'><small>'+weekdays[i][0]+'</small><b>'+(r.rank?'#'+r.rank:'—')+'</b></span>').join('')+'</div>';
-    if(id==='log'){
-      const start=Math.max(0,Math.min(idx-1,4));
-      return '<div class="lr-mini-log">'+[start,start+1,start+2].map(i=>'<div><span>'+weekdays[i]+'</span><b>'+read(key,w.series[i])+'</b><small>'+deltaLabel(key,w.series[i],w.avg)+'</small></div>').join('')+'</div>';
-    }
-    return '<div class="lr-mini-line">'+lineGraphic(w,axis,true,idx)+'</div>';
-  }
-  const cards=Object.entries(ladderViews).map(([id,name])=>nav(c,{ladder:id,overview:false},'<div class="lr-mini" aria-hidden="true">'+thumbnail(id)+'</div><h2>'+name+'</h2><p>'+descriptions[id]+'</p>',false,'class="lr-option lr-'+id+'" aria-label="Open '+name+'"')).join('');
-  return '<section class="lr-review lr-overview">'+nav(c,{overview:false},'← Ladder + range',false,'class="backlink"')+'<header><h1>Four member views</h1></header><p>'+w.person.name+' · '+metrics[key].label+' · '+dayLabel+' · '+valueFor(key,current,night)+'</p><div class="lr-options">'+cards+'</div></section>';
-}
-export function ladderReview(c){
-  const {metric:key,night,inspect}=c.s,axis=ladderAxes[key],rows=rowsFor(key,night,c.week);
-  const {dates,dateLabel}=c.week;
-  if(c.s.overview&&inspect)return comparison(c);
-  const rowLinks=rows.map(r=>{
-    const id=r.person.id,selected=id===inspect;
-    const label='<em>'+ (r.rank??'—')+'</em><strong>'+r.person.name+'</strong>'+rangeMark(r,axis,night?r.value:r.avg)+'<b>'+valueFor(key,r,night)+'</b>';
-    const range=r.count?' · Low '+read(key,r.low)+' to high '+read(key,r.high):'';
-    return '<li>'+nav(c,{inspect:selected?'':id,settings:false},label,false,'class="lr-row" data-person="'+id+'" aria-expanded="'+selected+'" aria-label="'+r.person.name+', '+valueFor(key,r,night)+range+'"')+'</li>';
+
+function roster(c, rows) {
+  const {metric, night} = c.s;
+  const axis = ladderAxes[metric];
+  const column = night ? weekdays[c.week.dates.indexOf(night)] : metric === 'workout' ? 'Total' : 'Average';
+  const items = rows.map(row => {
+    const id = row.person.id;
+    const value = valueFor(metric,row,night);
+    const label = '<em>' + (row.rank ?? '—') + '</em><strong>' + row.person.name + '</strong>'
+      + rangeMark(row,axis,night ? row.value : row.avg) + '<b>' + value + '</b><i class="lr-row-arrow" aria-hidden="true"></i>';
+    const rank = row.rank ? ', rank ' + row.rank : '';
+    const range = row.count ? ', weekly low ' + read(metric,row.low) + ', high ' + read(metric,row.high) : '';
+    return '<li>' + nav(c,{inspect:id,settings:false},label,false,'class="lr-row" data-person="' + id
+      + '" aria-controls="lr-detail" aria-label="Open trend for ' + row.person.name + rank + ', ' + value + range + '"') + '</li>';
   }).join('');
-  const roster='<section class="lr-roster"><div class="lr-colheads"><span>Rank / member</span><span>'+read(key,axis.min)+' – '+read(key,axis.max)+'</span><span>'+(night?weekdays[dates.indexOf(night)]:key==='workout'?'Total':'Average')+'</span></div><ol>'+rowLinks+'</ol></section>';
-  return '<section class="lr-review"><div class="lr-toplinks">'+nav(c,{ladder:'',night:'',inspect:'',settings:false},'All designs',false,'class="backlink"')+nav(c,{overview:true,inspect:inspect||rows[0].person.id},'Compare all four',false,'class="backlink"')+'</div>'
-    +'<header><h1 tabindex="-1">Ladder + range</h1><small>10 fictional members</small></header>'
-    +'<div class="lr-period-bar">'+periodControls(c)+'</div>'
-    +'<p class="lr-note"><i aria-hidden="true"></i>Weekly low–high · Dot marks '+(night?dateLabel(dates.indexOf(night)):'the daily average')+'</p><div class="lr-stage">'+roster+'<div class="lr-side">'+(inspect?panel(c,rows):'<p class="lr-empty">Select a member to see their week.</p>')+'</div></div>'
-    +'</section>';
+  return '<div class="lr-colheads"><span>Rank / member</span><span>Weekly range</span><span>' + column
+    + '</span></div><ol>' + items + '</ol>';
 }
 
-// Keep a single set of links and controls as the inspector moves under its row on phones.
-export function positionLadderPanel(page,narrow){
-  const panel=page.querySelector('.lr-panel');
-  if(panel)(narrow?page.querySelector('.lr-row[aria-expanded="true"]').parentElement:page.querySelector('.lr-side')).append(panel);
+export function renderLadder(page, c) {
+  let review = page.querySelector('.lr-review');
+  if (!review) {
+    page.innerHTML = '<section class="lr-review"><header class="lr-boardhead"><h1 tabindex="-1">Group standings</h1>'
+      + '<small>10 fictional members</small></header><div class="lr-period-bar"></div><p class="lr-note"></p>'
+      + '<div class="lr-stage"><section class="lr-roster" aria-label="Ranked group members"></section>'
+      + '<div class="lr-side" id="lr-detail"></div></div></section>';
+    review = page.querySelector('.lr-review');
+  }
+
+  const {metric, night, inspect} = c.s;
+  const rows = rowsFor(metric,night,c.week);
+  review.toggleAttribute('data-member', Boolean(inspect));
+  if (!inspect) review.classList.remove('lr-reading-member');
+  review.querySelector('.lr-period-bar').innerHTML = periodControls(c);
+
+  // Keep both the rows and their positions intact when somebody opens or closes a trend.
+  const list = review.querySelector('.lr-roster');
+  const rosterUrl = c.url({inspect:'', settings:false});
+  if (list.dataset.period !== rosterUrl) {
+    list.innerHTML = roster(c,rows);
+    list.dataset.period = rosterUrl;
+    const date = night ? c.week.dateLabel(c.week.dates.indexOf(night)) : 'the daily average';
+    review.querySelector('.lr-note').innerHTML = '<i aria-hidden="true"></i>Weekly low–high · Dot marks ' + date;
+  }
+  for (const link of list.querySelectorAll('.lr-row')) {
+    if (link.dataset.person === inspect) link.setAttribute('aria-current','true');
+    else link.removeAttribute('aria-current');
+  }
+  review.querySelector('.lr-side').innerHTML = inspect ? memberTrend(c,rows)
+    : '<p class="lr-empty">Choose a member to see their trend.</p>';
 }
