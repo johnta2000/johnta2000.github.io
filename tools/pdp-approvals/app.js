@@ -187,7 +187,8 @@
   }
   function route(changes={},replace=false){
     const old=new URL(location.href),u=new URL(location.origin+location.pathname);
-    const state={pdp:selected,device,filter:filter==='active'?null:filter,q:$('search').value.trim(),edit:old.searchParams.get('edit'),preview:old.searchParams.get('preview'),history:old.searchParams.get('history'),before:old.searchParams.get('before'),revision:old.searchParams.get('revision'),field:old.searchParams.get('field'),reference:old.searchParams.get('reference'),library:old.searchParams.get('library'),files:old.searchParams.get('files'),check:old.searchParams.get('check'),...changes};
+    const state={pdp:selected,device,filter:filter==='active'?null:filter,q:$('search').value.trim(),edit:old.searchParams.get('edit'),preview:old.searchParams.get('preview'),history:old.searchParams.get('history'),before:old.searchParams.get('before'),revision:old.searchParams.get('revision'),field:old.searchParams.get('field'),reference:old.searchParams.get('reference'),library:old.searchParams.get('library'),files:old.searchParams.get('files'),check:old.searchParams.get('check'),proposal:old.searchParams.get('proposal'),...changes};
+    if(!state.check || state.reference!==old.searchParams.get('reference') || state.pdp!==old.searchParams.get('pdp') || state.device!==old.searchParams.get('device'))state.proposal=null;
     if(state.q && (/https?:|@|[?=]/i.test(state.q)||state.q.length>100))state.q=null;
     for(const [key,value]of Object.entries(state))if(value)u.searchParams.set(key,value);
     if(u.href!==location.href)history[replace?'replaceState':'pushState']({},'',u);
@@ -242,7 +243,7 @@
     const chosen=supporting.find(item=>item.reference.fileKey===referenceKey),ref=chosen?.reference||primaryRef,marketplace=chosen?.surface==='marketplace';
     const checkOpen=new URL(location.href).searchParams.get('check')==='1';
     const referenceField=(field,value,display='')=>chosen?`<div class="inline-field"><div class="inline-label"><span>${esc(inlineFields[field][0])}</span></div><div class="inline-display">${display||esc(value)||'<span class="field-missing">Not added</span>'}</div></div>`:editable(field,value,display);
-    const referenceLink=(fileKey,label)=>{const u=new URL(location.href);u.searchParams.delete('field');u.searchParams.delete('edit');u.searchParams.delete('files');u.searchParams.set('preview','1');if(fileKey)u.searchParams.set('reference',fileKey);else u.searchParams.delete('reference');return `<a class="action" data-reference href="${esc(u.pathname+u.search)}" aria-current="${fileKey?(chosen?.reference.fileKey===fileKey):!chosen}">${esc(label)}</a>`;};
+    const referenceLink=(fileKey,label)=>{const u=new URL(location.href);u.searchParams.delete('field');u.searchParams.delete('edit');u.searchParams.delete('files');u.searchParams.delete('proposal');u.searchParams.set('preview','1');if(fileKey)u.searchParams.set('reference',fileKey);else u.searchParams.delete('reference');return `<a class="action" data-reference href="${esc(u.pathname+u.search)}" aria-current="${fileKey?(chosen?.reference.fileKey===fileKey):!chosen}">${esc(label)}</a>`;};
     const referencePicker=supporting.length?`<details class="reference-files" id="reference-files" ${new URL(location.href).searchParams.get('files')==='1'?'open':''}><summary>Approved files${chosen?' · '+esc(chosen.label):''}</summary><nav class="reference-picker" aria-label="Approved files"><p class="list-label">PDP versions</p>${referenceLink('',primaryRef.approvalVersion||'Primary PDP reference')}${supporting.filter(item=>item.surface==='pdp').map(item=>referenceLink(item.reference.fileKey,item.label)).join('')}<p class="list-label">Marketplace references</p>${supporting.filter(item=>item.surface==='marketplace').map(item=>referenceLink(item.reference.fileKey,item.label)).join('')}</nav></details>`:'';
     const reopen=new URL(location.href).searchParams.get('preview')!=='0';releasePreviews();
     $('detail').innerHTML=`<div class="review-toolbar"><div class="detail-head"><div>${editable('name',v.name,'<h2>'+esc(v.name)+'</h2>')}<div class="badges"><span class="badge ${linked(v)?'':'warn'}">${esc(evidenceLabel(v))}</span>${v.archived?'<span class="badge">Archived</span>':''}${v.exactMatch?'<span class="badge strict">1:1 match required</span>':''}</div></div></div><div class="review-controls"><div class="device-controls" role="group" aria-label="Comparison device"><button data-device="desktop" aria-pressed="${device==='desktop'}">Desktop</button><button data-device="mobile" aria-pressed="${device==='mobile'}">Mobile</button></div><button id="preview" aria-expanded="false" aria-controls="approved-preview live-preview">Show previews</button></div></div>
@@ -261,7 +262,8 @@
     </div>`;
     if (!marketplace) {
       const panel=$('copy-check'),button=$('check-toggle');
-      const loadCheck=()=>PdpCopyReview.detail({panel,button,record:r,device,reference:referenceKey || ref.fileKey || '',esc,api,privatePdf});
+      const loadCheck=()=>PdpCopyReview.detail({panel,button,record:r,device,reference:referenceKey || ref.fileKey || '',esc,api,privatePdf,
+        navigate:url=>{history.pushState({},'',url);void restoreRoute();}});
       panel.addEventListener('refresh-copy',loadCheck);
       button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));route({check:panel.hidden?null:'1'});if(!panel.hidden)void loadCheck();};
       void loadCheck();

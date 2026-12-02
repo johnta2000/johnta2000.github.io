@@ -44,12 +44,64 @@ window.PdpCopyReview=(()=>{
       if(!holder.isConnected)return;reset();counts('Copy checks unavailable');holder.innerHTML='<p>Reload the library to retry.</p>';
     }
   }
-  function difference(row,esc) {
-    const titles={rate:'Rate placeholders',placeholder:'Unfilled rate placeholder on the live page',extra:'Extra live bullet',missing:'Missing live bullet',changed:'Wording differs'};
+  function difference(row,esc,observedLabel='Live') {
+    const lower=observedLabel.toLowerCase();
+    const titles={rate:'Rate placeholders',placeholder:'Unfilled rate placeholder',extra:'Extra '+lower+' bullet',missing:'Missing '+lower+' bullet',changed:'Wording differs'};
     const nums=row.expectedNumber && row.liveNumber && row.expectedNumber!==row.liveNumber?
-      'Approved '+row.expectedNumber+' / live '+row.liveNumber:'Bullet '+(row.expectedNumber || row.liveNumber);
+      'Approved '+row.expectedNumber+' / '+lower+' '+row.liveNumber:'Bullet '+(row.expectedNumber || row.liveNumber);
     const line=side=>row.parts.filter(p=>p.side===side || p.side==='both').map(p=>p.side==='both'?esc(p.value):'<mark>'+esc(p.value)+'</mark>').join('');
-    return `<li><strong>${esc(nums)} · ${esc(titles[row.kind])}</strong><div class="copy-pair"><div><b>Approved</b><p>${line('approved') || '—'}</p></div><div><b>Live</b><p>${line('live') || '—'}</p></div></div></li>`;
+    return `<li><strong>${esc(nums)} · ${esc(titles[row.kind])}</strong><div class="copy-pair"><div><b>Approved</b><p>${line('approved') || '—'}</p></div><div><b>${observedLabel}</b><p>${line('live') || '—'}</p></div></div></li>`;
+  }
+  async function fileBullets(file) {
+    if(file.size>128000)throw Error('Choose a text file under 128 KB.');
+    const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/(?:\r\n|\r|\n)+$/,'');
+    const bullets=raw.split(/\r\n|\r|\n/);
+    if(bullets.some(line=>!line.trim()))throw Error('Use one complete bullet per line and remove blank lines.');
+    return bullets;
+  }
+  function proposalLink(id,fileKey) {
+    const u=new URL(location.href);u.searchParams.set('check','1');u.searchParams.delete('field');u.searchParams.delete('edit');
+    u.searchParams.set('device',u.searchParams.get('device')==='mobile'?'mobile':'desktop');
+    if(fileKey)u.searchParams.set('reference',fileKey);
+    if(id)u.searchParams.set('proposal',id);else u.searchParams.delete('proposal');
+    return u.pathname+u.search;
+  }
+  function setupProposal(args,r,rpc) {
+    const {panel,esc,record,navigate}=args,block=panel.querySelector('[data-proposal-section]');
+    const output=block.querySelector('[data-proposal-result]'),fileKey=r.fileKey,requested=new URL(location.href).searchParams.get('proposal');
+    const upload=block.querySelector('input');let retry;
+    if(upload)upload.onchange=async()=>{
+      const file=upload.files[0];if(!file)return;
+      upload.disabled=true;panel.dataset.importing='true';
+      const message=block.querySelector('[role=status]');message.textContent='Checking proposed copy…';
+      try{
+        const bullets=await fileBullets(file),contents=JSON.stringify(bullets);
+        if(retry?.contents!==contents)retry={contents,id:crypto.randomUUID()};
+        const saved=await rpc('saveProposal',{fileKey,bullets,requestId:retry.id,recordVersion:record.version},true);
+        if(panel.isConnected)navigate(proposalLink(saved,fileKey));
+      }catch(e){message.textContent='Check failed. '+e.message+' Choose your original file to retry.';}
+      finally{delete panel.dataset.importing;upload.disabled=false;upload.value='';}
+    };
+    if(!requested){
+      if(r.latestProposal)output.innerHTML='<a href="'+esc(proposalLink(r.latestProposal,fileKey))+'">Open latest proposed copy check</a>';
+      return;
+    }
+    output.textContent='Opening proposed copy…';
+    rpc('readProposal',{fileKey,requestId:requested}).then(p=>{
+      if(!output.isConnected)return;
+      const summary=(source,status)=>'<p><strong>'+esc(status)+'</strong>'+
+        (source.total!==undefined?' · '+source.matched+' of '+source.total+' approved bullets matched exactly':'')+'</p>'+
+        (source.rows?.length?'<ol class="copy-diffs">'+source.rows.map(row=>difference(row,esc,'Proposed')).join('')+'</ol>':'');
+      const campaign=p.campaign,version=campaign.version?' · version '+campaign.version:'';
+      const pdfStatus=p.status==='rates' && campaign.status==='match'?'PDF contains rate placeholders':labels[p.status];
+      output.innerHTML='<h4 tabindex="-1">Proposed copy · '+esc(labels[p.gateStatus])+'</h4><p>File saved '+esc(stamp(p.createdAt))+'. Compared with the current references.</p>'+
+        '<h5>Affil published marketing bullets'+esc(version)+'</h5>'+summary(campaign,feedLabels[campaign.status])+
+        '<h5>Approved PDF'+(p.page?' · page '+p.page:'')+'</h5>'+summary(p,pdfStatus)+
+        '<a href="'+esc(proposalLink(''))+'">Close proposed copy result</a>';
+      if(panel.dataset.focusedProposal!==requested && !panel.hidden){
+        panel.dataset.focusedProposal=requested;output.querySelector('h4').focus({preventScroll:true});output.scrollIntoView({block:'nearest'});
+      }
+    }).catch(e=>{if(output.isConnected)output.textContent='Could not open the proposed copy. '+e.message;});
   }
   async function detail(args) {
     const {panel,button,record,device,reference,api,esc,privatePdf}=args;
@@ -82,16 +134,17 @@ window.PdpCopyReview=(()=>{
         ${r.dailyFile && r.fileKey!==r.dailyFile?'<p><a href="'+esc(href(record.key,device,r.dailyFile))+'">View the daily reference</a></p>':''}
         ${canSelect?'<button data-watch>Use this PDF for daily checks</button>':''}
         ${reference && r.page && !r.reviewed && !record.value.archived?'<label class="copy-import">Import verified Highlights from a text file<input type="file" accept=".txt,text/plain" data-transcript><small>Choose a UTF-8 file with one bullet per line, verified against this PDF in order.</small></label>':''}
-        <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><a href="https://github.com/johnta2000/johnta2000.github.io/actions/workflows/pdp-copy-check.yml" target="_blank" rel="noopener noreferrer">Open scan workflow</a><div role="status"></div>`;
+        <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><a href="https://github.com/johnta2000/johnta2000.github.io/actions/workflows/pdp-copy-check.yml" target="_blank" rel="noopener noreferrer">Open scan workflow</a><div role="status" data-copy-message></div>
+        <section class="proposal-check" data-proposal-section><h4>Check copy before publishing</h4>
+        ${record.value.archived?'':'<label class="copy-import">Choose proposed Highlights<input type="file" accept=".txt,text/plain" data-proposal-file><small>Use a UTF-8 text file with one bullet per line in page order. The result is saved privately for this product and device.</small></label>'}
+        <div role="status"></div><div data-proposal-result></div></section>`;
+      setupProposal(args,r,rpc);
       const upload=panel.querySelector('[data-transcript]');
       if(upload)upload.onchange=async()=>{
         const file=upload.files[0];if(!file)return;
-        const status=panel.querySelector('[role=status]');panel.dataset.importing='true';upload.disabled=true;
+        const status=panel.querySelector('[data-copy-message]');panel.dataset.importing='true';upload.disabled=true;
         try {
-          if(file.size>128000)throw Error('Choose a text file under 128 KB.');
-          const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/(?:\r\n|\r|\n)+$/,'');
-          const bullets=raw.split(/\r\n|\r|\n/);
-          if(bullets.some(line=>!line.trim()))throw Error('Use one complete bullet per line and remove blank lines.');
+          const bullets=await fileBullets(file);
           status.textContent='Saving against the selected PDF…';
           const pdf=await privatePdf(reference),digest=await crypto.subtle.digest('SHA-256',await pdf.arrayBuffer());
           if(!panel.isConnected)return;
@@ -105,7 +158,7 @@ window.PdpCopyReview=(()=>{
       if(watch)watch.onclick=async()=>{
         watch.disabled=true;
         try {await rpc('selectDailyReference',{fileKey:reference,expectedFile:r.dailyFile,recordVersion:record.version},true);reset();if(panel.isConnected)await detail(args);}
-        catch(e){if(panel.isConnected){watch.disabled=false;panel.querySelector('[role=status]').textContent=e.message;}}
+        catch(e){if(panel.isConnected){watch.disabled=false;panel.querySelector('[data-copy-message]').textContent=e.message;}}
       };
     } catch {
       if(!panel.isConnected)return;

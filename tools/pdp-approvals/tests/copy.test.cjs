@@ -49,7 +49,7 @@ const api=backend.exports;
 function fixture() {
   const now=Date.now(),record={key:'synthetic',version:3,value:{name:'Synthetic card',liveUrl:'https://nextcard.com/cards/synthetic',
     references:{desktop:{fileKey:'approved',pdfPage:'2'}},supportingReferences:[{device:'desktop',surface:'marketplace',reference:{fileKey:'market',pdfPage:'1'}}]}};
-  const data={pdpApprovals:[record],pdpCopyTargets:[],pdpCopyBaselines:[],pdpCopyObservations:[],
+  const data={pdpApprovals:[record],pdpCopyTargets:[],pdpCopyBaselines:[],pdpCopyObservations:[],pdpCopyProposals:[],
     pdpCopyCampaigns:[{recordKey:'synthetic',recordName:'Synthetic card',liveUrl:record.value.liveUrl,syncedAt:now,
       terms:[{version:2,publishedAt:now-3600000,expiresAt:null,sourceUrl:'https://app.affil.ai/products/test',bullets:['It’s approved.']}]}],
     pdpApprovalFiles:[{key:'approved',recordKey:'synthetic',device:'desktop',storageId:'file'}]};
@@ -128,4 +128,26 @@ test('campaign sync binds issuer links to the product, program and published ver
  ctx.auth.getUserIdentity=async()=>null;
  await assert.rejects(sync({}),/not authorized/);
  await assert.rejects(api.mapping._handler(ctx,{recordKey:record.key}),/not authorized/);
+});
+
+test('proposed copy survives retries, uses both current references, and can never create a successful live scan',async()=>{
+ const {ctx,record,source,target,data}=fixture();
+ await api.saveBaseline._handler(ctx,source);
+ const args={...target,fileKey:'approved',requestId:'00000000-0000-4000-8000-000000000001',recordVersion:record.version,bullets:['Its approved.']};
+ const save=fields=>api.saveProposal._handler(ctx,{...args,...fields});
+ const read=fields=>api.readProposal._handler(ctx,{...target,fileKey:args.fileKey,requestId:args.requestId,...fields});
+ await assert.rejects(save({fileKey:'market'}),/selected PDF/);
+ await assert.rejects(save({recordVersion:0}),/changed/);
+ await save({});await save({});assert.equal(data.pdpCopyProposals.length,1);
+ await assert.rejects(save({bullets:['Different']}),/already in use/);
+ let result=await read({});assert.equal(result.gateStatus,'issuer-mismatch');
+ assert.deepEqual(result.campaign.rows[0].parts.filter(p=>p.side==='approved'),[{value:'’',side:'approved'}]);
+ assert.equal(result.status,'mismatch');assert.equal(data.pdpCopyObservations.length,0);
+ assert.equal((await api.review._handler(ctx,target)).status,'pending');
+ assert.equal((await api.review._handler(ctx,target)).latestProposal,args.requestId);
+ await assert.rejects(read({device:'mobile'}),/unavailable/);await assert.rejects(read({fileKey:'market'}),/unavailable/);
+ data.pdpCopyCampaigns[0].terms[0].bullets=['Its approved.'];
+ result=await read({});assert.equal(result.campaign.status,'match');assert.equal(result.gateStatus,'mismatch');
+ record.value.name='Other card';await assert.rejects(read({}),/unavailable/);record.value.name='Synthetic card';
+ ctx.auth.getUserIdentity=async()=>null;await assert.rejects(read({}),/not authorized/);await assert.rejects(save({}),/not authorized/);
 });

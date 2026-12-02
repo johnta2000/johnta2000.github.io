@@ -11,6 +11,9 @@ export const observation = v.object({
     v.literal('section'), v.literal('unstable'))})),
 });
 export const pdpCopyTables = {
+  pdpCopyProposals:defineTable({recordKey:v.string(),device,fileKey:v.string(),requestId:v.string(),recordName:v.string(),
+    liveUrl:v.string(),bullets:v.array(v.string()),createdAt:v.number(),createdBy:v.string()})
+    .index('by_request',['requestId']).index('by_source',['recordKey','device','fileKey','createdAt']),
   pdpCopyCampaigns:defineTable({recordKey:v.string(),productId:v.string(),programProductId:v.string(),
     recordName:v.string(),liveUrl:v.string(),terms:v.array(campaignTerm),syncedAt:v.number()}).index('by_record',['recordKey','syncedAt']),
   pdpCopyBaselines: defineTable({

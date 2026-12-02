@@ -94,11 +94,12 @@ export const selectDailyReference = mutation({
   }
 });
 
-async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, reference?:string, detail=true) {
+async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, reference?:string, detail=true, proposed?:string[]) {
   const active=(await targetRow(ctx,rec.key,d))?.fileKey ?? rec.value.references?.[d]?.fileKey ?? '';
   const fileKey=reference ?? active, source=sources(rec,d).find(s=>s.fileKey===fileKey);
   const base=source ? await baseline(ctx,rec.key,d,source.fileKey,source.page) : null;
-  const latest=await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
+  const latest=proposed ? {version:rec.version,liveUrl:rec.value.liveUrl,checkedAt:Date.now(),run:null,outcome:{bullets:proposed}} :
+    await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
   const meta={fileKey,dailyFile:active,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
     stale:!!latest && Date.now()-latest.checkedAt>staleAfter, run:latest?.run ?? null};
   const current=latest?.version===rec.version && latest.liveUrl===rec.value.liveUrl?latest:null;
@@ -128,7 +129,38 @@ export const review = query({args:{...target,reference:v.optional(v.string())},h
   await requireOwner(ctx);
   const record=await findRecord(ctx,args.recordKey);
   if (!record) throw Error('PDP unavailable.');
-  return resultFor(ctx,record,args.device,args.reference);
+  const report=await resultFor(ctx,record,args.device,args.reference);
+  const latest=await ctx.db.query('pdpCopyProposals').withIndex('by_source',q=>q.eq('recordKey',record.key)
+    .eq('device',args.device).eq('fileKey',report.fileKey)).order('desc').first();
+  return {...report,latestProposal:latest?.requestId??null};
+}});
+
+const proposalId=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const findProposal=(ctx:QueryCtx,id:string)=>ctx.db.query('pdpCopyProposals').withIndex('by_request',q=>q.eq('requestId',id)).unique();
+
+export const saveProposal=mutation({args:{...target,fileKey:v.string(),requestId:v.string(),recordVersion:v.number(),
+  bullets:v.array(v.string())},handler:async(ctx,args)=>{
+  const owner=await requireOwner(ctx),rec=await findRecord(ctx,args.recordKey);
+  if(!rec || rec.value.archived || rec.version!==args.recordVersion || !proposalId.test(args.requestId) ||
+    (args.fileKey && !sources(rec,args.device).some(s=>s.fileKey===args.fileKey)))
+    throw Error('The product or selected PDF changed. Reopen the check.');
+  const bullets=checkedBullets(args.bullets),existing=await findProposal(ctx,args.requestId);
+  if(existing){
+    if(existing.recordKey!==rec.key || existing.device!==args.device || existing.fileKey!==args.fileKey ||
+      existing.createdBy!==owner || JSON.stringify(existing.bullets)!==JSON.stringify(bullets))
+      throw Error('This submission identifier is already in use.');
+    return existing.requestId;
+  }
+  await ctx.db.insert('pdpCopyProposals',{recordKey:rec.key,device:args.device,fileKey:args.fileKey,requestId:args.requestId,
+    recordName:rec.value.name,liveUrl:rec.value.liveUrl,bullets,createdAt:Date.now(),createdBy:owner});
+  return args.requestId;
+}});
+export const readProposal=query({args:{...target,fileKey:v.string(),requestId:v.string()},handler:async(ctx,args)=>{
+  await requireOwner(ctx);
+  const rec=await findRecord(ctx,args.recordKey),proposal=proposalId.test(args.requestId)?await findProposal(ctx,args.requestId):null;
+  if(!rec || !proposal || proposal.recordKey!==rec.key || proposal.device!==args.device || proposal.fileKey!==args.fileKey ||
+    proposal.liveUrl!==rec.value.liveUrl || proposal.recordName!==rec.value.name)throw Error('Proposed copy unavailable for this product and reference.');
+  return {createdAt:proposal.createdAt,...await resultFor(ctx,rec,args.device,args.fileKey,true,proposal.bullets)};
 }});
 export const overview = query({args:{cursor:v.union(v.string(),v.null())},handler:async(ctx,{cursor})=>{
   await requireOwner(ctx);
