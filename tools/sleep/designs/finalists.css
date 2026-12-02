@@ -22,3 +22,14 @@
   .fin-study:has(.fin-ladder[data-chosen=true]) .fin-key{display:none}
   .fin-study:has(.fin-ladder[data-chosen=true]) .fin-boards{margin-top:8px}
 }
+.fin-time{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.fin-period,.fin-calendar{display:flex;align-items:stretch}
+.fin-period{background:var(--wash);border-radius:8px;padding:2px}
+.fin-time a,.fin-days a{display:inline-flex;justify-content:center;align-items:center;min-height:44px;text-decoration:none;font-size:.82rem}
+.fin-period a{padding:0 14px;border-radius:6px}
+.fin-period a[aria-current]{background:var(--card);font-weight:700}
+.fin-calendar a{padding:0 8px;gap:3px;border-bottom:2px solid transparent}.fin-calendar a[aria-current]{border-color:var(--strong);color:var(--strong)}
+.fin-value small{display:block;font-size:.68rem;color:var(--muted);font-weight:450;white-space:normal}
+.fin-days a{flex-direction:column;border-radius:4px;min-width:0}.fin-days a:hover,.fin-days a[aria-current]{background:var(--card);color:var(--strong)}
+@media(max-width:620px){.fin-calendar{width:100%;justify-content:space-between}.fin-calendar a{flex:1;flex-direction:column;padding:0;gap:0}.fin-time{gap:2px}.fin-title:has(+.fin-time) nav{margin-top:6px}}
+.fin-delta-label{display:block;font-size:.65rem}.fin-value small{font-weight:500}

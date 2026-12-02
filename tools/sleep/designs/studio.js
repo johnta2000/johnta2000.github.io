@@ -11,13 +11,16 @@ const fallback = document.getElementById('share-fallback');
 const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
-const defaults = {study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const defaults = {study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
 function read(url) {
   const p = url.searchParams, s = {...defaults};
-  if(Object.hasOwn(finalists,p.get('study'))) s.study=p.get('study');
+  if(Object.hasOwn(finalists,p.get('study'))) {
+    s.study=p.get('study');
+    if(dates.includes(p.get('night'))) s.night=p.get('night');
+  }
   else if (Object.hasOwn(phoneLayouts,p.get('mobile'))) {
     s.mobile=p.get('mobile');
     if(Object.hasOwn(phoneLayouts,p.get('beside'))) s.beside=p.get('beside');
@@ -60,7 +63,7 @@ function href(patch={}) {
   const s=nextState(patch), u=new URL(base.href), p=u.searchParams;
   if(s.settings)p.set('controls','open');
   if(s.inspect)p.set('inspect',s.inspect);
-  if(s.study) p.set('study',s.study);
+  if(s.study) {p.set('study',s.study);if(s.night)p.set('night',s.night)}
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
   else if(s.choose) p.set('compare',s.choose);
   else if(s.design) {p.set('design',s.design);if(s.with)p.set('with',s.with)}
