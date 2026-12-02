@@ -88,6 +88,35 @@ test('missing, failed, stale and superseded observations cannot yield a current 
   assert.equal((await api.recordBatch._handler(ctx,{run:'3-1',items:[item]})).pending,1);
 });
 
+test('an offer uses the current verified PDF until launch and requires a fresh page read after switching',async()=>{
+ const {ctx,record,source,target,data}=fixture();
+ record.value.supportingReferences.push({device:'desktop',surface:'pdp',reference:{fileKey:'upcoming',pdfPage:'2'}});
+ data.pdpApprovalFiles.push({...data.pdpApprovalFiles[0],key:'upcoming'});
+ await api.saveBaseline._handler(ctx,source);
+ await api.saveBaseline._handler(ctx,{...source,fileKey:'upcoming',bullets:['The next offer.']});
+ const read=(reference)=>api.review._handler(ctx,{...target,...(reference?{reference}:{})});
+ const time=Date.now(),args={recordKey:record.key,recordVersion:record.version,effectiveAt:time+86400000,devices:[
+  {device:'desktop',fromFile:'approved',toFile:'upcoming',expectedFile:'approved',expectedSchedule:null}]};
+ const item={...target,version:record.version,liveUrl:record.value.liveUrl,checkedAt:time,outcome:{bullets:source.bullets}};
+ await api.recordBatch._handler(ctx,{run:'before',items:[item]});
+ await assert.rejects(api.scheduleDailyReferences._handler(ctx,{...args,devices:[{...args.devices[0],expectedFile:'other'}]}),/changed/);
+ await assert.rejects(api.scheduleDailyReferences._handler(ctx,{...args,devices:[{...args.devices[0],toFile:'market'}]}),/transcriptions/);
+ await api.scheduleDailyReferences._handler(ctx,args);await api.scheduleDailyReferences._handler(ctx,args);
+ assert.equal(data.pdpCopyTargets.length,1);
+ assert.equal((await read()).gateStatus,'match');assert.equal((await read()).dailyFile,'approved');
+ assert.equal((await read('upcoming')).status,'mismatch');
+ await assert.rejects(api.selectDailyReference._handler(ctx,{...target,fileKey:'upcoming',expectedFile:'approved',recordVersion:record.version}),/future/);
+ const launch=time-1;data.pdpCopyTargets[0].scheduled.effectiveAt=launch;data.pdpCopyObservations[0].checkedAt=launch-1;
+ assert.equal((await read()).status,'pending');assert.equal((await read()).dailyFile,'upcoming');
+ await api.recordBatch._handler(ctx,{run:'after',items:[{...item,checkedAt:Date.now()}]});
+ assert.equal((await read()).status,'mismatch');
+ data.pdpCopyObservations.at(-1).outcome.bullets=['The next offer.'];
+ assert.equal((await read()).gateStatus,'issuer-mismatch');
+ data.pdpCopyCampaigns[0].terms[0].bullets=['The next offer.'];
+ assert.equal((await read()).gateStatus,'match');
+ ctx.auth.getUserIdentity=async()=>null;await assert.rejects(api.scheduleDailyReferences._handler(ctx,args),/not authorized/);
+});
+
 test('a published campaign verifies rate placeholders only when the entire live list matches, and expires independently',async()=>{
  const {ctx,source,target,record,data}=fixture();
  const feed=data.pdpCopyCampaigns[0],term=feed.terms[0];

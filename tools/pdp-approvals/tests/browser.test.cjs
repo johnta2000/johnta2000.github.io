@@ -4,7 +4,7 @@ const seed={key:'card-a',version:1,updatedAt:1793300000000,updatedBy:'owner@exam
 async function open(browser,{signedIn=true,denied=false,width=1440,height=1000,failSave=false,pending,initial=seed,url='https://www.john-ta.com/tools/pdp-approvals/',store,failDraft=false,missingCapture=false,fileDelay=0,failFirstFile=false,authFailure=false,authAlways=false,serviceError=false,nullTemplate=false,fileAuthFailure=false}={}){
  const page=await browser.newPage({viewport:{width,height}}),errors=[],calls=[],fileCalls=[],rows=store?.rows||[structuredClone(initial)],hist=store?.hist||[structuredClone(initial)],drafts=store?.drafts||{},fieldDrafts=store?.fieldDrafts||{};page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(({signedIn,nullTemplate})=>{const token='test.'+btoa(JSON.stringify({aud:nullTemplate?'other':'convex'}))+'.test';window.tokenOptions=[];const session={id:'owner',getToken:async options=>{window.tokenOptions.push(options||{});return nullTemplate&&options?.template?null:token;}};window.__internal_ClerkUICtor={};window.Clerk={session:signedIn?session:null,load:async()=>{},addListener(fn){window.changeSession=fn;},mountSignIn(el,options){window.signInOptions=options;el.innerHTML='<label>Email<input type="email"></label>';},unmountSignIn(el){el.replaceChildren();},async signOut(){this.session=null;window.changeSession({session:null});}};},{signedIn,nullTemplate});
- await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname==='clerk.john-ta.com')return route.fulfill({body:'',contentType:'text/javascript'});if(u.hostname==='rapid-shark-565.convex.cloud'){const body=route.request().postDataJSON();calls.push(body);if(authAlways||authFailure&&calls.length===1)return route.fulfill({status:401,json:{code:'Unauthenticated',message:'Token expired'}});if(serviceError)return route.fulfill({status:400,json:{code:'BadRequest',message:'The library request was rejected.'}});if(pending)await pending;if(denied||store?.denied)return route.fulfill({json:{status:'error',errorMessage:'This account is not authorized for PDP approvals.'}});const name=body.path.split(':')[1];if(['saveDraft','saveFieldDraft'].includes(name)&&failDraft)return route.fulfill({json:{status:'error',errorMessage:'Draft service unavailable.'}});if(name==='save'&&failSave)return route.fulfill({json:{status:'error',errorMessage:'This PDP changed since you opened it.'}});let value;if(name==='review')value=store?.review?.[body.args.device]||{status:'no-source',fileKey:'',dailyFile:'',checkedAt:null};
+ await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname==='clerk.john-ta.com')return route.fulfill({body:'',contentType:'text/javascript'});if(u.hostname==='rapid-shark-565.convex.cloud'){const body=route.request().postDataJSON();calls.push(body);if(authAlways||authFailure&&calls.length===1)return route.fulfill({status:401,json:{code:'Unauthenticated',message:'Token expired'}});if(serviceError)return route.fulfill({status:400,json:{code:'BadRequest',message:'The library request was rejected.'}});if(pending)await pending;if(denied||store?.denied)return route.fulfill({json:{status:'error',errorMessage:'This account is not authorized for PDP approvals.'}});const name=body.path.split(':')[1];if(['saveDraft','saveFieldDraft'].includes(name)&&failDraft)return route.fulfill({json:{status:'error',errorMessage:'Draft service unavailable.'}});if(name==='save'&&failSave)return route.fulfill({json:{status:'error',errorMessage:'This PDP changed since you opened it.'}});let value;if(name==='review')value=store?.byReference?.[body.args.reference]||store?.review?.[body.args.device]||{status:'no-source',fileKey:'',dailyFile:'',checkedAt:null};
 else if(name==='saveBaseline'){if(store?.rejectTranscript)return route.fulfill({json:{status:'error',errorMessage:'PDF changed.'}});store.review[body.args.device]={...store.review[body.args.device],reviewed:true,status:'pending'};value=1;}
 else if(name==='saveProposal'){if(store.rejectProposal)return route.fulfill({json:{status:'error',errorMessage:'Source unavailable.'}});value=body.args.requestId;store.review[body.args.device].latestProposal=value;}
 else if(name==='readProposal')value=store.proposal;
@@ -212,6 +212,49 @@ for(const width of [1440,1280,390])test(`comparison is immediately visible and l
   await page.screenshot({path:'/private/tmp/pdp-comparison-first-'+width+'.png',fullPage:false});
   if(width<761){assert.equal(await page.locator('#search').isVisible(),false);await page.locator('#library-panel>summary').click();assert.equal(new URL(page.url()).searchParams.get('library'),'1');await page.reload();await page.locator('.production-image').waitFor();assert.equal(await page.locator('#search').isVisible(),true);await page.locator('#library-panel>summary').click();await page.goBack();await page.locator('#search').waitFor();await page.goForward();await page.locator('#search').waitFor({state:'hidden'});}
   await page.locator('#reference-files>summary').click();await page.getByRole('link',{name:'Alternate approved version',exact:true}).click();await page.locator('#approved-preview iframe').waitFor();assert.equal(new URL(page.url()).searchParams.get('reference'),'alternate');assert.equal(await page.locator('#reference-files').getAttribute('open'),null);await page.reload();await page.locator('#approved-preview iframe').waitFor();assert.equal(new URL(page.url()).searchParams.get('reference'),'alternate');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+for(const width of [1440,390])test(`opening the local HTML takes the intended private view to hosted sign-in at ${width}px`,async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width,height:900}}),authOrigins=[];
+  page.on('request',r=>{if(new URL(r.url()).hostname==='clerk.john-ta.com')authOrigins.push(r.frame().url());});
+  await page.route('https://www.john-ta.com/**',async r=>{
+    const u=new URL(r.request().url());
+    if(u.pathname==='/tools/pdp-approvals/')return r.fulfill({contentType:'text/html',body:'<label>Email address<input></label>'});
+    return r.fulfill({contentType:'text/html',body:'<p>Previous page</p>'});
+  });
+  await page.goto('https://www.john-ta.com/previous');
+  const source=require('node:url').pathToFileURL(path.join(root,'tools/pdp-approvals/index.html'));
+  source.search='?pdp=card-a&device=mobile&reference=ref1&filter=copy&q=cash&check=1&edit=1&token=discarded';source.hash='private';
+  const navigation=page.waitForURL('https://www.john-ta.com/tools/pdp-approvals/**');
+  await page.goto(source.href,{waitUntil:'commit'});await navigation;await page.getByLabel('Email address').waitFor();
+  const dest=new URL(page.url());assert.deepEqual(Object.fromEntries(dest.searchParams),{pdp:'card-a',reference:'ref1',device:'mobile',filter:'copy',q:'cash',check:'1',edit:'1'});
+  assert.equal(dest.hash,'');assert.equal(authOrigins.length,0);
+  await page.reload();await page.getByLabel('Email address').waitFor();await page.goBack();await page.getByText('Previous page').waitFor();
+  await page.goForward();assert.equal(page.url(),dest.href);
+ }finally{await browser.close();}
+});
+
+for(const width of [1440,390])test(`the current approved PDF and dated future offer have distinct private links at ${width}px`,async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});
+ try{
+  const record=structuredClone(seed);
+  const ref={mockupUrl:'',emailUrl:'',approvalDate:'',approvalVersion:'Future offer',pdfPage:'1',fileKey:'upcoming'};
+  record.value.references={desktop:ref};record.value.supportingReferences=[{device:'desktop',surface:'pdp',label:'Current offer',reference:{...ref,fileKey:'current'}}];
+  const current={status:'match',gateStatus:'match',fileKey:'current',dailyFile:'current',reviewed:true,scheduled:{fileKey:'upcoming',effectiveAt:Date.parse('2027-02-01T08:00:00Z')},campaign:{status:'match'}};
+  const future={...current,status:'mismatch',gateStatus:'mismatch',fileKey:'upcoming'};
+  const store={rows:[record],review:{desktop:current},byReference:{current,upcoming:future}};
+  const {page}=await open(browser,{width,store,url:'https://www.john-ta.com/tools/pdp-approvals/?pdp=card-a&device=desktop&check=1'});
+  const daily=page.getByRole('link',{name:'View the upcoming PDF'});await daily.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('reference'),'current');assert.match(await page.locator('#check-toggle').textContent(),/Exact match/);
+  await daily.click();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('reference'),'upcoming');assert.match(await page.locator('#check-toggle').textContent(),/effective February 1, 2027/);
+  assert.equal(await page.locator('[data-watch]').count(),0);const link=page.url();
+  await page.reload();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
+  const other=await open(browser,{width,store,url:link});await other.page.getByText('Upcoming PDF differs from today’s page').waitFor();
+  await page.goBack();await daily.waitFor();await page.goForward();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
  }finally{await browser.close();}
 });
 

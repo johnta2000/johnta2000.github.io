@@ -28,6 +28,8 @@ The release script adds only the tracker schema changes and extends the current 
 
 ## Navigation and draft recovery
 
+Opening the HTML file directly or using a preview origin takes the browser to the hosted checker before sign-in. The link preserves supported record, device, filter, reference and editor fields. The local file path, unknown parameters and URL fragment stay on the device.
+
 Record selection, comparison device, filters, safe search terms, preview visibility, history page and expanded revision, and record editors have directly navigable URLs. Back/Forward, refresh and copied links restore those views after authentication. Document contents, source URLs, approval emails and draft text never enter application navigation URLs. Drafts use `pdpApprovalDrafts` with owner/record/device isolation and expected-version checks; a successful record save clears only the matching draft version. Browser tests verify direct/copy/refresh/Back/Forward paths and durable draft restoration at desktop and phone widths.
 
 ## Refresh production captures
@@ -62,6 +64,8 @@ An opened record starts with its name, device controls, and the aligned approved
 ## Daily marketing copy checks
 
 Open **Copy issues** to see affected devices in the private library. Open a record’s **Copy check** for its last scan, the published Affil version, the approved PDF page and the exact character changes for each comparison. The primary device PDF is the default daily PDF. An owner can select another transcribed PDP file using **Use this PDF for daily checks**. A source conflict remains visible even when the live page matches the current issuer campaign.
+
+For a dated offer change, `node scripts/pdp-approvals/copy-review.mjs schedule /absolute/private/path/change.json` saves the transition for both devices in one transaction. The file specifies `recordKey`, `recordVersion`, `effectiveAt` (epoch milliseconds) and `devices`. Each device entry supplies `device`, `fromFile`, `toFile`, `expectedFile` and `expectedSchedule` (null for a new transition). Both files must already have verified transcriptions. The tracker shows the upcoming date in Pacific time, uses the current PDF until the effective date, and requires a fresh production read after the switch. The published Affil campaign is checked independently.
 
 The hosted **PDP marketing copy check** workflow runs daily at 15:17 UTC and on demand from its Actions page. Chrome visits every active production PDP at desktop and mobile sizes. Each page must return a unique, stable, visible Highlights or Card Highlights list. Missing, extra, reordered or edited bullets require review. Only layout whitespace is folded. The checker reads displayed text from Affil’s inline HTML and preserves punctuation, numbers, symbols, case and bullet order. A numeric placeholder in a PDF can pass the combined check only when every live bullet, including the rate values, exactly matches the current published issuer version. The PDF result still identifies the placeholders.
 

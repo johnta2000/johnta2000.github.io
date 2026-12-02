@@ -104,30 +104,38 @@ window.PdpCopyReview=(()=>{
     }).catch(e=>{if(output.isConnected)output.textContent='Could not open the proposed copy. '+e.message;});
   }
   async function detail(args) {
-    const {panel,button,record,device,reference,api,esc,privatePdf}=args;
+    const {panel,button,record,device,api,esc,privatePdf}=args;
+    const requestedReference=args.requestedReference??args.reference;
     if(panel.dataset.importing==='true')return;
     const rpc=(name,fields,write=false)=>api(name,{recordKey:record.key,device,...fields},write,'pdpCopyChecks');
     try {
-      const r=await rpc('review',{reference});
+      const r=await rpc('review',requestedReference?{reference:requestedReference}:{});
       if(!panel.isConnected || panel.dataset.importing==='true')return;
+      const reference=r.fileKey || '';
+      if(!requestedReference && reference && args.showDailyFile?.(reference))return;
       const status=r.stale?'stale':r.status,label=labels[status];
       if(!label)throw Error('Missing result');
       const gate=r.gateStatus || status;
-      button.textContent='Copy check · '+(labels[gate]||label);
-      button.dataset.issue=String(gate!=='match');
+      const next=r.scheduled && r.dailyFile!==r.scheduled.fileKey ? r.scheduled:null;
+      const day=next?new Date(next.effectiveAt).toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'long',day:'numeric',year:'numeric'}):'';
+      const future=!!next && next.fileKey===reference;
+      const previewOnly=future && r.campaign?.status==='match' && ['mismatch','match','rates'].includes(gate);
+      button.textContent='Copy check · '+(previewOnly?'PDF effective '+day:(labels[gate]||label));
+      button.dataset.issue=String(!previewOnly && gate!=='match');
       const context={pending:'A new scan is required for this record revision and reference.',error:reasons[r.error],
         'no-source':'Attach an approved PDF for this device to establish the comparison.',
         unverified:'The approved Highlights bullets must be transcribed and checked against this PDF.',
         rates:r.campaign?.status==='match'?'The PDF uses placeholders. Every live bullet, including the rates, matches the published Affil version.':'The wording matches around numeric placeholders. The approved values need separate evidence.',
         stale:'The latest scan is over 30 hours old. The current page needs a fresh check.'};
-      const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !record.value.archived;
+      const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !future && !record.value.archived;
       const campaign=r.campaign;
       const campaignHtml=campaign?`<section class="copy-source"><h4>Affil published marketing bullets</h4><p><strong>${esc(feedLabels[campaign.status]||'Source unavailable')}</strong>${campaign.total!==undefined?' · '+campaign.matched+' of '+campaign.total+' bullets matched exactly':''}</p>
         ${campaign.sourceUrl && /^https:\/\/app\.affil\.ai\/products\//.test(campaign.sourceUrl)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(campaign.sourceUrl)+'">Open published version '+esc(campaign.version)+'</a>':''}
         ${campaign.syncedAt?'<p>Source checked '+esc(stamp(campaign.syncedAt))+'</p>':''}
         ${campaign.rows?.length?'<ol class="copy-diffs">'+campaign.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}</section>`:'';
-      const pdfLabel=status==='rates' && campaign?.status==='match'?'PDF contains rate placeholders':label;
-      panel.innerHTML=`<h3>Marketing copy check</h3>${campaignHtml}<h4>Approved PDF</h4><p class="copy-status"><strong>${esc(pdfLabel)}</strong>${r.total!==undefined?' · '+r.matched+' of '+r.total+' approved bullets matched exactly':''}</p>
+      const pdfLabel=previewOnly && status==='mismatch'?'Upcoming PDF differs from today’s page':status==='rates' && campaign?.status==='match'?'PDF contains rate placeholders':label;
+      const scheduleNote=next?(future?'This PDF takes effect on '+esc(day)+' (Pacific).':'The daily check switches PDFs on '+esc(day)+' (Pacific). <a href="'+esc(href(record.key,device,next.fileKey))+'">View the upcoming PDF</a>'):'';
+      panel.innerHTML=`<h3>Marketing copy check</h3>${campaignHtml}<h4>Approved PDF</h4>${scheduleNote?'<p class="reference-schedule">'+scheduleNote+'</p>':''}<p class="copy-status"><strong>${esc(pdfLabel)}</strong>${r.total!==undefined?' · '+r.matched+' of '+r.total+' approved bullets matched exactly':''}</p>
         <p>${r.checkedAt?'Scanned '+esc(stamp(r.checkedAt)):'No scan recorded'} · ${esc(device)}${r.page?' · approved PDF page '+r.page:''}${r.fileKey && r.fileKey===r.dailyFile?' · Daily reference':''}</p>
         ${context[status]?'<p>'+esc(context[status])+'</p>':''}
         ${r.rows?.length?'<ol class="copy-diffs">'+r.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}

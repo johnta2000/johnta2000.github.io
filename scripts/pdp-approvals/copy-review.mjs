@@ -7,8 +7,8 @@ import {ConvexHttpClient} from 'convex/browser';
 import {publishedText} from './feed-text.mjs';
 
 const [command,input]=process.argv.slice(2);
-if (!['report','targets','feeds','changes','import'].includes(command) || ['feeds','changes','import'].includes(command) && !input)
-  throw Error('Use report, targets, feeds with current Affil product responses, changes with a fingerprint file, or import with verified PDF copy.');
+if (!['report','targets','feeds','changes','import','schedule'].includes(command) || ['feeds','changes','import','schedule'].includes(command) && !input)
+  throw Error('Use report, targets, feeds, changes, import or schedule. Provide the private input file when required.');
 const root=await realpath(fileURLToPath(new URL('../../',import.meta.url)));
 function outsideCheckout(path) {
   const rel=relative(root,path);
@@ -49,6 +49,11 @@ if(command==='targets'){
   }catch(error){console.error(r.recordKey+': '+error.message);}
   console.log('Synced '+saved+' of '+rows.length+' Affil product references.');
   if(saved!==rows.length)process.exitCode=1;
+} else if(command==='schedule'){
+  const path=await realpath(input);outsideCheckout(path);
+  const args=JSON.parse(await readFile(path,'utf8'));
+  await client.mutation('pdpCopyChecks:scheduleDailyReferences',args);
+  console.log('Saved the dated PDF change.');
 } else if (command==='import') {
   const path=await realpath(input);outsideCheckout(path);
   const entries=JSON.parse(await readFile(path,'utf8'));

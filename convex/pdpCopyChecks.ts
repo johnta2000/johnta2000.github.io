@@ -5,7 +5,7 @@ import { query, mutation, internalQuery, internalMutation, action } from './_gen
 import type { QueryCtx } from './_generated/server';
 import type { Doc } from './_generated/dataModel';
 import { requireOwner } from './pdpApprovals';
-import { device, observation, campaignTerm } from './pdpCopyTables';
+import { device, observation, campaignTerm, scheduledReference } from './pdpCopyTables';
 import { checkedBullets, compareHighlights, staleAfter } from './lib/pdpCopy';
 
 import { publicPdpUrl } from './lib/pdpUrl.mjs';
@@ -79,6 +79,35 @@ export const saveBaseline = mutation({
   }
 });
 
+function dailyFile(row:Doc<'pdpCopyTargets'>|null,primary:string,now:number) {
+  return row?.scheduled && row.scheduled.effectiveAt<=now ? row.scheduled.fileKey : row?.fileKey ?? primary;
+}
+
+export const scheduleDailyReferences=mutation({args:{recordKey:v.string(),recordVersion:v.number(),effectiveAt:v.number(),
+  devices:v.array(v.object({device,fromFile:v.string(),toFile:v.string(),expectedFile:v.string(),
+    expectedSchedule:v.union(v.null(),scheduledReference)}))},handler:async(ctx,args)=>{
+  await requireOwner(ctx);
+  const rec=await findRecord(ctx,args.recordKey),now=Date.now();
+  if(!rec || rec.value.archived || rec.version!==args.recordVersion)throw Error('The PDP changed. Reload the record.');
+  if(!Number.isSafeInteger(args.effectiveAt) || args.effectiveAt<=now || !args.devices.length || args.devices.length>2 ||
+    new Set(args.devices.map(d=>d.device)).size!==args.devices.length)throw Error('Choose a future effective date and distinct devices.');
+  for(const entry of args.devices){
+    if(entry.fromFile===entry.toFile)throw Error('The current and upcoming references must be distinct.');
+    const available=sources(rec,entry.device);
+    for(const key of [entry.fromFile,entry.toFile]){
+      const source=available.find(s=>s.fileKey===key);
+      if(!source || !await baseline(ctx,rec.key,entry.device,key,source.page))throw Error('Verify both PDF transcriptions for this device first.');
+    }
+    const row=await targetRow(ctx,rec.key,entry.device),prior=row?.scheduled;
+    if(row?.fileKey===entry.fromFile && prior?.fileKey===entry.toFile && prior.effectiveAt===args.effectiveAt)continue;
+    if(dailyFile(row,rec.value.references?.[entry.device]?.fileKey??'',now)!==entry.expectedFile ||
+      (prior?.fileKey??null)!==(entry.expectedSchedule?.fileKey??null) ||
+      (prior?.effectiveAt??null)!==(entry.expectedSchedule?.effectiveAt??null))throw Error('The daily reference or its schedule changed. Reload the check.');
+    const changes={fileKey:entry.fromFile,scheduled:{fileKey:entry.toFile,effectiveAt:args.effectiveAt}};
+    if(row)await ctx.db.patch(row._id,changes);
+    else await ctx.db.insert('pdpCopyTargets',{recordKey:rec.key,device:entry.device,...changes});
+  }
+}});
 export const selectDailyReference = mutation({
   args:{...target,fileKey:v.string(),expectedFile:v.string(),recordVersion:v.number()},
   handler:async(ctx,args)=>{
@@ -88,26 +117,30 @@ export const selectDailyReference = mutation({
     const source=sources(rec,args.device).find(s=>s.fileKey===args.fileKey);
     if (!source || !await baseline(ctx,rec.key,args.device,source.fileKey,source.page)) throw Error('Verify this PDF’s transcription first.');
     const prev=await targetRow(ctx,rec.key,args.device),primary=rec.value.references?.[args.device]?.fileKey || '';
-    if ((prev?.fileKey ?? primary)!==args.expectedFile) throw Error('The daily reference changed. Reload this check.');
-    if (prev) await ctx.db.patch(prev._id,{fileKey:source.fileKey});
+    const now=Date.now();
+    if (dailyFile(prev,primary,now)!==args.expectedFile) throw Error('The daily reference changed. Reload this check.');
+    if(prev?.scheduled && prev.scheduled.effectiveAt>now && prev.scheduled.fileKey===source.fileKey)throw Error('This PDF has a future effective date.');
+    if (prev) await ctx.db.patch(prev._id,{fileKey:source.fileKey,...(prev.scheduled && prev.scheduled.effectiveAt<=now?{scheduled:undefined}:{})});
     else await ctx.db.insert('pdpCopyTargets',{recordKey:rec.key,device:args.device,fileKey:source.fileKey});
   }
 });
 
 async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, reference?:string, detail=true, proposed?:string[]) {
-  const active=(await targetRow(ctx,rec.key,d))?.fileKey ?? rec.value.references?.[d]?.fileKey ?? '';
+  const target=await targetRow(ctx,rec.key,d),now=Date.now(),scheduled=target?.scheduled??null;
+  const active=dailyFile(target,rec.value.references?.[d]?.fileKey??'',now);
   const fileKey=reference ?? active, source=sources(rec,d).find(s=>s.fileKey===fileKey);
   const base=source ? await baseline(ctx,rec.key,d,source.fileKey,source.page) : null;
   const latest=proposed ? {version:rec.version,liveUrl:rec.value.liveUrl,checkedAt:Date.now(),run:null,outcome:{bullets:proposed}} :
     await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
-  const meta={fileKey,dailyFile:active,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
+  const meta={fileKey,dailyFile:active,scheduled,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
     stale:!!latest && Date.now()-latest.checkedAt>staleAfter, run:latest?.run ?? null};
-  const current=latest?.version===rec.version && latest.liveUrl===rec.value.liveUrl?latest:null;
+  const needsLaunchScan=scheduled && fileKey===scheduled.fileKey && now>=scheduled.effectiveAt && latest && latest.checkedAt<scheduled.effectiveAt;
+  const current=!needsLaunchScan && latest?.version===rec.version && latest.liveUrl===rec.value.liveUrl?latest:null;
   const observed=current && 'bullets' in current.outcome?current.outcome.bullets:null;
   const pdf=!current?{status:'pending'}:'error' in current.outcome?{status:'error',error:current.outcome.error}:
     !source?{status:'no-source'}:!base?{status:'unverified'}:current.checkedAt<base.reviewedAt?{status:'pending'}:
     compareHighlights(base.bullets,current.outcome.bullets,detail);
-  const feed=await campaignRow(ctx,rec.key),now=Date.now();
+  const feed=await campaignRow(ctx,rec.key);
   const activeTerms=feed?.terms.filter(t=>t.publishedAt<=now && (t.expiresAt===null || t.expiresAt>now))||[];
   const term=activeTerms.length===1?activeTerms[0]:null;
   const sourceStatus=!feed?'unmapped':feed.liveUrl!==rec.value.liveUrl || feed.recordName!==rec.value.name?'mapping-changed':

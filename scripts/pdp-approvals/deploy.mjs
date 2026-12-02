@@ -39,6 +39,7 @@ const ownSchema = normalize(JSON.parse(schemaModule.exports.default.export())), 
 for (const table of ownSchema.tables) {
   const existing = merged.tables.find(t => t.tableName === table.tableName);
   const previous=structuredClone(table);
+  if(previous.tableName==='pdpCopyTargets')delete previous.documentType.value.scheduled;
   if(previous.tableName==='pdpCopyObservations'){
     const errorType=previous.documentType.value.outcome.fieldType.value.find(member=>member.value?.error).value.error.fieldType;
     errorType.value=errorType.value.filter(member=>member.value!=='not-found');

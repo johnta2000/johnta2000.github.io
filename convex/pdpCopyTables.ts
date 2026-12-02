@@ -2,6 +2,7 @@ import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 export const device = v.union(v.literal('desktop'), v.literal('mobile'));
+export const scheduledReference = v.object({fileKey:v.string(),effectiveAt:v.number()});
 export const campaignTerm=v.object({campaignId:v.string(),version:v.number(),publishedAt:v.number(),
   expiresAt:v.union(v.number(),v.null()),sourceUrl:v.string(),bullets:v.array(v.string())});
 export const observation = v.object({
@@ -20,7 +21,7 @@ export const pdpCopyTables = {
     recordKey:v.string(), device, fileKey:v.string(), page:v.number(), sha256:v.string(),
     bullets:v.array(v.string()), revision:v.number(), reviewedAt:v.number(), reviewedBy:v.string(),
   }).index('by_source',['recordKey','device','fileKey','page','revision']),
-  pdpCopyTargets: defineTable({recordKey:v.string(),device,fileKey:v.string()})
+  pdpCopyTargets: defineTable({recordKey:v.string(),device,fileKey:v.string(),scheduled:v.optional(scheduledReference)})
     .index('by_target',['recordKey','device']),
   pdpCopyObservations: defineTable({...observation.fields,run:v.string()})
     .index('by_target_time',['recordKey','device','checkedAt']).index('by_run_target',['run','recordKey','device']),
