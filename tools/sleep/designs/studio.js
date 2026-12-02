@@ -1,6 +1,6 @@
-import {renderLadder} from './ladder-review.mjs?v=standings-3';
+import {renderLadder} from './ladder-review.mjs?v=member-4';
 import {ladderWeek, switchWeek} from './sample-history.mjs';
-import {mountLadderPeriod} from './trend-weeks.mjs?v=standings-3';
+import {mountLadderPeriod} from './trend-weeks.mjs?v=member-4';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs?v=trend-2';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
@@ -283,6 +283,12 @@ document.addEventListener('click', e=>{
     return;
   }
   navigate(a.href,true);
+  if (old.ladder && a.hasAttribute('data-metric-trend')) {
+    const heading = page.querySelector('#lr-person');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    return;
+  }
   if (old.ladder && a.matches('.lr-change') && state.settings && e.detail === 0) {
     page.querySelector('.lr-calendar [aria-current]')?.focus({preventScroll:true});
     return;

@@ -71,10 +71,13 @@ function chartWeek(c, week, axis) {
     return nav(c, {week:week.start, night:date}, mark + tick + '<span class="lr-tip">' + label + '</span>',
       i === selectedIndex, 'class="lr-day" data-night="' + date + '" aria-label="' + week.dateLabel(i) + ', ' + label + '"');
   }).join('');
+  const average = inspect ? week.byPerson[metric][inspect].avg : null;
+  const guide = Number.isFinite(average) ? '<span class="lr-average-line" aria-hidden="true" style="top:'
+    + (100 - axis.percent(average)) + '%"></span>' : '';
   const grid = active ? '<nav aria-label="Inspect trend by day">' + days + '</nav>' : '<div class="lr-plot-days">' + days + '</div>';
   const empty = series.some(Number.isFinite) ? '' : '<span class="lr-plot-empty">No readings this week</span>';
   return '<div class="lr-trend-page" data-week="' + week.start + '"' + (active ? '' : ' aria-hidden="true"')
-    + '><div class="lr-plot">' + lineGraphic(series,axis) + grid + empty + '</div></div>';
+    + '><div class="lr-plot">' + guide + lineGraphic(series,axis) + grid + empty + '</div></div>';
 }
 
 export function trendDetail(c) {
