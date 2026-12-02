@@ -1,6 +1,6 @@
-import {memberById, metrics, weekdays} from './sample.mjs';
+import {memberById, metricKeys, metrics, weekdays} from './sample.mjs';
 import {ladderAxes, ladderWeeks, switchWeek} from './sample-history.mjs';
-import {filterOptions, nav, read} from './person-review.mjs';
+import {nav, read} from './person-review.mjs';
 
 function weekPager(c) {
   const index = ladderWeeks.indexOf(c.week);
@@ -11,26 +11,44 @@ function weekPager(c) {
     if (!target) return '<span role="link" aria-disabled="true" ' + attrs + '>' + chevron + '</span>';
     return nav(c, switchWeek(c.week, target, c.s.night), chevron, false, attrs + ' title="' + target.label + '"');
   }
-  return '<nav class="lr-week-pager" aria-label="Browse weeks">' + arrow(-1, 'Previous week')
-    + '<time tabindex="-1" datetime="' + c.week.start + '">' + c.week.label + '</time>' + arrow(1, 'Next week') + '</nav>';
+  const {night,settings} = c.s;
+  const label = night ? c.week.dateLabel(c.week.dates.indexOf(night)) : c.week.label;
+  const trigger = nav(c,{settings:!settings},'<i class="lr-calendar-icon" aria-hidden="true"></i><time datetime="'
+    + (night || c.week.start) + '">' + label + '</time><i class="lr-caret" aria-hidden="true"></i>',false,
+    'class="lr-change" aria-label="Choose date, ' + label + '" aria-expanded="' + settings + '" aria-controls="standings-filters"');
+  const days = c.week.dates.map((date,i) => nav(c,{night:date,settings:false},
+    '<small>' + weekdays[i] + '</small><b>' + Number(date.slice(-2)) + '</b>', night === date,
+    'class="lr-date-choice" aria-label="' + c.week.dateLabel(i) + '"')).join('');
+  const calendar = '<div class="lr-calendar" id="standings-filters"' + (settings?'':' hidden') + '>'
+    + '<div class="lr-calendar-head"><strong>' + c.week.label + '</strong><small>' + c.week.start.slice(0,4) + '</small></div>'
+    + '<nav class="lr-date-grid" aria-label="Standings date">' + days + '</nav>'
+    + nav(c,{night:'',settings:false},'Whole week',!night,'class="lr-date-choice lr-whole-week"') + '</div>';
+  return '<div class="lr-date-control"><nav class="lr-week-pager" aria-label="Browse weeks">' + arrow(-1,'Previous week')
+    + trigger + arrow(1,'Next week') + '</nav>' + calendar + '</div>';
 }
 
 export function periodControls(c) {
-  const {metric, night, settings, inspect} = c.s;
-  const day = night ? c.week.dateLabel(c.week.dates.indexOf(night)) : 'Whole week';
-  const person = inspect ? '<span class="lr-context-person">' + memberById[inspect].name + ' · </span>' : '';
-  const label = '<span class="sr-only">Change metric or day. </span><span class="lr-selection"><strong>'
-    + person + metrics[metric].label + '</strong><small>' + day + '</small></span><i aria-hidden="true"></i>';
-  const toggle = nav(c, {settings:!settings}, label, false,
-    'class="pr-change lr-change" aria-expanded="' + settings + '" aria-controls="standings-filters"');
-  const back = inspect ? nav(c, {inspect:'', settings:false}, '<i aria-hidden="true"></i>', false,
-    'class="lr-mobile-back" data-return-standings aria-label="Back to standings" title="Back to standings"') : '';
-  return '<div class="lr-period-line">' + back + toggle + weekPager(c) + '</div>' + filterOptions(c);
+  const {metric,inspect} = c.s;
+  const tabs = metricKeys.map(key => nav(c,{metric:key,settings:false},
+    '<span class="lr-long-label">' + metrics[key].label + '</span><span class="lr-short-label">' + metrics[key].short + '</span>',
+    metric === key, 'aria-label="' + metrics[key].label + '"')).join('');
+  const back = inspect ? nav(c,{inspect:'',settings:false},'<i aria-hidden="true"></i><span class="lr-return-label">Standings</span><span class="lr-current-person">' + memberById[inspect].name + '</span>',false,
+    'class="lr-mobile-back" data-return-standings aria-label="Back to standings"') : '';
+  const mobileTitle = inspect ? back : '<header class="lr-phone-title"><h1 tabindex="-1"><span class="sr-only">Group </span>Standings</h1><small>Sample group</small></header>';
+  return '<div class="lr-period-line"><nav class="lr-metrics" aria-label="Standings metric">' + tabs + '</nav>'
+    + mobileTitle + weekPager(c) + '</div>';
 }
 
-function lineGraphic(row, axis) {
+export function medianReading(rows) {
+  const values = rows.filter(row => !row.person.private && Number.isFinite(row.value)).map(row => row.value).sort((a,b) => a-b);
+  if (!values.length) return null;
+  const middle = Math.floor(values.length / 2);
+  return values.length % 2 ? values[middle] : (values[middle-1] + values[middle]) / 2;
+}
+
+function lineGraphic(series, axis) {
   let path='',connected=false;
-  row.series.forEach((v,i)=>{
+  series.forEach((v,i)=>{
     if(v===null){connected=false;return}
     path+=(connected?' L':' M')+(i+.5)*100+' '+(100-axis.percent(v));
     connected=true;
@@ -40,11 +58,11 @@ function lineGraphic(row, axis) {
 
 function chartWeek(c, week, axis) {
   const {metric, inspect, night} = c.s;
-  const row = week.byPerson[metric][inspect];
+  const series = inspect ? week.byPerson[metric][inspect].series : week.nightly[metric].map(medianReading);
   const active = week === c.week;
   const selectedIndex = c.week.dates.indexOf(night);
   const days = week.dates.map((date, i) => {
-    const value = row.series[i];
+    const value = series[i];
     const label = value === null ? 'Missing' : read(metric, value);
     const mark = value === null ? '' : '<i style="top:' + (100 - axis.percent(value)) + '%"></i>';
     const tick = '<small>' + weekdays[i] + '</small>';
@@ -54,18 +72,18 @@ function chartWeek(c, week, axis) {
       i === selectedIndex, 'class="lr-day" data-night="' + date + '" aria-label="' + week.dateLabel(i) + ', ' + label + '"');
   }).join('');
   const grid = active ? '<nav aria-label="Inspect trend by day">' + days + '</nav>' : '<div class="lr-plot-days">' + days + '</div>';
-  const empty = row.count ? '' : '<span class="lr-plot-empty">No readings this week</span>';
+  const empty = series.some(Number.isFinite) ? '' : '<span class="lr-plot-empty">No readings this week</span>';
   return '<div class="lr-trend-page" data-week="' + week.start + '"' + (active ? '' : ' aria-hidden="true"')
-    + '><div class="lr-plot">' + lineGraphic(row,axis) + grid + empty + '</div></div>';
+    + '><div class="lr-plot">' + lineGraphic(series,axis) + grid + empty + '</div></div>';
 }
 
 export function trendDetail(c) {
   const {metric, inspect} = c.s;
   const axis = ladderAxes[metric];
-  const labels = [axis.max,(axis.min + axis.max) / 2,axis.min].map(v => '<span>' + read(metric,v) + '</span>').join('');
-  return '<figure class="lr-line"><figcaption><strong>Weekly trend</strong></figcaption>'
+  const labels = [axis.max,(axis.min + axis.max) / 2,axis.min].map(v => '<span>' + read(metric,v).replace('h 00m','h') + '</span>').join('');
+  return '<figure class="lr-line"><figcaption><strong>' + (inspect ? 'Weekly trend' : 'Daily group median') + '</strong></figcaption>'
     + '<div class="lr-line-body"><div class="lr-y">' + labels + '</div>'
-    + '<div class="lr-trend-pages" tabindex="0" role="group" aria-label="' + c.week.byPerson[metric][inspect].person.name
+    + '<div class="lr-trend-pages" tabindex="0" role="group" aria-label="' + (inspect ? memberById[inspect].name : 'Group median')
     + ' weekly trend, ' + c.week.label + '. Use left or right arrow to change week.">'
     + ladderWeeks.map(week => chartWeek(c, week, axis)).join('') + '</div></div></figure>';
 }
@@ -76,27 +94,19 @@ export function mountLadderPeriod(page, c, onChange) {
   if (!bar) return;
   // Reserve the pinned bar's actual height for keyboard focus and links into the roster.
   const review = bar.parentElement;
-  const member = page.querySelector('.lr-panel');
-  let frame = 0;
-  function followMember() {
-    frame = 0;
-    if (!member) return;
-    const pinned = bar.getBoundingClientRect(), detail = member.getBoundingClientRect();
-    review.classList.toggle('lr-reading-member', pinned.top <= 1 && detail.top <= pinned.bottom && detail.bottom > pinned.bottom);
-  }
-  function scheduleMember() { if (!frame) frame = requestAnimationFrame(followMember); }
-  const measureBar = () => {
-    review.style.setProperty('--lr-period-height', bar.offsetHeight + 'px');
-    scheduleMember();
-  };
+  const measureBar = () => review.style.setProperty('--lr-period-height', bar.offsetHeight + 'px');
   measureBar();
-  if (member) window.addEventListener('scroll', scheduleMember, {passive:true});
   const resize = new ResizeObserver(measureBar);
   resize.observe(bar);
+  const member = page.querySelector('#lr-person');
+  const headingObserver = new IntersectionObserver(([entry]) => {
+    review.classList.toggle('lr-past-heading',entry.boundingClientRect.bottom < bar.getBoundingClientRect().bottom);
+  },{rootMargin:'-' + bar.offsetHeight + 'px 0px 0px'});
+  if (member) headingObserver.observe(member);
   const unmount = () => {
     resize.disconnect();
-    window.removeEventListener('scroll', scheduleMember);
-    cancelAnimationFrame(frame);
+    headingObserver.disconnect();
+    review.classList.remove('lr-past-heading');
   };
   const rail = page.querySelector('.lr-trend-pages');
   if (!rail) return unmount;
@@ -117,7 +127,7 @@ export function mountLadderPeriod(page, c, onChange) {
     bar.innerHTML = periodControls({...c, week:target, s:{...c.s,...patch}, url:overrides => c.url({...patch,...overrides})});
     if (focusIndex >= 0) {
       const previous = bar.querySelectorAll(selectors)[focusIndex];
-      const focus = previous?.matches('[aria-disabled]') ? bar.querySelector('.lr-week-pager time') : previous;
+      const focus = previous?.matches('[aria-disabled]') ? bar.querySelector('.lr-change') : previous;
       focus?.focus({preventScroll:true});
     }
   }

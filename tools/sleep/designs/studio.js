@@ -1,6 +1,6 @@
-import {renderLadder} from './ladder-review.mjs?v=trend-2';
+import {renderLadder} from './ladder-review.mjs?v=standings-3';
 import {ladderWeek, switchWeek} from './sample-history.mjs';
-import {mountLadderPeriod} from './trend-weeks.mjs?v=trend-2';
+import {mountLadderPeriod} from './trend-weeks.mjs?v=standings-3';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs?v=trend-2';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
@@ -245,7 +245,8 @@ function navigate(dest,push) {
     if(push)document.querySelector('#matchup h2')?.focus({preventScroll:true});
   } else if(old!==routeID(state)) {
     window.scrollTo(0,0);
-    const title=page.querySelector(state.ladder && state.inspect ? '#lr-person' : 'h1');
+    const title=state.ladder && state.inspect ? page.querySelector('#lr-person')
+      : [...page.querySelectorAll('h1')].find(heading=>heading.getClientRects().length);
     if(push&&title){title.setAttribute('tabindex','-1');title.focus({preventScroll:true})}
   } else if(push) {
     if(before.duel && !state.duel) {page.querySelector('.match-link')?.focus();return}
@@ -266,11 +267,15 @@ function returnFocus(f) {
   if(f.scope)scope=[...scope.querySelectorAll('nav[aria-label]')].find(n=>n.getAttribute('aria-label')===f.scope)||scope;
   const a=[...scope.querySelectorAll('a[data-nav]')].find(n=>f.label?n.getAttribute('aria-label')===f.label:n.textContent.trim()===f.text);
   if(a)a.focus({preventScroll:true});
-  else if(f.scope==='Browse weeks')scope.querySelector('time')?.focus({preventScroll:true});
+  else if(f.scope==='Browse weeks')scope.querySelector('.lr-change')?.focus({preventScroll:true});
 }
 document.addEventListener('click', e=>{
   const a=e.target.closest('a[data-nav],a[data-studio-home]');
-  if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  if (!a) {
+    if (state.ladder && state.settings && !e.target.closest('.lr-date-control,button,input')) navigate(href({settings:false}),true);
+    return;
+  }
   e.preventDefault();
   const f=controlFocus(a),old=state;
   if (a.hasAttribute('data-return-standings')) {
@@ -278,6 +283,14 @@ document.addEventListener('click', e=>{
     return;
   }
   navigate(a.href,true);
+  if (old.ladder && a.matches('.lr-change') && state.settings && e.detail === 0) {
+    page.querySelector('.lr-calendar [aria-current]')?.focus({preventScroll:true});
+    return;
+  }
+  if (old.ladder && old.settings && a.matches('.lr-date-choice')) {
+    page.querySelector('.lr-change')?.focus({preventScroll:true});
+    return;
+  }
   if(e.detail===0 && (!(state.personView||state.ladder)||old.inspect===state.inspect) && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
 });
 document.addEventListener('keydown',e=>{
