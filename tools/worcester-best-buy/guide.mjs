@@ -10,7 +10,7 @@ const holidayHaul = config.offer === 'holiday-haul-2026-12-02';
 const doorQuote = holidayHaul ? holidayHaulQuote : quote;
 const byId = new Map(data.map(item => [item.id, item]));
 const eligible = new Map(data.filter(canModel).map(item => [item.id, item]));
-const findNames = makeNameSearch(data);
+let findNames;
 const shortName = item => item.short || item.name;
 const sources = { shop: 'Deal items', door: 'DoorDash', uber: 'Uber Eats', both: 'All listings' };
 const stockLabels = { in: 'In stock', out: 'Sold out', unknown: 'Unconfirmed' };
@@ -21,7 +21,7 @@ const stores = config.stores || {
 const groupNames = { 'Home & kitchen': 'Kitchen', 'Lighting': 'Lighting', 'Gaming': 'Games', 'TV & streaming': 'TV' };
 const firstShelf = config.shelf || [156, 133, 109, 147, 138, 161, 170, 150, 153, 112, 163, 171, 139, 148, 142, 151, 132, 110];
 const shelfRank = new Map(firstShelf.map((id, i) => ['item-' + id, i]));
-const closestStarter=rankedAdditions(0,[...eligible.values()],new Map(),{limit:1})[0];
+let closestStarter;
 const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const usd = cents => formatter.format(cents / 100);
 const fullPrice = item => usd(price(item)) + (item.high ? '–' + usd(Math.round(item.high * 100)) : '');
@@ -73,6 +73,7 @@ function loadDraft(value) {
 function href(section = 'catalog', changes = {}, clean = false) {
   const u = new URL(location.href);
   if (clean) u.search = '';
+  if (['q','category','stock','app','sort','min','max'].some(key => key in changes)) u.searchParams.delete('shown');
   if (section !== 'catalog') u.searchParams.delete('pg');
   if (section !== 'list') { u.searchParams.delete('matches'); u.searchParams.delete('checked'); }
   for (const [key, value] of Object.entries(changes)) {
@@ -187,6 +188,10 @@ function productCard(item, state, position) {
     <div class="product-bottom"><div class="prices"><strong>${fullPrice(item)}</strong>${old}</div>${quantityPicker(item, state.cart.get(item.id) || 0)}</div></div></article>`;
 }
 
+const searchText = new Map(data.map(item => [item.id,
+  [item.name, item.short, item.cat, groupNames[item.cat]].filter(Boolean).join(' ').toLowerCase()
+]));
+
 function resultSet(state) {
   const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean).map(term=>term==='lights'?'light':term);
   const matches = data.filter(item => {
@@ -197,8 +202,7 @@ function resultSet(state) {
     const high = item.high ? Math.round(item.high * 100) : low;
     if (state.minPrice !== null && low < state.minPrice) return false;
     if (state.maxPrice !== null && high > state.maxPrice) return false;
-    const words = (item.name + ' ' + (item.short || '') + ' ' + item.cat + ' ' + (groupNames[item.cat] || '')).toLowerCase();
-    return tokens.every(token => words.includes(token));
+    return tokens.every(token => searchText.get(item.id).includes(token));
   });
   const gap = state.estimate.gap || target;
   const order = item => shelfRank.get(item.id) ?? (item.photo ? 100 : 200);
@@ -253,7 +257,11 @@ function shop(s) {
   const pageSize = config.pageSize || Math.max(1,matches.length);
   const pages = Math.max(1,Math.ceil(matches.length/pageSize));
   const page = Math.min(pages,Math.max(1,parseInt(new URLSearchParams(location.search).get('pg'),10)||1));
-  const rows = matches.slice((page-1)*pageSize,page*pageSize);
+  const batch = config.initialResults;
+  const requested = Number(new URLSearchParams(location.search).get('shown'));
+  const limit = batch && Number.isSafeInteger(requested) ? Math.max(batch, requested) : batch;
+  const rows = batch ? matches.slice(0, limit) : matches.slice((page-1)*pageSize,page*pageSize);
+  const more = batch ? Math.min(batch, matches.length - rows.length) : 0;
   const pagination = pages > 1 ? `<nav class="chips" aria-label="Catalog pages">
     ${page>1?a('← Previous',href('catalog',{pg:page-1}),'button outline'):''}<span>Page ${page} of ${pages}</span>
     ${page<pages?a('Next →',href('catalog',{pg:page+1}),'button outline'):''}</nav>` : '';
@@ -282,11 +290,11 @@ function shop(s) {
     <div class="shop-layout"><div class="shelves">
     <div class="shop-search"><form id="search-form" class="search" role="search"><span class="glass" aria-hidden="true"></span><input id="search" aria-label="Search products" type="search" maxlength="100" placeholder="Search products" value="${esc(s.q)}" autocomplete="off"></form>${a('Pick several by name',href('list'),'button outline')}</div>
     <nav class="chips quick" aria-label="Product categories">${primaryFilters}</nav>
-    <div class="result-bar"><span>${matches.length} ${s.app==='shop' ? 'DoorDash items' : 'listings'}</span><div>${filtersActive ? a('Clear',reset,'text-button') : ''}</div></div>
+    <div class="result-bar"><span>${more ? rows.length+' of ' : ''}${matches.length} ${s.app==='shop' ? 'DoorDash items' : 'listings'}</span><div>${filtersActive ? a('Clear',reset,'text-button') : ''}</div></div>
     ${filters}
     ${config.departments?.[s.category] ? out('Open this department on DoorDash ↗',config.departments[s.category],'inline-link') : ''}
     <div class="grid">${rows.map((item,i)=>productCard(item,s,i)).join('') || `<div class="empty"><h2>No matching products</h2><p>Try a different search or browse all the products again.</p>${a('Clear filters',reset,'button outline')}</div>`}</div>
-    ${pagination}</div>${rail(s)}</div>`;
+    ${more ? a('Show '+more+' more',href('catalog',{shown:rows.length+more}),'button outline','data-more') : pagination}</div>${rail(s)}</div>`;
 }
 
 function pickByName(s) {
@@ -404,6 +412,7 @@ function review(s) {
 
 function ideas(s) {
   const allIdeas=featured.filter(pick=>pick.items.every(id=>eligible.has(id)));
+  closestStarter ??= rankedAdditions(0,[...eligible.values()],new Map(),{limit:1})[0];
   if (closestStarter) allIdeas.push({title:'Closest to $100',items:closestStarter.items.map(i=>i.id),
     note:closestStarter.items.map(shortName).join(' + ')+'.'});
   return `<div class="view-intro"><h1>Deal ideas<span class="accent-dot">.</span></h1><p>${holidayHaul ? 'Gift and household picks for the Dec. 2 Chase DashPass offer at Harrison Street.' : 'Start with a combination you like. Each of these reaches $100 using local DoorDash prices.'}</p></div>
@@ -673,7 +682,9 @@ document.addEventListener('click',event=>{
   if (anchor) {
     event.preventDefault(); searchTyping=false;
     const next=new URL(anchor.href);
+    const previousCount = anchor.hasAttribute('data-more') ? document.querySelectorAll('.grid .product').length : 0;
     go(anchor.href,{top:next.hash.slice(1)!==current?.section});
+    if (previousCount) document.querySelectorAll('.grid .product h2 a')[previousCount]?.focus({preventScroll:true});
     return;
   }
   const button=event.target.closest('button');
@@ -749,6 +760,7 @@ document.addEventListener('submit',event=>{
     event.preventDefault();
     const draft=nameDraft(current);
     draft.text=$('names').value;
+    findNames ??= makeNameSearch(data);
     const { ids, missing }=findNames(draft.text);
     // Keep any checked choices when looking up more names before adding them.
     const checked=(current.named || []).filter(id=>current.checked.has(id) && !current.cart.has(id));
