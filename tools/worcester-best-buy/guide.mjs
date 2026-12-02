@@ -125,7 +125,8 @@ function read(value, p) {
     app: Object.hasOwn(sources, p.get('app')) ? p.get('app') : 'both',
     q: (p.get('q') || '').slice(0,100),
     category: categories.includes(p.get('category')) ? p.get('category') : '',
-    under: p.get('max') === '15',
+    minPrice: p.get('min')?.trim() ? parseAmount(p.get('min')) : null,
+    maxPrice: p.get('max')?.trim() ? parseAmount(p.get('max')) : null,
     sort: ['near','low','high','store'].includes(p.get('sort')) ? p.get('sort') : 'featured',
     named: p.has('matches') ? listingIds(p.get('matches')) : null,
     checked: new Set(listingIds(p.get('checked'))),
@@ -185,7 +186,11 @@ function resultSet(state) {
   const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean).map(term=>term==='lights'?'light':term);
   const matches = data.filter(item => {
     if (state.app === 'shop' ? !canModel(item) : state.app !== 'both' && item.platform !== state.app) return false;
-    if (state.category && item.cat !== state.category && !item.departments?.includes(state.category) || state.under && (item.high || item.price) > 15) return false;
+    if (state.category && item.cat !== state.category && !item.departments?.includes(state.category)) return false;
+    const low = price(item);
+    const high = item.high ? Math.round(item.high * 100) : low;
+    if (state.minPrice !== null && low < state.minPrice) return false;
+    if (state.maxPrice !== null && high > state.maxPrice) return false;
     const words = (item.name + ' ' + (item.short || '') + ' ' + item.cat + ' ' + (groupNames[item.cat] || '')).toLowerCase();
     return tokens.every(token => words.includes(token));
   });
@@ -229,7 +234,10 @@ function mobileTray(s) {
 
 function shop(s) {
   const filterUrl = changes => href('catalog', {pg:'', ...changes});
-  const reset = filterUrl({app:'', q:'', category:'', sort:'', max:'', filters:''});
+  const reset = filterUrl({app:'', q:'', category:'', sort:'', min:'', max:'', filters:''});
+  const priceActive = s.minPrice !== null || s.maxPrice !== null;
+  const underFifteen = s.minPrice === null && s.maxPrice === 1500;
+  const priceField = (id, label, cents) => `<label for="${id}">${label}<input id="${id}" inputmode="decimal" maxlength="16" placeholder="Any" value="${cents === null ? '' : cents / 100}"></label>`;
   const matches = resultSet(s);
   const pageSize = config.pageSize || Math.max(1,matches.length);
   const pages = Math.max(1,Math.ceil(matches.length/pageSize));
@@ -239,12 +247,21 @@ function shop(s) {
     ${page>1?a('← Previous',href('catalog',{pg:page-1}),'button outline'):''}<span>Page ${page} of ${pages}</span>
     ${page<pages?a('Next →',href('catalog',{pg:page+1}),'button outline'):''}</nav>` : '';
   const primaryFilters = [
-    pill('All',filterUrl({category:'',max:''}),!s.category && !s.under),
-    ...categories.map(name => pill(groupNames[name] || name,filterUrl({category:name,max:''}),s.category === name && !s.under)),
-    pill('$15 or less',filterUrl({max:s.under ? '' : '15', category:''}),s.under),
+    pill('All',filterUrl({category:''}),!s.category),
+    ...categories.map(name => pill(groupNames[name] || name,filterUrl({category:name}),s.category === name)),
+    pill('$15 or less',filterUrl({min:'',max:underFifteen ? '' : '15'}),underFifteen),
   ].join('');
-  const filtersActive = s.q || s.category || s.under || s.app !== 'both' || s.sort !== 'featured';
+  const filtersActive = s.q || s.category || priceActive || s.app !== 'both' || s.sort !== 'featured';
   const filters = `<div class="filter-box">
+    <div><strong id="price-filter-title">Price range</strong>
+      <form id="price-filter" class="price-filter" aria-labelledby="price-filter-title">
+        ${priceField('price-min','Min ($)',s.minPrice)}
+        ${priceField('price-max','Max ($)',s.maxPrice)}
+        <button type="submit" id="apply-price" class="button outline">Apply price</button>
+        ${priceActive ? a('Clear price',filterUrl({min:'',max:''}),'text-button') : ''}
+        <p id="price-error" role="alert" hidden></p>
+      </form>
+    </div>
     <div><strong>Listings</strong><div class="chips">${Object.entries(sources).map(([v,t]) => pill(t,filterUrl({app:v === 'both' ? '' : v}),s.app===v)).join('')}</div></div>
     <div><strong>Sort by</strong><div class="chips">${[['featured','Featured'],['low','Price ↑'],['high','Price ↓'],['near','Near my target'],['store','Store order']].map(([v,t])=>pill(t,filterUrl({sort:v==='featured'?'':v}),s.sort===v)).join('')}</div></div>
     ${a('Compare the Uber Eats offer',href('uber'),'inline-link')}</div>`;
@@ -255,7 +272,7 @@ function shop(s) {
     <div class="result-bar"><span>${matches.length} ${s.app==='shop' ? 'DoorDash items' : 'listings'}</span><div>${filtersActive ? a('Clear',reset,'text-button') : ''}</div></div>
     ${filters}
     ${config.departments?.[s.category] ? out('Open this department on DoorDash ↗',config.departments[s.category],'inline-link') : ''}
-    <div class="grid">${rows.map((item,i)=>productCard(item,s,i)).join('') || `<div class="empty"><h2>No matching products</h2><p>Try a different search or browse all the products again.</p>${s.app!=='both'?a('Search all '+data.length+' listings',filterUrl({app:'both',category:'',max:''}),'button outline'):a('Clear filters',reset,'button outline')}</div>`}</div>
+    <div class="grid">${rows.map((item,i)=>productCard(item,s,i)).join('') || `<div class="empty"><h2>No matching products</h2><p>Try a different search or browse all the products again.</p>${s.app!=='both'?a('Search all '+data.length+' listings',filterUrl({app:'both',category:'',min:'',max:''}),'button outline'):a('Clear filters',reset,'button outline')}</div>`}</div>
     ${pagination}</div>${rail(s)}</div>`;
 }
 
@@ -442,7 +459,7 @@ function uber() {
     <div class="ideas-grid">${deals.filter(d=>d.app==='uber').map(d=>{
       const items=d.items.map(i=>byId.get(i.id));const total=items.reduce((sum,i)=>sum+price(i),0);
       return `<article class="panel"><h2>${esc(d.title)}</h2>${items.map(i=>line(i,1)).join('')}<p><b>${usd(quote(total,false).net)} after Uber’s offer</b> · ${usd(total)} subtotal</p></article>`;
-    }).join('')}</div><div class="alternate">${a('Browse Uber Eats listings',href('catalog',{app:'uber',filters:'',q:'',category:'',max:'',sort:''}),'button outline')} ${out('Uber offer details ↗','https://www.uber.com/us/en/blog/holiday-member-days-2026/','inline-link')}</div>`;
+    }).join('')}</div><div class="alternate">${a('Browse Uber Eats listings',href('catalog',{app:'uber',filters:'',q:'',category:'',min:'',max:'',sort:''}),'button outline')} ${out('Uber offer details ↗','https://www.uber.com/us/en/blog/holiday-member-days-2026/','inline-link')}</div>`;
 }
 
 function updateSync() {
@@ -695,6 +712,26 @@ document.addEventListener('input',event=>{
 });
 
 document.addEventListener('submit',event=>{
+  if (event.target.id==='price-filter') {
+    event.preventDefault();
+    const minField=$('price-min'), maxField=$('price-max');
+    const min=minField.value.trim(), max=maxField.value.trim();
+    const minPrice=parseAmount(min), maxPrice=parseAmount(max);
+    const invalid = minPrice===null ? minField : maxPrice===null || (max && minPrice>maxPrice) ? maxField : null;
+    const error=$('price-error');
+    for (const field of [minField,maxField]) field.removeAttribute('aria-invalid');
+    if (invalid) {
+      error.textContent=minPrice===null || maxPrice===null ? 'Enter a valid price, such as 79.99.' : 'Maximum price must be at least the minimum.';
+      error.hidden=false;
+      invalid.setAttribute('aria-invalid','true');
+      invalid.focus();
+      return;
+    }
+    error.hidden=true;
+    searchTyping=false;
+    go(href('catalog',{min:min ? minPrice/100 : '',max:max ? maxPrice/100 : '',pg:''}),{focus:'apply-price'});
+    return;
+  }
   if (event.target.id==='names-form') {
     event.preventDefault();
     const draft=nameDraft(current);

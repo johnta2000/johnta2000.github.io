@@ -32,6 +32,11 @@ h1{font-size:clamp(39px,5vw,66px)}h2{font-size:23px;letter-spacing:-.035em;line-
 .text-button:hover,.back:hover,.line-name:hover,.product h2 a:hover{text-decoration:underline}.inline-link{background:none;border:0;padding:0}
 .filter-box{padding:12px 16px 15px;background:#f1f5ed;border:1px solid var(--line);border-radius:12px;margin-bottom:15px}
 .filter-box>div+div{margin-top:10px}.filter-box strong{display:block;margin-bottom:6px;font-size:14px}.filter-box .chip{font-size:13px}
+.price-filter{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.price-filter label{flex:0 1 110px;min-width:0;font-size:13px;font-weight:800}
+.price-filter input{display:block;width:100%;min-height:44px;padding:8px 10px;border:1px solid #bdccc0;border-radius:8px;background:#fff;color:var(--ink);font-size:16px;font-weight:600}
+.price-filter input[aria-invalid]{border-color:#a1382d}
+#price-error{flex-basis:100%;font-size:14px;color:#8e3026}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
 .product{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .product.selected{border:2px solid var(--green)}.product.selected .product-info{padding:11px 12px 12px}.product.selected .photo{margin:-1px -1px 0}
