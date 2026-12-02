@@ -1,8 +1,8 @@
-import { anyApi, paginationOptsValidator } from 'convex/server';
+import { anyApi, paginationOptsValidator, type PaginationOptions } from 'convex/server';
 import { v, type Infer } from 'convex/values';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { query, mutation, internalQuery, internalMutation, action } from './_generated/server';
-import type { QueryCtx } from './_generated/server';
+import type { MutationCtx, QueryCtx } from './_generated/server';
 import type { Doc } from './_generated/dataModel';
 import { requireOwner } from './pdpApprovals';
 import { device, observation, campaignTerm, scheduledReference } from './pdpCopyTables';
@@ -20,6 +20,8 @@ const targetRow = (ctx:QueryCtx, key:string, d:Device) =>
   ctx.db.query('pdpCopyTargets').withIndex('by_target', q=>q.eq('recordKey',key).eq('device',d)).unique();
 const campaignRow=(ctx:QueryCtx,key:string)=>ctx.db.query('pdpCopyCampaigns')
   .withIndex('by_record',q=>q.eq('recordKey',key)).order('desc').first();
+const observationFor=(ctx:QueryCtx,key:string,d:Device)=>
+  ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',key).eq('device',d)).order('desc').first();
 
 export const syncCampaign=mutation({args:{recordKey:v.string(),productId:v.string(),programProductId:v.string(),
   retrievedAt:v.number(),terms:v.array(campaignTerm),confirmRecordVersion:v.optional(v.number())},handler:async(ctx,args)=>{
@@ -136,7 +138,7 @@ export const selectDailyReference = mutation({
 async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, reference?:string, detail=true, proposed?:string[]) {
   const target=await targetRow(ctx,rec.key,d),now=Date.now(),scheduled=target?.scheduled??null;
   const configured=dailyFile(target,rec.value.references?.[d]?.fileKey??'',now),available=sources(rec,d);
-  const live=await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
+  const live=await observationFor(ctx,rec.key,d);
   const outcome=live?.version===rec.version && live.liveUrl===rec.value.liveUrl?live.outcome:null;
   const display=outcome && 'bullets' in outcome?liveAprDisplay(outcome.bullets,outcome.aprSummary):'unknown';
   const apr=aprReference(available,configured,!!scheduled,display,!!target);
@@ -222,13 +224,31 @@ export const overview = query({args:{cursor:v.union(v.string(),v.null())},handle
   return {rows,done:page.isDone,cursor:page.continueCursor};
 }});
 
-export const inventory = internalQuery({args:{paginationOpts:paginationOptsValidator},handler:async(ctx,args)=>{
-  const result=await ctx.db.query('pdpApprovals').paginate(args.paginationOpts);
-  return {done:result.isDone,cursor:result.continueCursor,records:result.page.filter(r=>!r.value.archived)
-    .map(r=>({key:r.key,version:r.version,liveUrl:publicPdpUrl(r.value.liveUrl)?r.value.liveUrl:''}))};
+async function scanInventory(ctx:QueryCtx,paginationOpts:PaginationOptions,checkedSince?:number) {
+  const page=await ctx.db.query('pdpApprovals').paginate(paginationOpts);
+  const records=await Promise.all(page.page.filter(r=>!r.value.archived).map(async r=>{
+    const item={key:r.key,version:r.version,liveUrl:publicPdpUrl(r.value.liveUrl)?r.value.liveUrl:''};
+    if(checkedSince===undefined)return item;
+    const observations=await Promise.all((['desktop','mobile'] as const).map(d=>observationFor(ctx,r.key,d)));
+    return {...item,fresh:observations.every(o=>o?.version===r.version && o.liveUrl===r.value.liveUrl && o.checkedAt>=checkedSince)};
+  }));
+  return {done:page.isDone,cursor:page.continueCursor,records};
+}
+
+const scanCursor={cursor:v.union(v.string(),v.null()),checkedSince:v.optional(v.number())};
+export const inventory = internalQuery({
+  args:{paginationOpts:paginationOptsValidator,checkedSince:scanCursor.checkedSince},
+  handler:(ctx,{paginationOpts,checkedSince})=>scanInventory(ctx,paginationOpts,checkedSince)
+});
+
+// A scheduled review on the owner's machine can recover a missed hosted scan.
+export const ownerScanPage = query({args:scanCursor,handler:async(ctx,{cursor,checkedSince})=>{
+  await requireOwner(ctx);
+  return scanInventory(ctx,{cursor,numItems:30},checkedSince);
 }});
 
-export const recordBatch = internalMutation({args:{run:v.string(),items:v.array(observation)},handler:async(ctx,{run,items})=>{
+const scanBatch={run:v.string(),items:v.array(observation)};
+async function saveObservations(ctx:MutationCtx,{run,items}:{run:string,items:Infer<typeof observation>[]}) {
   if (!items.length || items.length>12) throw Error('Invalid scan batch size.');
   const counts:Record<string,number>={};
   for (const item of items) {
@@ -251,6 +271,12 @@ export const recordBatch = internalMutation({args:{run:v.string(),items:v.array(
     counts[status]=(counts[status]||0)+1;
   }
   return counts;
+}
+export const recordBatch = internalMutation({args:scanBatch,handler:saveObservations});
+export const ownerSubmit = mutation({args:scanBatch,handler:async(ctx,args)=>{
+  await requireOwner(ctx);
+  if(!/^local-[a-f0-9-]{36}$/.test(args.run))throw Error('Invalid local scan identifier.');
+  return saveObservations(ctx,args);
 }});
 
 const issuer='https://token.actions.githubusercontent.com';
@@ -268,9 +294,9 @@ async function verifyJob(token:string) {
   return String(payload.run_id)+'-'+String(payload.run_attempt);
 }
 // The worker can read public scan destinations and submit observations. Approved copy stays in the private library.
-export const scanPage=action({args:{token:v.string(),cursor:v.union(v.string(),v.null())},handler:async(ctx,args):Promise<any>=>{
+export const scanPage=action({args:{token:v.string(),...scanCursor},handler:async(ctx,args):Promise<any>=>{
   await verifyJob(args.token);
-  return ctx.runQuery(funcs.inventory,{paginationOpts:{cursor:args.cursor,numItems:30}});
+  return ctx.runQuery(funcs.inventory,{paginationOpts:{cursor:args.cursor,numItems:30},checkedSince:args.checkedSince});
 }});
 export const submit=action({args:{token:v.string(),items:v.array(observation)},handler:async(ctx,args):Promise<any>=>{
   const run=await verifyJob(args.token);

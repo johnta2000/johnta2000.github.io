@@ -56,7 +56,8 @@ function fixture() {
   const ctx={auth:{getUserIdentity:async()=>({subject:'tester',issuer:'https://clerk.john-ta.com',email:'john@affil.ai',emailVerified:true})},
     db:{system:{get:async()=>({sha256:'digest'})},insert:async(name,row)=>{data[name].push(row);},
       query(name){let rows=[...data[name]];const q={eq(k,val){rows=rows.filter(r=>r[k]===val);return q;}};
-        const query={withIndex(_,build){build(q);return query;},order(){rows.reverse();return query;},first:async()=>rows[0]||null,unique:async()=>rows[0]||null};return query;}}};
+        const query={withIndex(_,build){build(q);return query;},order(){rows.reverse();return query;},first:async()=>rows[0]||null,unique:async()=>rows[0]||null,
+          paginate:async()=>({page:rows,isDone:true,continueCursor:''})};return query;}}};
   const target={recordKey:record.key,device:'desktop'},source={...target,fileKey:'approved',page:2,sha256:'digest',bullets:['It’s approved.'],expectedRevision:0};
   return {ctx,target,source,now,record,data};
 }
@@ -86,6 +87,41 @@ test('missing, failed, stale and superseded observations cannot yield a current 
   assert.equal((await read()).status,'error');
   record.version++;assert.equal((await read()).status,'pending');
   assert.equal((await api.recordBatch._handler(ctx,{run:'3-1',items:[item]})).pending,1);
+});
+
+test('only an owner can recover a scan and coverage requires a current observation on both devices',async()=>{
+  const {ctx,target,record,now}=fixture();
+  const inspect=()=>api.ownerScanPage._handler(ctx,{cursor:null,checkedSince:now});
+  const item={...target,version:record.version,liveUrl:record.value.liveUrl,checkedAt:now,outcome:{bullets:['It’s approved.']}};
+  const batch={run:'local-39f13185-3d3c-4da7-82f4-6dd1bf9e1933',items:[item]};
+  assert.equal((await inspect()).records[0].fresh,false);
+  await assert.rejects(api.ownerSubmit._handler(ctx,{...batch,run:'12345-1'}),/Invalid local scan identifier/);
+  await api.ownerSubmit._handler(ctx,batch);
+  assert.equal((await inspect()).records[0].fresh,false);
+  await api.ownerSubmit._handler(ctx,{...batch,items:[{...item,device:'mobile',outcome:{error:'not-found'}}]});
+  assert.equal((await inspect()).records[0].fresh,true);
+  record.version++;
+  assert.equal((await inspect()).records[0].fresh,false);
+  ctx.auth.getUserIdentity=async()=>null;
+  await assert.rejects(inspect(),/not authorized/);
+  await assert.rejects(api.ownerSubmit._handler(ctx,batch),/not authorized/);
+});
+
+test('scheduled retries confirm coverage across all inventory pages before skipping Chrome',async()=>{
+  const {dailyScanStart,hasFreshCoverage}=await import('../../../scripts/pdp-approvals/scan.mjs');
+  const cutoff=Date.parse('2026-12-02T15:17:00Z');
+  assert.equal(dailyScanStart(new Date('2026-12-02T09:30:00-08:00')),cutoff);
+  const inspect=last=>hasFreshCoverage((name,args)=>{
+    assert.equal(name,'scanPage');
+    assert.equal(args.checkedSince,cutoff);
+    if(args.cursor===null)return {records:[{fresh:true}],cursor:'page-2',done:false};
+    assert.equal(args.cursor,'page-2');
+    return {records:[{fresh:last}],done:true};
+  },cutoff);
+  assert.equal(await inspect(true),true);
+  assert.equal(await inspect(false),false);
+  assert.equal(await hasFreshCoverage(()=>({records:[],done:true}),cutoff),false);
+  await assert.rejects(hasFreshCoverage(()=>({records:[],cursor:'same',done:false}),cutoff),/stopped advancing/);
 });
 
 test('an offer uses the current verified PDF until launch and requires a fresh page read after switching',async()=>{

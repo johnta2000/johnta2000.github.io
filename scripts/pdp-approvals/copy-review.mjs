@@ -7,8 +7,8 @@ import {ConvexHttpClient} from 'convex/browser';
 import {publishedText} from './feed-text.mjs';
 
 const [command,input]=process.argv.slice(2);
-if (!['report','targets','feeds','changes','import','schedule'].includes(command) || ['feeds','changes','import','schedule'].includes(command) && !input)
-  throw Error('Use report, targets, feeds, changes, import or schedule. Provide the private input file when required.');
+if (!['report','targets','feeds','changes','import','schedule','recover'].includes(command) || ['feeds','changes','import','schedule'].includes(command) && !input)
+  throw Error('Use report, targets, feeds, changes, import, schedule or recover. Provide the private input file when required.');
 const root=await realpath(fileURLToPath(new URL('../../',import.meta.url)));
 function outsideCheckout(path) {
   const rel=relative(root,path);
@@ -26,7 +26,21 @@ const cred=await res.json();if(cred.url!==url || !cred.adminKey)throw Error('Une
 const client=new ConvexHttpClient(url,{logger:false});
 const issuer='https://clerk.john-ta.com',subject='pdp-copy-review';
 client.setAdminAuth(cred.adminKey,{issuer,subject,email:'john@affil.ai',emailVerified:true,tokenIdentifier:issuer+'|'+subject});
-if(command==='targets'){
+if(command==='recover'){
+  const {dailyScanStart,hasFreshCoverage,scanInChrome}=await import('./scan.mjs');
+  const checkedSince=dailyScanStart();
+  if(Date.now()<checkedSince)throw Error('Today’s scheduled scan window has not started.');
+  const run='local-'+randomUUID();
+  const call=(name,args)=>name==='scanPage'
+    ? client.query('pdpCopyChecks:ownerScanPage',args)
+    : client.mutation('pdpCopyChecks:ownerSubmit',{run,...args});
+  if(await hasFreshCoverage(call,checkedSince))console.log('Today’s desktop and mobile scan is already complete.');
+  else {
+    const totals=await scanInChrome(call);
+    if(!await hasFreshCoverage(call,checkedSince))throw Error('The recovery left some pages without a current scan.');
+    console.log(JSON.stringify({run,totals}));
+  }
+} else if(command==='targets'){
   const {records}=await client.query('pdpApprovals:workspace',{});
   const targets=[];
   for(const r of records.filter(r=>!r.value.archived))targets.push({recordKey:r.key,name:r.value.name,

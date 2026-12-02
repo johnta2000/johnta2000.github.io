@@ -102,6 +102,22 @@ async function workerCall(name,args) {
   }
 }
 
+export function dailyScanStart(now=new Date()) {
+  return Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),15,17);
+}
+
+export async function hasFreshCoverage(call, checkedSince=dailyScanStart()) {
+  let cursor=null, inspected=0;
+  do {
+    const batch=await call('scanPage',{cursor,checkedSince});
+    if (batch.records.some(record=>record.fresh!==true)) return false;
+    inspected+=batch.records.length;
+    if (batch.done) return inspected>0;
+    if (!batch.cursor || cursor===batch.cursor) throw Error('The inventory stopped advancing.');
+    cursor=batch.cursor;
+  } while (cursor);
+}
+
 export async function runScan(browser,call) {
   const totals={},sum=values=>Object.values(values).reduce((a,b)=>a+b,0);
   let cursor=null, expected=0;
@@ -125,14 +141,25 @@ export async function runScan(browser,call) {
   return totals;
 }
 
-if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+export async function scanInChrome(call) {
   const browser=await chromium.launch({headless:true,channel:'chrome'});
-  try {
-    const totals=await runScan(browser,workerCall);
+  try { return await runScan(browser,call); }
+  finally { await browser.close(); }
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const scheduled=process.env.GITHUB_EVENT_NAME==='schedule';
+  if (scheduled && await hasFreshCoverage(workerCall).catch(()=>{
+    console.warn('Could not verify earlier coverage. Running the scan.');
+    return false;
+  })) {
+    console.log('The tracker already has today’s desktop and mobile observations.');
+  } else {
+    const totals=await scanInChrome(workerCall);
     console.log('Completed the daily desktop and mobile scan. Details are available in the private PDP approvals tracker.');
     if (Object.keys(totals).some(k=>k!=='match')) {
       console.error('Review required. Open the private tracker for copy differences, missing evidence or unavailable pages.');
       process.exitCode=1;
     }
-  } finally { await browser.close(); }
+  }
 }
