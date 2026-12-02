@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#302c40">
+  <meta name="description" content="A little co-op building game. Build a blanket fort for Pepsi, Pepper, and Pee, then let the three round corgis roll in.">
+  <title>Blanket Fort Architects · Pepsi, Pepper & Pee</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../corgi-curling/young-serif.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="ic-guide" viewBox="0 0 24 24"><path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2Zm9 2v14"/></symbol>
+    <symbol id="ic-duo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2M16 5.3a3 3 0 0 1 0 5.5m2.4 2.6a6 6 0 0 1 3 5.4"/></symbol>
+    <symbol id="ic-undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 5M4 10h10a6 6 0 0 1 0 12" transform="translate(0 -1)"/></symbol>
+    <symbol id="ic-move" viewBox="0 0 24 24"><path d="M8 9V5a1.4 1.4 0 0 1 2.8 0v6-7a1.4 1.4 0 0 1 2.8 0v7-6a1.4 1.4 0 0 1 2.8 0v6-3a1.4 1.4 0 0 1 2.8 0v6c0 4-2.5 7-6.3 7-2.1 0-3.9-.8-5.3-2.7l-4.3-5.5a1.6 1.6 0 0 1 2.2-2.1L8 13Z"/></symbol>
+    <symbol id="ic-link" viewBox="0 0 24 24"><path d="m9 15 6-6m-5 .3 2-2 2-2a4 4 0 0 1 5.7 5.7l-3 3M14 14.7l-2 2-2 2A4 4 0 0 1 4.3 13l3-3"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  </svg>
+  <div class="wrap">
+    <header class="mast">
+      <a class="brand" href="./" data-nav><img src="./mark.svg" alt="" width="40" height="38"><span>Pepsi, Pepper <i>&amp;</i> Pee</span></a>
+      <a class="header-link" id="guide-link" href="?view=guide" data-nav><svg class="ic"><use href="#ic-guide"/></svg>How to play</a>
+    </header>
+    <aside class="save-warning" id="save-warning" role="alert" hidden>
+      Your browser couldn’t save this fort. Its link holds the full build.
+      <button type="button" id="retry-save">Retry save</button><button type="button" data-copy>Copy fort link</button>
+    </aside>
+    <main>
+      <section id="home" hidden>
+        <div class="game-box">
+          <div class="box-copy">
+            <p class="format"><svg class="ic"><use href="#ic-duo"/></svg>1–2 players <span>·</span> One phone</p>
+            <h1 tabindex="-1">Blanket Fort<br><em>Architects</em></h1>
+            <p class="pitch">Stack the books, fluff the pillows, and drape a blanket. Three very round corgis are coming to test your work.</p>
+            <div class="home-actions">
+              <a class="button primary" id="start-duo" href="?view=build&amp;mode=duo" data-start="duo"><svg class="ic"><use href="#ic-duo"/></svg>Build together</a>
+              <a class="button light" id="start-solo" href="?view=build&amp;mode=solo" data-start="solo">Play solo</a>
+            </div>
+            <a id="resume" class="resume" data-nav hidden>Continue your fort</a>
+          </div>
+          <div class="cover"><canvas id="poster" role="img" aria-label="Pepsi, Pepper, and Pee, three round plush corgis, tucked beneath a plaid blanket fort lit by fairy lights."></canvas></div>
+        </div>
+        <div class="room-heading"><h2>Choose a room</h2></div>
+        <nav class="room-choices" aria-label="Choose a room" id="rooms"></nav>
+      </section>
+
+      <section id="workshop" hidden>
+        <div class="work-heading">
+          <div><p class="room-meta" id="room-meta"></p><h1 tabindex="-1" id="room-name"></h1></div>
+          <span class="turn-badge" id="turn-badge"></span>
+        </div>
+        <div class="work-grid">
+          <div class="board-panel">
+            <div class="arena" id="arena">
+              <canvas id="stage" role="img" aria-label="The fort on the living room rug. Five building spots run from A on the left to E on the right."></canvas>
+              <div class="mat-labels" id="mat-labels" aria-hidden="true"></div>
+              <div class="spots" id="spots" role="group" aria-label="Building spots from left to right"></div>
+            </div>
+            <div class="under-board">
+              <span id="board-caption"></span>
+              <button class="plain" type="button" data-copy><svg class="ic"><use href="#ic-link"/></svg>Copy fort link</button>
+            </div>
+          </div>
+          <div class="kit panel" id="kit">
+            <h2>Building kit</h2>
+            <div class="materials" role="group" aria-label="Choose a material">
+              <button type="button" class="material" data-tool="b"><canvas data-piece="b" width="120" height="80" aria-hidden="true"></canvas><span><b>Books</b><small id="books-left"></small></span></button>
+              <button type="button" class="material" data-tool="p"><canvas data-piece="p" width="120" height="80" aria-hidden="true"></canvas><span><b>Pillow</b><small id="pillows-left"></small></span></button>
+              <button type="button" class="material" data-tool="blanket"><canvas data-piece="blanket" width="120" height="80" aria-hidden="true"></canvas><span><b>Blanket</b><small id="cloth-state"></small></span></button>
+            </div>
+            <div class="edit-row">
+              <button type="button" class="plain" id="move" data-tool="move"><svg class="ic"><use href="#ic-move"/></svg>Move a piece</button>
+              <button type="button" class="plain" id="undo"><svg class="ic"><use href="#ic-undo"/></svg>Undo</button>
+            </div>
+            <p class="instruction" id="instruction" aria-live="polite"></p>
+            <button type="button" class="text-action" id="return-piece" hidden>Return this piece to the kit</button>
+            <button type="button" class="button primary full" id="test-fort">Roll in the corgis</button>
+          </div>
+          <div class="panel moving-panel" id="testing" hidden>
+            <p class="room-meta">Fort test</p><h2>Here they come!</h2>
+            <p id="test-line" aria-live="polite">Pepsi, Pepper, and Pee are rolling toward their mats.</p>
+            <button type="button" class="button light" id="skip">Show result</button>
+          </div>
+          <div class="panel results-panel" id="result" hidden>
+            <p class="room-meta" id="tucked-count"></p><h2 id="verdict" tabindex="-1"></h2>
+            <ul id="dog-results" class="dog-results"></ul>
+            <p id="advice" class="advice"></p>
+            <div class="result-actions">
+              <a class="button primary" id="revise" data-nav>Revise this fort</a>
+              <a class="button light" id="next-room" data-start="next">Next room</a>
+              <a class="text-action" id="replay" data-nav>Watch the test again</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="guide" class="paper-page" hidden>
+        <p class="room-meta">Blanket Fort Architects</p>
+        <h1 tabindex="-1">How to play</h1>
+        <ol class="guide-steps">
+          <li><canvas data-piece="b" width="120" height="80" aria-hidden="true"></canvas><div><h2>Build the supports</h2><p>Drag books or a pillow onto a spot from A to E, or tap the material and then the spot. Each stack holds three pieces. In two-player mode, pass the phone after each move.</p></div></li>
+          <li><canvas data-piece="p" width="120" height="80" aria-hidden="true"></canvas><div><h2>Give the corgis room</h2><p>The names on the rug mark their nap spots. Books make firm bases. Pillows add height but squish under weight, and books sitting on pillows can slide off.</p></div></li>
+          <li><canvas data-piece="blanket" width="120" height="80" aria-hidden="true"></canvas><div><h2>Clip the blanket and test</h2><p>Choose Blanket and tap two different stacks. A tall stack in between can lift a sagging roof. Roll in the corgis and see who fits.</p></div></li>
+        </ol>
+        <p class="guide-tip">To change a stack, choose <b>Move a piece</b>, tap its top piece, then tap a new spot or return it to the kit.</p>
+        <a class="button primary" id="guide-back" href="./" data-nav>Back to the game</a>
+      </section>
+      <section id="missing" class="paper-page" hidden>
+        <h1 tabindex="-1">This fort link is incomplete</h1><p id="missing-note">Open the full copied link to see its blueprint.</p><a class="button primary" href="./" data-nav>Back to the game</a>
+      </section>
+    </main>
+    <div id="copy-status" class="toast" role="status" hidden></div>
+    <div id="copy-fallback" class="copy-fallback" hidden><label for="copy-value">Copy this fort link</label><input id="copy-value" type="text" readonly><button type="button" id="copy-done">Done</button></div>
+  </div>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
