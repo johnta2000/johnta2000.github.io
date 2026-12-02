@@ -1,3 +1,4 @@
+import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
 import { dates, designById, directions, memberById, metricKeys } from './sample.mjs';
@@ -11,13 +12,16 @@ const fallback = document.getElementById('share-fallback');
 const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
-const defaults = {study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const defaults = {personView:'',study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
 function read(url) {
   const p = url.searchParams, s = {...defaults};
-  if(Object.hasOwn(finalists,p.get('study'))) {
+  if(Object.hasOwn(personViews,p.get('detail'))) {
+    s.personView=p.get('detail');
+    if(dates.includes(p.get('night'))) s.night=p.get('night');
+  } else if(Object.hasOwn(finalists,p.get('study'))) {
     s.study=p.get('study');
     if(dates.includes(p.get('night'))) s.night=p.get('night');
   }
@@ -63,7 +67,8 @@ function href(patch={}) {
   const s=nextState(patch), u=new URL(base.href), p=u.searchParams;
   if(s.settings)p.set('controls','open');
   if(s.inspect)p.set('inspect',s.inspect);
-  if(s.study) {p.set('study',s.study);if(s.night)p.set('night',s.night)}
+  if(s.personView) {p.set('detail',s.personView);if(s.night)p.set('night',s.night)}
+  else if(s.study) {p.set('study',s.study);if(s.night)p.set('night',s.night)}
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
   else if(s.choose) p.set('compare',s.choose);
   else if(s.design) {p.set('design',s.design);if(s.with)p.set('with',s.with)}
@@ -75,7 +80,7 @@ function href(patch={}) {
   if(s.side)p.set('side','2');
   return u.pathname+u.search;
 }
-const galleryPatch = {study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
+const galleryPatch = {personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
 const designPatch = id => ({...galleryPatch,design:id, with:'', choose:'', duel:false, edit:false, side:0,rules:false});
 const choosePatch = id => ({...galleryPatch, choose:id});
 const link = (url, label, classes='') => '<a data-nav href="'+url+'" class="'+classes+'">'+label+'</a>';
@@ -94,7 +99,7 @@ function gallery() {
   const title=choosing?'Compare with '+designById[state.choose].name:'Group standings';
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+    (choosing?'':link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -120,12 +125,15 @@ function render() {
   themeButton.setAttribute('aria-label','Appearance is '+(state.theme==='auto'?'system':state.theme)+'. Change appearance');
   themeButton.title='Change appearance';
   document.querySelector('[data-studio-home]').href=href(galleryPatch);
-  page.innerHTML=state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
-  const title=state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
+  const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
+  page.innerHTML=state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  const sheet=page.querySelector('.pr-sheet');
+  if(sheet){sheet.showModal();sheet.scrollTop=sheetScroll}
+  const title=state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
   document.title=title+' · Sleepington';
 }
 
-function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study)].join('/')}
+function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView)].join('/')}
 function navigate(dest,push) {
   const before=state, old=routeID(before), oldY=window.scrollY;
   const next=new URL(dest,location.href);
@@ -133,7 +141,16 @@ function navigate(dest,push) {
   if(push)history.pushState(null,'',next.href);
   state=read(next);fallback.hidden=true;notice.textContent='';
   render();
-  if(next.hash==='#matchup'&&state.duel) {
+  if(state.personView && before.inspect && !state.inspect) {
+    const row=page.querySelector('.pr-row[data-person="'+before.inspect+'"]');
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'nearest'});
+  } else if(state.personView && state.inspect && (before.inspect!==state.inspect || before.personView!==state.personView)) {
+    const heading=page.querySelector('#pr-name');
+    heading?.focus({preventScroll:true});
+    if(state.personView==='profile')window.scrollTo(0,0);
+    else if(state.personView==='inline')heading?.scrollIntoView({block:'nearest'});
+  } else if(next.hash==='#matchup'&&state.duel) {
     document.getElementById('matchup')?.scrollIntoView({block:'start'});
     if(push)document.querySelector('#matchup h2')?.focus({preventScroll:true});
   } else if(old!==routeID(state)) {
@@ -162,8 +179,25 @@ document.addEventListener('click', e=>{
   e.preventDefault();
   const f=controlFocus(a),old=state;
   navigate(a.href,true);
-  if(e.detail===0 && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
+  if(e.detail===0 && (!state.personView||old.inspect===state.inspect) && routeID(old)===routeID(state) && old.duel===state.duel) returnFocus(f);
 });
+function dismissSheet(){navigate(href({inspect:''}),true)}
+page.addEventListener('cancel',e=>{
+  if(e.target.matches('.pr-sheet')){e.preventDefault();dismissSheet()}
+},true);
+function onBackdrop(e){
+  if(!e.target.matches('.pr-sheet'))return false;
+  const r=e.target.getBoundingClientRect();
+  return e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom;
+}
+let backdropPointer=null;
+page.addEventListener('pointerdown',e=>{backdropPointer=onBackdrop(e)?e.pointerId:null});
+page.addEventListener('pointerup',e=>{
+  const close=backdropPointer===e.pointerId&&onBackdrop(e);
+  backdropPointer=null;
+  if(close){e.preventDefault();dismissSheet()}
+});
+page.addEventListener('pointercancel',()=>{backdropPointer=null});
 window.addEventListener('popstate',()=>navigate(location.href,false));
 appearance.addEventListener('change',()=>{if(state.theme==='auto')render()});
 themeButton.addEventListener('click',()=>{
