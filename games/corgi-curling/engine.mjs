@@ -1,0 +1,196 @@
+export const WIDTH = 800;
+export const HEIGHT = 420;
+export const TILE = 68;
+export const RADIUS = 21;
+export const STEP = 1 / 120;
+export const NAMES = ['Pepsi', 'Pepper'];
+export const COURSES = [
+  { target: { x: 645, y: 210 }, legs: [{ x: 337, y: 104, r: 24 }, { x: 469, y: 305, r: 27 }] },
+  { target: { x: 644, y: 128 }, legs: [{ x: 337, y: 186, r: 27 }, { x: 504, y: 293, r: 25 }] },
+  { target: { x: 659, y: 288 }, legs: [{ x: 314, y: 274, r: 25 }, { x: 497, y: 173, r: 28 }] },
+];
+const DRAG = 162;
+export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+
+export function newMatch(id, mode) {
+  return { version: 1, id, mode, round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
+}
+
+export function turn(game) {
+  if (game.phase === 'sliding') return game.dogs.at(-1).team;
+  return (game.round + game.dogs.length) % 2;
+}
+
+export function launchSpot(game) {
+  // A very short throw can leave a dog sitting on the starting line.
+  const y = [210, 152, 268, 94, 326].find(y =>
+    game.dogs.every(dog => Math.hypot(dog.x - 79, dog.y - y) > RADIUS * 2 + 2));
+  return { x: 79, y: y ?? 210 };
+}
+
+export function defaultAim(game) {
+  const spot = launchSpot(game);
+  const target = COURSES[game.round].target;
+  const angle = Math.atan2(target.y - spot.y, target.x - spot.x);
+  return { angle, power: 0.61 };
+}
+
+export function throwDog(game, angle, power) {
+  if (game.phase !== 'aim' || game.dogs.length >= 4 || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
+  const team = turn(game);
+  const speed = 100 + clamp(power, 0, 1) * 470;
+  angle = clamp(angle, -1.38, 1.38);
+  game.dogs.push({ ...launchSpot(game), team, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+  delete game.aim;
+  game.phase = 'sliding';
+  return true;
+}
+
+export function canToot(game) {
+  if (game.phase !== 'sliding') return false;
+  const dog = game.dogs.at(-1);
+  return game.toots[dog.team] && Math.hypot(dog.vx, dog.vy) >= 6;
+}
+
+export function emergencyToot(game) {
+  if (!canToot(game)) return false;
+  const dog = game.dogs.at(-1);
+  const target = COURSES[game.round].target;
+  const dx = target.x - dog.x;
+  const dy = target.y - dog.y;
+  const distance = Math.hypot(dx, dy);
+  const kick = clamp(Math.sqrt(2 * DRAG * distance) * 0.61, 45, 220);
+  dog.vx = dog.vx * 0.54 + dx / Math.max(1, distance) * kick;
+  dog.vy = dog.vy * 0.54 + dy / Math.max(1, distance) * kick;
+  game.toots[dog.team] = false;
+  return true;
+}
+
+function rebound(dog, leg) {
+  const dx = dog.x - leg.x, dy = dog.y - leg.y;
+  const distance = Math.hypot(dx, dy);
+  const reach = RADIUS + leg.r;
+  if (distance >= reach) return false;
+  const nx = distance ? dx / distance : -1, ny = distance ? dy / distance : 0;
+  dog.x = leg.x + nx * reach;
+  dog.y = leg.y + ny * reach;
+  const approach = dog.vx * nx + dog.vy * ny;
+  if (approach >= 0) return false;
+  dog.vx -= 1.84 * approach * nx;
+  dog.vy -= 1.84 * approach * ny;
+  return approach < -30;
+}
+
+function bump(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= RADIUS * 2) return false;
+  const nx = distance ? dx / distance : 1, ny = distance ? dy / distance : 0;
+  const split = (RADIUS * 2 - distance) / 2;
+  a.x -= nx * split; a.y -= ny * split;
+  b.x += nx * split; b.y += ny * split;
+  const approach = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  if (approach <= 0) return false;
+  const impulse = approach * 0.92;
+  a.vx -= impulse * nx; a.vy -= impulse * ny;
+  b.vx += impulse * nx; b.vy += impulse * ny;
+  return approach > 30;
+}
+
+function nearest(game) {
+  const target = COURSES[game.round].target;
+  const distances = [Infinity, Infinity];
+  for (const dog of game.dogs) {
+    distances[dog.team] = Math.min(distances[dog.team], Math.hypot(target.x - dog.x, target.y - dog.y));
+  }
+  return distances;
+}
+
+function finishThrow(game) {
+  if (game.dogs.length < 4) {
+    game.phase = 'aim';
+    return;
+  }
+  const distances = nearest(game);
+  const winner = Math.abs(distances[0] - distances[1]) < 0.25 ? null : Number(distances[1] < distances[0]);
+  game.ends.push({ winner, distances });
+  game.phase = 'scored';
+}
+
+// One fixed physics step. Resting dogs stay in play and can be bumped by later throws.
+export function tick(game) {
+  if (game.phase !== 'sliding') return '';
+  let sound = '';
+  for (const dog of game.dogs) {
+    const speed = Math.hypot(dog.vx, dog.vy);
+    if (speed === 0) continue;
+    const next = Math.max(0, speed - DRAG * STEP);
+    const travel = (speed + next) * STEP / (2 * speed);
+    dog.x += dog.vx * travel; dog.y += dog.vy * travel;
+    dog.vx *= next / speed; dog.vy *= next / speed;
+    for (const [axis, velocity, limit] of [['x', 'vx', WIDTH], ['y', 'vy', HEIGHT]]) {
+      if (dog[axis] < RADIUS || dog[axis] > limit - RADIUS) {
+        const inside = dog[axis] < RADIUS ? 1 : -1;
+        dog[axis] = clamp(dog[axis], RADIUS, limit - RADIUS);
+        if (dog[velocity] * inside < 0) {
+          if (Math.abs(dog[velocity]) > 30) sound = 'bonk';
+          dog[velocity] *= -0.76;
+        }
+      }
+    }
+    for (const leg of COURSES[game.round].legs) if (rebound(dog, leg)) sound = 'bonk';
+  }
+  for (let i = 0; i < game.dogs.length; i++) {
+    for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j])) sound = 'bump';
+  }
+  if (game.dogs.every(dog => !dog.vx && !dog.vy)) finishThrow(game);
+  return sound;
+}
+
+export function nextRound(game) {
+  if (game.phase !== 'scored' || game.round === COURSES.length - 1) return false;
+  game.round++;
+  game.dogs = [];
+  game.phase = 'aim';
+  return true;
+}
+
+export function totals(game, count = game.ends.length) {
+  const points = [0, 0];
+  for (const end of game.ends.slice(0, count)) if (end.winner !== null) points[end.winner]++;
+  return points;
+}
+
+// Pepper tries several real throws, including ricochets. A little imprecision leaves room to beat him.
+export function pepperAim(game, random = Math.random) {
+  const direct = defaultAim(game).angle;
+  let best = { angle: direct, power: 0.7, value: Infinity };
+  for (const offset of [0, -0.12, 0.12, -0.26, 0.26, -0.55, 0.55, -0.79, 0.79]) {
+    for (const power of [0.65, 0.72, 0.79, 0.88, 0.98]) {
+      const sim = { ...game, dogs: game.dogs.map(dog => ({ ...dog })), ends: [...game.ends] };
+      throwDog(sim, direct + offset, power);
+      for (let i = 0; sim.phase === 'sliding' && i < 650; i++) tick(sim);
+      const [other, pepper] = nearest(sim);
+      const value = pepper - Math.min(90, other) * 0.22;
+      if (value < best.value) best = { angle: direct + offset, power, value };
+    }
+  }
+  return { angle: best.angle + (random() - 0.5) * 0.16, power: clamp(best.power + (random() - 0.5) * 0.13, 0, 1) };
+}
+
+export function validMatch(game) {
+  if (!game || game.version !== 1 || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+      !['duo', 'solo'].includes(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, 2) ||
+      !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
+      game.toots.length !== 2 || !game.toots.every(v => typeof v === 'boolean') ||
+      !Array.isArray(game.ends) || !Array.isArray(game.dogs) || game.dogs.length > 4) return false;
+  const scored = game.phase === 'scored';
+  if (game.aim != null && (game.phase !== 'aim' || !range(game.aim.angle, -1.38, 1.38) || !range(game.aim.power, 0, 1))) return false;
+  if (game.ends.length !== game.round + Number(scored) || (scored && game.dogs.length !== 4) ||
+      (game.phase === 'aim' && game.dogs.length === 4) || (game.phase === 'sliding' && !game.dogs.length)) return false;
+  return game.ends.every(end => end && [0, 1, null].includes(end.winner) && Array.isArray(end.distances) &&
+    end.distances.length === 2 && end.distances.every(n => range(n, 0, 1000))) &&
+    game.dogs.every((dog, i) => dog && dog.team === (game.round + i) % 2 &&
+      range(dog.x, 0, WIDTH) && range(dog.y, 0, HEIGHT) && range(dog.vx, -1400, 1400) && range(dog.vy, -1400, 1400));
+}
