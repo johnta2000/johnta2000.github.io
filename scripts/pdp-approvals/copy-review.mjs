@@ -82,15 +82,16 @@ if(command==='targets'){
       const target={recordKey:r.key,device:r.device};
       const report=await client.query('pdpCopyChecks:review',target);
       const params=new URLSearchParams({filter:'copy',pdp:r.key,device:r.device,check:'1'});
-      if(r.fileKey)params.set('reference',r.fileKey);
+      if(r.fileKey && !r.followsApr)params.set('reference',r.fileKey);
       const diffRows=rows=>(rows||[]).map(d=>({kind:d.kind,approvedBullet:d.expectedNumber,liveBullet:d.liveNumber,
         approved:d.parts.filter(p=>p.side!=='live').map(p=>p.value).join(''),live:d.parts.filter(p=>p.side!=='approved').map(p=>p.value).join('')}));
       const details=diffRows(report.rows),issuerDiff=diffRows(report.campaign?.rows);
-      const fingerprint=createHash('sha256').update(JSON.stringify([r.status,r.fileKey,report.error,details,r.campaignStatus,
-        report.campaign?.sourceUrl,issuerDiff])).digest('hex');
+      const signature=[r.status,r.fileKey,report.error,details,r.campaignStatus,report.campaign?.sourceUrl,issuerDiff];
+      if(report.apr)signature.push(report.apr.status,report.apr.display);
+      const fingerprint=createHash('sha256').update(JSON.stringify(signature)).digest('hex');
       findings.push({...target,status:r.status,checkedAt:report.checkedAt,reason:report.error,fingerprint,
         link:'https://www.john-ta.com/tools/pdp-approvals/?'+params,pdfStatus:r.pdfStatus,campaignStatus:r.campaignStatus,
-        campaignSource:report.campaign?.sourceUrl,...(issuerDiff.length?{issuerDiff}:{}),...(details.length?{details}:{})});
+        campaignSource:report.campaign?.sourceUrl,...(report.apr?{apr:report.apr}:{}),...(issuerDiff.length?{issuerDiff}:{}),...(details.length?{details}:{})});
     }
     cursor=page.done?null:page.cursor;
   }while(cursor);

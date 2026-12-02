@@ -2,14 +2,15 @@ window.PdpCopyReview=(()=>{
   const labels={mismatch:'Approved PDF differs',rates:'Rate values need approval',match:'Exact match',
     pending:'Awaiting a fresh scan',error:'Scan failed','no-source':'Approved PDF needed',
     unverified:'Transcription needed',stale:'Scan overdue','issuer-mismatch':'Issuer copy differs',
-    'issuer-only':'Issuer bullets match · PDF needed','source-review':'Affil terms need review'};
+    'issuer-only':'Issuer bullets match · PDF needed','source-review':'Affil terms need review',
+    'apr-unknown':'APR display needs review','apr-reference':'APR mockup needs review'};
   const feedLabels={match:'Exact match',mismatch:'Wording differs',rates:'Published values need review',pending:'Awaiting a current page read',
     unmapped:'Product mapping needed','mapping-changed':'Confirm the product mapping','feed-overdue':'Source refresh overdue',
     ambiguous:'Multiple active campaigns','no-terms':'No current published bullets'};
   const reasons={unsupported:'This production URL is outside the supported NextCard PDPs.',redirect:'The page redirected.','not-found':'The saved production URL returned HTTP 404 (page not found).',
     unavailable:'The production page could not be read.',section:'The complete Highlights list could not be identified.',
     unstable:'The Highlights list kept changing during the scan.'};
-  const rank=['issuer-mismatch','mismatch','error','stale','source-review','rates','pending','unverified','no-source','issuer-only'];
+  const rank=['issuer-mismatch','mismatch','error','stale','apr-unknown','apr-reference','source-review','rates','pending','unverified','no-source','issuer-only'];
   let cached;
   const reset=()=>{cached=null;};
   const stamp=ts=>new Date(ts).toLocaleString(undefined,{timeZoneName:'short'});
@@ -38,7 +39,7 @@ window.PdpCopyReview=(()=>{
       const issues=rows.filter(r=>names.has(r.key) && r.status!=='match').sort((a,b)=>
         rank.indexOf(a.status)-rank.indexOf(b.status) || names.get(a.key).localeCompare(names.get(b.key)) || a.device.localeCompare(b.device));
       counts(issues.length+' device checks need review');
-      holder.innerHTML=issues.map(r=>`<a class="record" data-reference href="${esc(href(r.key,r.device,r.fileKey,term))}"><strong>${esc(names.get(r.key))}</strong><small>${esc(r.device)} · ${esc(labels[r.status])}</small></a>`).join('')||'<p>No copy issues in this view.</p>';
+      holder.innerHTML=issues.map(r=>`<a class="record" data-reference href="${esc(href(r.key,r.device,r.followsApr?'':r.fileKey,term))}"><strong>${esc(names.get(r.key))}</strong><small>${esc(r.device)} · ${esc(labels[r.status])}</small></a>`).join('')||'<p>No copy issues in this view.</p>';
       holder.querySelectorAll('a').forEach(a=>a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigate(a.href);});
     } catch {
       if(!holder.isConnected)return;reset();counts('Copy checks unavailable');holder.innerHTML='<p>Reload the library to retry.</p>';
@@ -103,31 +104,44 @@ window.PdpCopyReview=(()=>{
       }
     }).catch(e=>{if(output.isConnected)output.textContent='Could not open the proposed copy. '+e.message;});
   }
-  async function detail(args) {
+  async function detail(args,initialReport) {
     const {panel,button,record,device,api,esc,privatePdf}=args;
     const requestedReference=args.requestedReference??args.reference;
     if(panel.dataset.importing==='true')return;
     const rpc=(name,fields,write=false)=>api(name,{recordKey:record.key,device,...fields},write,'pdpCopyChecks');
     try {
-      const r=await rpc('review',requestedReference?{reference:requestedReference}:{});
+      const r=initialReport || await rpc('review',requestedReference?{reference:requestedReference}:{});
       if(!panel.isConnected || panel.dataset.importing==='true')return;
       const reference=r.fileKey || '';
-      if(!requestedReference && reference && args.showDailyFile?.(reference))return;
+      if(!requestedReference && args.showDailyFile?.(reference,r))return;
       const status=r.stale?'stale':r.status,label=labels[status];
       if(!label)throw Error('Missing result');
       const gate=r.gateStatus || status;
       const next=r.scheduled && r.dailyFile!==r.scheduled.fileKey ? r.scheduled:null;
       const day=next?new Date(next.effectiveAt).toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'long',day:'numeric',year:'numeric'}):'';
       const future=!!next && next.fileKey===reference;
+      const alternate=!!requestedReference && r.apr?.status==='selected' && r.dailyFile!==reference;
+      const aprLabel=r.apr?.display==='numeric'?'XX.XX':'See Terms';
+      const currentLink=new URL(location.href);currentLink.searchParams.delete('reference');currentLink.searchParams.delete('proposal');
+      if(r.apr && args.aprChoice){
+        const note=args.aprChoice;note.hidden=false;
+        note.textContent=r.apr.status==='unknown'?'The scan could not determine whether this page displays a numeric APR.':
+          r.apr.status!=='selected'?'The required '+aprLabel+' mockup could not be identified for this device.':
+          (r.apr.display==='numeric'?'Numeric APR displayed':'No numeric APR displayed')+' · '+aprLabel+' mockup'+(alternate?' required.':'');
+        if(alternate){const a=document.createElement('a');a.href=currentLink.href;a.textContent='Open current mockup';note.append(' ',a);}
+      }
       const previewOnly=future && r.campaign?.status==='match' && ['mismatch','match','rates'].includes(gate);
-      button.textContent='Copy check · '+(previewOnly?'PDF effective '+day:(labels[gate]||label));
-      button.dataset.issue=String(!previewOnly && gate!=='match');
+      const comparingAlternate=alternate && r.campaign?.status==='match' && ['mismatch','match','rates'].includes(gate);
+      button.textContent='Copy check · '+(previewOnly?'PDF effective '+day:comparingAlternate?'Alternate PDF':(labels[gate]||label));
+      button.dataset.issue=String(!previewOnly && !comparingAlternate && gate!=='match');
       const context={pending:'A new scan is required for this record revision and reference.',error:reasons[r.error],
         'no-source':'Attach an approved PDF for this device to establish the comparison.',
+        'apr-unknown':'A fresh scan must identify the live APR display before choosing a PDF.',
+        'apr-reference':'Review the approved PDP files for this device and identify the required mockup.',
         unverified:'The approved Highlights bullets must be transcribed and checked against this PDF.',
         rates:r.campaign?.status==='match'?'The PDF uses placeholders. Every live bullet, including the rates, matches the published Affil version.':'The wording matches around numeric placeholders. The approved values need separate evidence.',
         stale:'The latest scan is over 30 hours old. The current page needs a fresh check.'};
-      const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !future && !record.value.archived;
+      const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !r.apr && !future && !record.value.archived;
       const campaign=r.campaign;
       const campaignHtml=campaign?`<section class="copy-source"><h4>Affil published marketing bullets</h4><p><strong>${esc(feedLabels[campaign.status]||'Source unavailable')}</strong>${campaign.total!==undefined?' · '+campaign.matched+' of '+campaign.total+' bullets matched exactly':''}</p>
         ${campaign.sourceUrl && /^https:\/\/app\.affil\.ai\/products\//.test(campaign.sourceUrl)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(campaign.sourceUrl)+'">Open published version '+esc(campaign.version)+'</a>':''}
@@ -139,7 +153,7 @@ window.PdpCopyReview=(()=>{
         <p>${r.checkedAt?'Scanned '+esc(stamp(r.checkedAt)):'No scan recorded'} · ${esc(device)}${r.page?' · approved PDF page '+r.page:''}${r.fileKey && r.fileKey===r.dailyFile?' · Daily reference':''}</p>
         ${context[status]?'<p>'+esc(context[status])+'</p>':''}
         ${r.rows?.length?'<ol class="copy-diffs">'+r.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}
-        ${r.dailyFile && r.fileKey!==r.dailyFile?'<p><a href="'+esc(href(record.key,device,r.dailyFile))+'">View the daily reference</a></p>':''}
+        ${r.dailyFile && r.fileKey!==r.dailyFile?'<p><a href="'+esc(r.apr || r.scheduled?currentLink.pathname+currentLink.search:href(record.key,device,r.dailyFile))+'">View the daily reference</a></p>':''}
         ${canSelect?'<button data-watch>Use this PDF for daily checks</button>':''}
         ${reference && r.page && !r.reviewed && !record.value.archived?'<label class="copy-import">Import verified Highlights from a text file<input type="file" accept=".txt,text/plain" data-transcript><small>Choose a UTF-8 file with one bullet per line, verified against this PDF in order.</small></label>':''}
         <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><a href="https://github.com/johnta2000/johnta2000.github.io/actions/workflows/pdp-copy-check.yml" target="_blank" rel="noopener noreferrer">Open scan workflow</a><div role="status" data-copy-message></div>

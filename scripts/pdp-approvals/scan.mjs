@@ -22,6 +22,26 @@ export function visibleBullets() {
   return bullets.every(s=>s.length>0 && s.length<=4000) && bullets.join('').length<=32000 ? bullets : null;
 }
 
+// Sample the product's visible rate fields separately from its marketing copy.
+export function visibleAprSummary() {
+  const visible=el=>el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && el.getClientRects().length>0;
+  const label=el=>el.innerText.trim().replace(/\s+/g,' ').toLowerCase();
+  const summaries=[...document.querySelectorAll('dl')].filter(visible).map(dl=>
+    [...dl.querySelectorAll('dt')].filter(dt=>dt.closest('dl')===dl && visible(dt)));
+  const relevant=summaries.filter(terms=>terms.some(t=>label(t)==='annual fee') && terms.some(t=>label(t)==='rewards rate'));
+  if(relevant.length!==1)return 'unknown';
+  const fields=new Map();
+  for(const term of relevant[0]){
+    const key=label(term),value=term.nextElementSibling;
+    if(fields.has(key) || !value?.matches('dd') || !visible(value) || !label(value))return 'unknown';
+    fields.set(key,label(value));
+  }
+  const rates=[...fields].filter(([name])=>/\bapr\b|annual percentage rate/i.test(name)).map(([,value])=>value);
+  if(rates.some(value=>/\b\d{1,3}(?:\.\d+)?\s*%/.test(value)))return 'numeric';
+  if(rates.length)return rates.every(value=>/^(?:see (?:rates (?:and|&) )?terms|n\/a|none|not applicable)[.]?$/.test(value))?'no-numeric':'unknown';
+  return fields.has('foreign transaction fee') && fields.has('best feature')?'no-numeric':'unknown';
+}
+
 export async function observe(browser,record,device) {
   const base={recordKey:record.key,version:record.version,liveUrl:record.liveUrl,device};
   const finish=outcome=>({...base,checkedAt:Date.now(),outcome});
@@ -42,12 +62,16 @@ export async function observe(browser,record,device) {
     const heading=page.getByRole('heading',{name:/^(?:Card )?Highlights$/});
     try { await heading.scrollIntoViewIfNeeded({timeout:5000}); }
     catch { return finish({error:'section'}); }
-    let prior=await page.evaluate(visibleBullets);
+    const sample=async()=>{
+      const [bullets,aprSummary]=await Promise.all([page.evaluate(visibleBullets),page.evaluate(visibleAprSummary)]);
+      return bullets?{bullets,aprSummary}:null;
+    };
+    let prior=await sample();
     for (let attempt=0;attempt<3;attempt++) {
       await page.waitForTimeout(600);
-      const current=await page.evaluate(visibleBullets);
+      const current=await sample();
       if (!correct(page.url())) return finish({error:'redirect'});
-      if (current && JSON.stringify(current)===JSON.stringify(prior)) return finish({bullets:current});
+      if (current && JSON.stringify(current)===JSON.stringify(prior)) return finish(current);
       prior=current;
     }
     return finish({error:prior?'unstable':'section'});

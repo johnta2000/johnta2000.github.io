@@ -38,7 +38,12 @@ const schemaModule = { exports: {} }; vm.runInNewContext(sb.outputFiles[0].text,
 const ownSchema = normalize(JSON.parse(schemaModule.exports.default.export())), merged = structuredClone(beforeSchema);
 for (const table of ownSchema.tables) {
   const existing = merged.tables.find(t => t.tableName === table.tableName);
-  const previous=structuredClone(table);
+  const beforeApr=structuredClone(table);
+  if(beforeApr.tableName==='pdpCopyObservations'){
+    const result=beforeApr.documentType.value.outcome.fieldType.value.find(member=>member.value?.bullets);
+    delete result.value.aprSummary;
+  }
+  const previous=structuredClone(beforeApr);
   if(previous.tableName==='pdpCopyTargets')delete previous.documentType.value.scheduled;
   if(previous.tableName==='pdpCopyObservations'){
     const errorType=previous.documentType.value.outcome.fieldType.value.find(member=>member.value?.error).value.error.fieldType;
@@ -47,7 +52,7 @@ for (const table of ownSchema.tables) {
   if(previous.documentType?.value?.value?.fieldType?.value)delete previous.documentType.value.value.fieldType.value.supportingReferences;
   const legacy=structuredClone(previous);
   if(legacy.documentType?.value?.value?.fieldType?.value)delete legacy.documentType.value.value.fieldType.value.references;
-  if(existing && canonical(existing)!==canonical(table) && canonical(existing)!==canonical(previous) && canonical(existing)!==canonical(legacy))throw Error('Unexpected PDP schema change.');
+  if(existing && ![table,beforeApr,previous,legacy].some(known=>canonical(known)===canonical(existing)))throw Error('Unexpected PDP schema change.');
   if(existing)merged.tables[merged.tables.indexOf(existing)]=table;else merged.tables.push(table);
 
 }

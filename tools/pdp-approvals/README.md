@@ -63,7 +63,11 @@ An opened record starts with its name, device controls, and the aligned approved
 
 ## Daily marketing copy checks
 
-Open **Copy issues** to see affected devices in the private library. Open a record’s **Copy check** for its last scan, the published Affil version, the approved PDF page and the exact character changes for each comparison. The primary device PDF is the default daily PDF. An owner can select another transcribed PDP file using **Use this PDF for daily checks**. A source conflict remains visible even when the live page matches the current issuer campaign.
+Open **Copy issues** to see affected devices in the private library. Open a record’s **Copy check** for its last scan, the published Affil version, the approved PDF page and the exact character changes for each comparison.
+
+For a card with named APR mockups, a numeric APR in the device’s live rate fields or Highlights selects **XX.XX** for both the preview and the daily check. A recognized layout without a numeric APR selects **See Terms**. An unreadable layout or missing required mockup needs review. The default record link follows the live display after each scan. Selecting a specific file opens a shareable link to that version. The current issuer campaign still supplies the exact required wording and numeric values.
+
+For other cards the primary device PDF is the default, and an owner can select another transcribed PDP file using **Use this PDF for daily checks**. A source conflict remains visible even when the live page matches the current issuer campaign.
 
 For a dated offer change, `node scripts/pdp-approvals/copy-review.mjs schedule /absolute/private/path/change.json` saves the transition for both devices in one transaction. The file specifies `recordKey`, `recordVersion`, `effectiveAt` (epoch milliseconds) and `devices`. Each device entry supplies `device`, `fromFile`, `toFile`, `expectedFile` and `expectedSchedule` (null for a new transition). Both files must already have verified transcriptions. The tracker shows the upcoming date in Pacific time, uses the current PDF until the effective date, and requires a fresh production read after the switch. The published Affil campaign is checked independently.
 

@@ -7,6 +7,7 @@ import type { Doc } from './_generated/dataModel';
 import { requireOwner } from './pdpApprovals';
 import { device, observation, campaignTerm, scheduledReference } from './pdpCopyTables';
 import { checkedBullets, compareHighlights, staleAfter } from './lib/pdpCopy';
+import { aprVariant, aprReference, liveAprDisplay } from './lib/pdpApr';
 
 import { publicPdpUrl } from './lib/pdpUrl.mjs';
 
@@ -53,8 +54,9 @@ export const mapping=query({args:{recordKey:v.string()},handler:async(ctx,{recor
 }});
 function sources(record:Doc<'pdpApprovals'>, d:Device) {
   const value=record.value, primary=value.references?.[d];
-  return [primary, ...(value.supportingReferences || []).filter(r=>r.device===d && r.surface==='pdp').map(r=>r.reference)]
-    .flatMap(ref=>ref?.fileKey ? [{fileKey:ref.fileKey,page:Number(ref.pdfPage || 1)}] : []);
+  return [{reference:primary,label:''}, ...(value.supportingReferences || []).filter(r=>r.device===d && r.surface==='pdp')]
+    .flatMap(({reference:ref,label})=>ref?.fileKey?[{fileKey:ref.fileKey,page:Number(ref.pdfPage||1),
+      variant:aprVariant([label,ref.approvalVersion])}]:[]);
 }
 const baseline = (ctx:QueryCtx, key:string, d:Device, file:string, page:number) =>
   ctx.db.query('pdpCopyBaselines').withIndex('by_source',q=>q.eq('recordKey',key).eq('device',d)
@@ -114,11 +116,17 @@ export const selectDailyReference = mutation({
     await requireOwner(ctx);
     const rec=await findRecord(ctx,args.recordKey);
     if (!rec || rec.value.archived || rec.version!==args.recordVersion) throw Error('The PDP changed. Reload the library.');
-    const source=sources(rec,args.device).find(s=>s.fileKey===args.fileKey);
+    const available=sources(rec,args.device),source=available.find(s=>s.fileKey===args.fileKey);
     if (!source || !await baseline(ctx,rec.key,args.device,source.fileKey,source.page)) throw Error('Verify this PDF’s transcription first.');
     const prev=await targetRow(ctx,rec.key,args.device),primary=rec.value.references?.[args.device]?.fileKey || '';
     const now=Date.now();
-    if (dailyFile(prev,primary,now)!==args.expectedFile) throw Error('The daily reference changed. Reload this check.');
+    let current=dailyFile(prev,primary,now);
+    if(available.some(s=>s.variant)){
+      const checked=await resultFor(ctx,rec,args.device,undefined,false);
+      if(source.variant!==checked.apr?.display || prev?.scheduled)throw Error('The current APR display and any scheduled offer determine the daily PDF.');
+      current=checked.dailyFile;
+    }
+    if (current!==args.expectedFile) throw Error('The daily reference changed. Reload this check.');
     if(prev?.scheduled && prev.scheduled.effectiveAt>now && prev.scheduled.fileKey===source.fileKey)throw Error('This PDF has a future effective date.');
     if (prev) await ctx.db.patch(prev._id,{fileKey:source.fileKey,...(prev.scheduled && prev.scheduled.effectiveAt<=now?{scheduled:undefined}:{})});
     else await ctx.db.insert('pdpCopyTargets',{recordKey:rec.key,device:args.device,fileKey:source.fileKey});
@@ -127,17 +135,22 @@ export const selectDailyReference = mutation({
 
 async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, reference?:string, detail=true, proposed?:string[]) {
   const target=await targetRow(ctx,rec.key,d),now=Date.now(),scheduled=target?.scheduled??null;
-  const active=dailyFile(target,rec.value.references?.[d]?.fileKey??'',now);
-  const fileKey=reference ?? active, source=sources(rec,d).find(s=>s.fileKey===fileKey);
+  const configured=dailyFile(target,rec.value.references?.[d]?.fileKey??'',now),available=sources(rec,d);
+  const live=await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
+  const outcome=live?.version===rec.version && live.liveUrl===rec.value.liveUrl?live.outcome:null;
+  const display=outcome && 'bullets' in outcome?liveAprDisplay(outcome.bullets,outcome.aprSummary):'unknown';
+  const apr=aprReference(available,configured,!!scheduled,display,!!target);
+  const active=apr?.fileKey??configured;
+  const fileKey=reference ?? active, source=available.find(s=>s.fileKey===fileKey);
   const base=source ? await baseline(ctx,rec.key,d,source.fileKey,source.page) : null;
-  const latest=proposed ? {version:rec.version,liveUrl:rec.value.liveUrl,checkedAt:Date.now(),run:null,outcome:{bullets:proposed}} :
-    await ctx.db.query('pdpCopyObservations').withIndex('by_target_time',q=>q.eq('recordKey',rec.key).eq('device',d)).order('desc').first();
-  const meta={fileKey,dailyFile:active,scheduled,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
+  const latest=proposed ? {version:rec.version,liveUrl:rec.value.liveUrl,checkedAt:now,run:null,outcome:{bullets:proposed}} : live;
+  const meta={fileKey,dailyFile:active,apr,scheduled,page:source?.page ?? null,reviewed:!!base,checkedAt:latest?.checkedAt ?? null,
     stale:!!latest && Date.now()-latest.checkedAt>staleAfter, run:latest?.run ?? null};
   const needsLaunchScan=scheduled && fileKey===scheduled.fileKey && now>=scheduled.effectiveAt && latest && latest.checkedAt<scheduled.effectiveAt;
   const current=!needsLaunchScan && latest?.version===rec.version && latest.liveUrl===rec.value.liveUrl?latest:null;
   const observed=current && 'bullets' in current.outcome?current.outcome.bullets:null;
   const pdf=!current?{status:'pending'}:'error' in current.outcome?{status:'error',error:current.outcome.error}:
+    !reference && apr && apr.status!=='selected'?{status:apr.status==='unknown'?'apr-unknown':'apr-reference'}:
     !source?{status:'no-source'}:!base?{status:'unverified'}:current.checkedAt<base.reviewedAt?{status:'pending'}:
     compareHighlights(base.bullets,current.outcome.bullets,detail);
   const feed=await campaignRow(ctx,rec.key);
@@ -151,10 +164,12 @@ async function resultFor(ctx:QueryCtx, rec:Doc<'pdpApprovals'>, d:Device, refere
   let gateStatus=pdf.status;
   if(meta.stale)gateStatus='stale';
   else if(campaign.status==='mismatch' || campaign.status==='rates')gateStatus='issuer-mismatch';
+  else if(proposed && apr && live && now-live.checkedAt>staleAfter)gateStatus='stale';
+  else if(proposed && apr && (apr.status!=='selected' || fileKey!==active))gateStatus=apr.status==='unknown'?'apr-unknown':'apr-reference';
   else if(pdf.status!=='error' && pdf.status!=='pending'){
     if(campaign.status==='match' && pdf.status==='rates')gateStatus='match';
     else if(campaign.status==='match' && pdf.status==='no-source')gateStatus='issuer-only';
-    else if(pdf.status!=='mismatch' && ['feed-overdue','ambiguous','mapping-changed','pending','no-terms','unmapped'].includes(campaign.status))gateStatus='source-review';
+    else if(!['mismatch','apr-unknown','apr-reference'].includes(pdf.status) && ['feed-overdue','ambiguous','mapping-changed','pending','no-terms','unmapped'].includes(campaign.status))gateStatus='source-review';
   }
   return {...meta,...pdf,gateStatus,campaign};
 }
@@ -201,7 +216,7 @@ export const overview = query({args:{cursor:v.union(v.string(),v.null())},handle
   const rows=[];
   for (const rec of page.page.filter(r=>!r.value.archived)) for (const d of ['desktop','mobile'] as const) {
     const report=await resultFor(ctx,rec,d,undefined,false);
-    rows.push({key:rec.key,device:d,fileKey:report.fileKey,status:report.gateStatus,
+    rows.push({key:rec.key,device:d,fileKey:report.fileKey,followsApr:!!report.apr,status:report.gateStatus,
       pdfStatus:report.status,campaignStatus:report.campaign.status,checkedAt:report.checkedAt});
   }
   return {rows,done:page.isDone,cursor:page.continueCursor};

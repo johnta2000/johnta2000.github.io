@@ -117,6 +117,55 @@ test('an offer uses the current verified PDF until launch and requires a fresh p
  ctx.auth.getUserIdentity=async()=>null;await assert.rejects(api.scheduleDailyReferences._handler(ctx,args),/not authorized/);
 });
 
+test('the live APR fields or Highlights select the device PDF without masking punctuation, rates or missing bullets',async()=>{
+ const {ctx,record,source,target,data}=fixture();
+ const terms=['Members’ rewards.'],live=[...terms,'0% Intro APR then 12.34% variable APR.'];
+ const issuer=data.pdpCopyCampaigns[0].terms[0];issuer.bullets=live;
+ record.value.references.desktop.approvalVersion='see-terms-pdp-desktop.pdf';
+ const other={device:'desktop',surface:'pdp',label:'XX.XX PDP',reference:{fileKey:'numeric',pdfPage:'3'}};
+ record.value.supportingReferences.push(other,{...other,device:'mobile',reference:{fileKey:'phone'}},
+   {...other,surface:'marketplace',reference:{fileKey:'marketplace'}});
+ data.pdpApprovalFiles.push({...data.pdpApprovalFiles[0],key:'numeric'});
+ await api.saveBaseline._handler(ctx,{...source,bullets:terms});
+ await api.saveBaseline._handler(ctx,{...source,fileKey:'numeric',page:3,bullets:[...terms,'X% Intro APR then XX.XX% variable APR.']});
+ let run=0;
+ const observe=async(bullets,aprSummary)=>{
+   const item={...target,version:record.version,liveUrl:record.value.liveUrl,checkedAt:Date.now(),outcome:{bullets,...(aprSummary?{aprSummary}:{})}};
+   await api.recordBatch._handler(ctx,{run:String(++run),items:[item]});
+   return api.review._handler(ctx,target);
+ };
+ for(const summary of ['no-numeric','numeric',undefined]){
+   const r=await observe(live,summary);
+   assert.deepEqual(r.apr,{status:'selected',display:'numeric',fileKey:'numeric'});
+   assert.equal(r.dailyFile,'numeric');assert.equal(r.page,3);assert.equal(r.status,'rates');assert.equal(r.gateStatus,'match');
+ }
+ const alternate=await api.review._handler(ctx,{...target,reference:'approved'});
+ assert.equal(alternate.dailyFile,'numeric');assert.equal(alternate.fileKey,'approved');assert.equal(alternate.status,'mismatch');
+ await assert.rejects(api.selectDailyReference._handler(ctx,{...target,fileKey:'approved',expectedFile:'numeric',recordVersion:3}),/APR display/);
+ for(const changed of [['Members rewards.',live[1]],[terms[0],live[1].replace('12.34','12.35')]]){
+   const r=await observe(changed,'numeric');assert.equal(r.fileKey,'numeric');assert.equal(r.gateStatus,'issuer-mismatch');
+ }
+ const missing=await observe(terms,'numeric');
+ assert.equal(missing.fileKey,'numeric');assert.equal(missing.status,'mismatch');assert.equal(missing.gateStatus,'issuer-mismatch');
+ const hidden=await observe(terms,'no-numeric');
+ assert.equal(hidden.fileKey,'approved');assert.equal(hidden.status,'match');assert.equal(hidden.gateStatus,'issuer-mismatch');
+ issuer.bullets=terms;
+ const noRate=await observe(terms,'no-numeric');assert.equal(noRate.gateStatus,'match');assert.equal(noRate.apr.display,'no-numeric');
+ const legacy=await observe(terms,undefined);assert.equal(legacy.dailyFile,'');assert.equal(legacy.gateStatus,'apr-unknown');
+ const unrelated=await observe(['Earn 3% cash back. See terms for APR.'],'no-numeric');assert.equal(unrelated.dailyFile,'approved');
+ assert.equal((await observe(['Earn 3% cash back. Your APR varies.'],'no-numeric')).status,'apr-unknown');
+ await observe(live,'numeric');
+ const proposal={...target,fileKey:'approved',requestId:'00000000-0000-4000-8000-000000000002',recordVersion:3,bullets:terms};
+ await api.saveProposal._handler(ctx,proposal);
+ const proposed=await api.readProposal._handler(ctx,{...target,fileKey:'approved',requestId:proposal.requestId});
+ assert.equal(proposed.status,'match');assert.equal(proposed.apr.display,'numeric');assert.equal(proposed.gateStatus,'apr-reference');
+ issuer.bullets=live;
+ record.value.supportingReferences.push({...other,reference:{fileKey:'duplicate'}});
+ const ambiguous=await observe(live,'numeric');assert.equal(ambiguous.dailyFile,'');assert.equal(ambiguous.apr.status,'ambiguous');
+ record.value.supportingReferences=record.value.supportingReferences.filter(s=>s.surface!=='pdp' || s.device==='mobile');
+ const absent=await observe(live,'numeric');assert.equal(absent.gateStatus,'apr-reference');assert.equal(absent.apr.status,'missing');
+});
+
 test('a published campaign verifies rate placeholders only when the entire live list matches, and expires independently',async()=>{
  const {ctx,source,target,record,data}=fixture();
  const feed=data.pdpCopyCampaigns[0],term=feed.terms[0];

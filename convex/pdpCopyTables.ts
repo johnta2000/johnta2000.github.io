@@ -7,7 +7,8 @@ export const campaignTerm=v.object({campaignId:v.string(),version:v.number(),pub
   expiresAt:v.union(v.number(),v.null()),sourceUrl:v.string(),bullets:v.array(v.string())});
 export const observation = v.object({
   recordKey: v.string(), device, version: v.number(), liveUrl: v.string(), checkedAt: v.number(),
-  outcome: v.union(v.object({bullets:v.array(v.string())}), v.object({error:v.union(
+  outcome: v.union(v.object({bullets:v.array(v.string()),aprSummary:v.optional(v.union(v.literal('numeric'),
+    v.literal('no-numeric'),v.literal('unknown')))}), v.object({error:v.union(
     v.literal('unsupported'), v.literal('unavailable'), v.literal('not-found'), v.literal('redirect'),
     v.literal('section'), v.literal('unstable'))})),
 });

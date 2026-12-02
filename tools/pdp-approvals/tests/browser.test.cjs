@@ -248,13 +248,62 @@ for(const width of [1440,390])test(`the current approved PDF and dated future of
   const store={rows:[record],review:{desktop:current},byReference:{current,upcoming:future}};
   const {page}=await open(browser,{width,store,url:'https://www.john-ta.com/tools/pdp-approvals/?pdp=card-a&device=desktop&check=1'});
   const daily=page.getByRole('link',{name:'View the upcoming PDF'});await daily.waitFor();
-  assert.equal(new URL(page.url()).searchParams.get('reference'),'current');assert.match(await page.locator('#check-toggle').textContent(),/Exact match/);
+  assert.equal(new URL(page.url()).searchParams.has('reference'),false);assert.match(await page.locator('#check-toggle').textContent(),/Exact match/);
   await daily.click();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
   assert.equal(new URL(page.url()).searchParams.get('reference'),'upcoming');assert.match(await page.locator('#check-toggle').textContent(),/effective February 1, 2027/);
   assert.equal(await page.locator('[data-watch]').count(),0);const link=page.url();
   await page.reload();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
   const other=await open(browser,{width,store,url:link});await other.page.getByText('Upcoming PDF differs from today’s page').waitFor();
   await page.goBack();await daily.waitFor();await page.goForward();await page.getByText('Upcoming PDF differs from today’s page').waitFor();
+ }finally{await browser.close();}
+});
+
+for(const width of [1440,390])test(`the default preview follows the device's live APR and explicit PDF links stay pinned at ${width}px`,async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});
+ try{
+  const device=width===390?'mobile':'desktop',record=structuredClone(seed);
+  const store={rows:[record],review:{},byReference:{}};
+  const report=(fileKey,display)=>({fileKey,dailyFile:fileKey,status:display==='numeric'?'rates':'match',gateStatus:'match',
+    reviewed:true,apr:{fileKey,display,status:'selected'},campaign:{status:'match'}});
+  record.value.references={};record.value.supportingReferences=[];
+  for(const mode of ['desktop','mobile']){
+    const primary={fileKey:'terms-'+mode,approvalVersion:'See Terms '+mode,pdfPage:'1'};
+    const numeric={fileKey:'numeric-'+mode,approvalVersion:'XX.XX '+mode,pdfPage:'3'};
+    record.value.references[mode]=primary;
+    record.value.supportingReferences.push({device:mode,surface:'pdp',label:numeric.approvalVersion,reference:numeric});
+    store.review[mode]=report(numeric.fileKey,'numeric');
+    store.byReference[primary.fileKey]={...store.review[mode],fileKey:primary.fileKey,status:'mismatch',gateStatus:'mismatch'};
+  }
+  const url='https://www.john-ta.com/tools/pdp-approvals/?pdp=card-a&device='+device;
+  const {page,fileCalls,errors}=await open(browser,{width,store,url});
+  const checkPreview=async(p,number,label)=>{
+    await p.locator('#approved-preview iframe').waitFor();
+    assert.match(await p.locator('#approved-preview iframe').getAttribute('src'),new RegExp('#page='+number+'$'));
+    await p.locator('#apr-choice').filter({hasText:label}).waitFor();
+  };
+  await checkPreview(page,3,'Numeric APR displayed');
+  assert.equal(await page.locator('#copy-check').isVisible(),false);
+  assert.equal(new URL(page.url()).searchParams.has('reference'),false);
+  assert.equal(fileCalls.includes('pdf:numeric-'+device),true);assert.equal(fileCalls.includes('pdf:terms-'+device),false);
+  const copied=await open(browser,{width,store,url:page.url()});await checkPreview(copied.page,3,'Numeric APR displayed');
+  await page.reload();await checkPreview(page,3,'Numeric APR displayed');
+  await page.locator('#reference-files>summary').click();
+  await page.getByRole('link',{name:'See Terms '+device,exact:true}).click();
+  await checkPreview(page,1,'XX.XX mockup required');assert.equal(new URL(page.url()).searchParams.get('reference'),'terms-'+device);
+  assert.match(await page.locator('#check-toggle').textContent(),/Alternate PDF/);
+  await page.getByRole('link',{name:'Open current mockup'}).click();await checkPreview(page,3,'Numeric APR displayed');
+  await page.goBack();await checkPreview(page,1,'XX.XX mockup required');
+  await page.goForward();await checkPreview(page,3,'Numeric APR displayed');
+  store.review[device]=report('terms-'+device,'no-numeric');await page.reload();
+  await checkPreview(page,1,'No numeric APR displayed');assert.equal(new URL(page.url()).searchParams.has('reference'),false);
+  const other=device==='desktop'?'Mobile':'Desktop';
+  await page.getByRole('button',{name:other,exact:true}).click();await checkPreview(page,3,'Numeric APR displayed');
+  await page.goBack();await checkPreview(page,1,'No numeric APR displayed');
+  store.review[device]={fileKey:'',dailyFile:'',status:'apr-unknown',gateStatus:'apr-unknown',apr:{fileKey:'',status:'unknown',display:'unknown'}};
+  const count=fileCalls.filter(c=>c.startsWith('pdf:')).length;await page.reload();
+  await page.getByText('The live APR display and its approved mockup need review.').waitFor();
+  assert.equal(await page.locator('#approved-preview iframe').count(),0);assert.equal(fileCalls.filter(c=>c.startsWith('pdf:')).length,count);
+  assert.deepEqual(errors,[]);assert.deepEqual(copied.errors,[]);
  }finally{await browser.close();}
 });
 
@@ -337,6 +386,27 @@ for(const width of [1440,390])test(`a proposed-copy check survives a failed uplo
   await page.reload();await verify(page);
   await page.goBack();await page.getByRole('link',{name:'Open latest proposed copy check'}).waitFor();
   await page.goForward();await verify(page);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('the APR scan reads visible labeled offer fields and distinguishes a complete no-rate layout from unreadable content',async()=>{
+ const {visibleAprSummary}=await import('../../../scripts/pdp-approvals/scan.mjs');
+ const browser=await chromium.launch({headless:true,...(process.env.PDP_TEST_CHROME?{executablePath:process.env.PDP_TEST_CHROME}:{})});
+ try{
+  const page=await browser.newPage(),field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
+  const base=field('Rewards Rate','3% cash back')+field('Annual Fee','$0');
+  const complete=base+field('Foreign Transaction Fee','3%')+field('Best Feature','Points');
+  for(const [html,expected] of [
+    ['<dl>'+base+field('Intro APR','0%')+'</dl>','numeric'],
+    ['<dl>'+base+field('Regular APR','17.00% - 27.00%')+'</dl>','numeric'],
+    ['<dl>'+base+field('Regular APR','See Terms')+'</dl>','no-numeric'],
+    ['<dl>'+complete+'</dl><dl hidden>'+base+field('APR','20%')+'</dl>','no-numeric'],
+    ['<dl>'+base+field('Regular APR','Pending')+'</dl>','unknown'],
+    ['<dl>'+base+'</dl>','unknown'],['<dl>'+complete+'</dl><dl>'+complete+'</dl>','unknown'],
+    ['<dl>'+base+'<dt>APR</dt></dl>','unknown'],['<div>20% APR</div>','unknown']
+  ]){
+    await page.setContent(html);assert.equal(await page.evaluate(visibleAprSummary),expected);
+  }
  }finally{await browser.close();}
 });
 

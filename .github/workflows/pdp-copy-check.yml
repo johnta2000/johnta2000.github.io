@@ -12,6 +12,7 @@ on:
       - 'convex/pdpCopyChecks.ts'
       - 'convex/pdpCopyTables.ts'
       - 'convex/lib/pdpCopy.ts'
+      - 'convex/lib/pdpApr.ts'
       - 'convex/lib/pdpUrl.mjs'
 permissions:
   contents: read
