@@ -2,7 +2,7 @@ import { query, mutation, action, internalQuery, internalMutation } from './_gen
 import type { QueryCtx, MutationCtx } from './_generated/server';
 import { v, type Infer } from 'convex/values';
 import { anyApi } from 'convex/server';
-import { pdpValue, inlineField, inlineValue } from './pdpApprovalTables';
+import { pdpValue, inlineField, inlineValue, type deviceReference } from './pdpApprovalTables';
 
 export async function requireOwner(ctx: Pick<QueryCtx, 'auth'>) {
   const user = await ctx.auth.getUserIdentity();
@@ -169,7 +169,7 @@ export const saveField=mutation({args:{...fieldArgs,value:inlineValue,expectedVe
   if(field==='name'||field==='issuer'||field==='publisher'||field==='liveUrl'||field==='notes')value[field]=text;
   else{
    const empty={mockupUrl:'',emailUrl:'',approvalDate:'',approvalVersion:'',pdfPage:''};
-   const ref={...(value.references?.[args.device]||(args.device==='desktop'?{mockupUrl:value.mockupUrl,emailUrl:value.emailUrl,approvalDate:value.approvalDate,approvalVersion:value.approvalVersion,pdfPage:value.pdfPage}:empty))};
+   const ref:Infer<typeof deviceReference>={...(value.references?.[args.device]||(args.device==='desktop'?{mockupUrl:value.mockupUrl,emailUrl:value.emailUrl,approvalDate:value.approvalDate,approvalVersion:value.approvalVersion,pdfPage:value.pdfPage}:empty))};
    if(field==='fileKey'){if(text){const file=await ctx.db.query('pdpApprovalFiles').withIndex('by_key',q=>q.eq('key',text)).unique();if(!file||file.recordKey!==args.key||file.device!==args.device)throw Error('This PDF belongs to a different PDP or device.');ref.fileKey=text;ref.approvalVersion=file.name;}else delete ref.fileKey;}
    else if(field==='referenceNotes')ref.notes=text;else ref[field]=text;
    value.references={...value.references,[args.device]:ref};

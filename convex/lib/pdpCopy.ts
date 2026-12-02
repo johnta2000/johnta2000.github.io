@@ -2,6 +2,7 @@ import { diffArrays, diffChars } from 'diff';
 
 export const staleAfter = 30 * 60 * 60 * 1000;
 export const layoutText = (value: string) => value.replace(/[ \t\r\n\f\u00a0]+/g, ' ').replace(/^ | $/g, '');
+const rateSlot = /\b(?:XX\.XX|XX|X)(?=%| billing cycles\b)/;
 
 export function checkedBullets(input: string[]) {
   const bullets = input.map(layoutText);
@@ -12,10 +13,9 @@ export function checkedBullets(input: string[]) {
 
 // A rate-only difference still requires evidence. This classification never makes a comparison pass.
 function rateValuesOnly(approved: string, live: string) {
-  const slots = /\b(?:XX\.XX|XX|X)(?=%| billing cycles\b)/g;
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let end = 0, pattern = '';
-  for (const match of approved.matchAll(slots)) {
+  for (const match of approved.matchAll(new RegExp(rateSlot,'g'))) {
     pattern += escape(approved.slice(end, match.index)) + (match[0].includes('.') ? '\\d+\\.\\d{2}' : '\\d+');
     end = match.index! + match[0].length;
   }
@@ -41,7 +41,15 @@ export function compareHighlights(reference: string[], observed: string[], withT
   for (const part of diffArrays(approved, live)) {
     if (part.removed) removed += part.count;
     else if (part.added) added += part.count;
-    else { flush(); matched += part.count; a += part.count; b += part.count; }
+    else {
+      flush();
+      for (const value of part.value) {
+        a++; b++;
+        if (rateSlot.test(value)) rows.push({kind:'placeholder',expectedNumber:a,liveNumber:b,
+          parts:withText?[{value,side:'both'}]:[]});
+        else matched++;
+      }
+    }
   }
   flush();
   const status = rows.some(r => r.kind !== 'rate') ? 'mismatch' : rows.length ? 'rates' : 'match';

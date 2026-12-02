@@ -41,18 +41,19 @@ window.PdpCopyReview=(()=>{
     }
   }
   function difference(row,esc) {
-    const titles={rate:'Rate placeholders',extra:'Extra live bullet',missing:'Missing live bullet',changed:'Wording differs'};
+    const titles={rate:'Rate placeholders',placeholder:'Unfilled rate placeholder on the live page',extra:'Extra live bullet',missing:'Missing live bullet',changed:'Wording differs'};
     const nums=row.expectedNumber && row.liveNumber && row.expectedNumber!==row.liveNumber?
       'Approved '+row.expectedNumber+' / live '+row.liveNumber:'Bullet '+(row.expectedNumber || row.liveNumber);
     const line=side=>row.parts.filter(p=>p.side===side || p.side==='both').map(p=>p.side==='both'?esc(p.value):'<mark>'+esc(p.value)+'</mark>').join('');
     return `<li><strong>${esc(nums)} · ${esc(titles[row.kind])}</strong><div class="copy-pair"><div><b>Approved</b><p>${line('approved') || '—'}</p></div><div><b>Live</b><p>${line('live') || '—'}</p></div></div></li>`;
   }
   async function detail(args) {
-    const {panel,button,record,device,reference,api,esc}=args;
+    const {panel,button,record,device,reference,api,esc,privatePdf}=args;
+    if(panel.dataset.importing==='true')return;
     const rpc=(name,fields,write=false)=>api(name,{recordKey:record.key,device,...fields},write,'pdpCopyChecks');
     try {
       const r=await rpc('review',{reference});
-      if(!panel.isConnected)return;
+      if(!panel.isConnected || panel.dataset.importing==='true')return;
       const status=r.stale?'stale':r.status,label=labels[status];
       if(!label)throw Error('Missing result');
       button.textContent='Copy check · '+label;
@@ -69,7 +70,26 @@ window.PdpCopyReview=(()=>{
         ${r.rows?.length?'<ol class="copy-diffs">'+r.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}
         ${r.dailyFile && r.fileKey!==r.dailyFile?'<p><a href="'+esc(href(record.key,device,r.dailyFile))+'">View the daily reference</a></p>':''}
         ${canSelect?'<button data-watch>Use this PDF for daily checks</button>':''}
-        <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><div role="status"></div>`;
+        ${reference && r.page && !r.reviewed && !record.value.archived?'<label class="copy-import">Import verified Highlights from a text file<input type="file" accept=".txt,text/plain" data-transcript><small>Choose a UTF-8 file with one bullet per line, verified against this PDF in order.</small></label>':''}
+        <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><a href="https://github.com/johnta2000/johnta2000.github.io/actions/workflows/pdp-copy-check.yml" target="_blank" rel="noopener noreferrer">Open scan workflow</a><div role="status"></div>`;
+      const upload=panel.querySelector('[data-transcript]');
+      if(upload)upload.onchange=async()=>{
+        const file=upload.files[0];if(!file)return;
+        const status=panel.querySelector('[role=status]');panel.dataset.importing='true';upload.disabled=true;
+        try {
+          if(file.size>128000)throw Error('Choose a text file under 128 KB.');
+          const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/(?:\r\n|\r|\n)+$/,'');
+          const bullets=raw.split(/\r\n|\r|\n/);
+          if(bullets.some(line=>!line.trim()))throw Error('Use one complete bullet per line and remove blank lines.');
+          status.textContent='Saving against the selected PDF…';
+          const pdf=await privatePdf(reference),digest=await crypto.subtle.digest('SHA-256',await pdf.arrayBuffer());
+          if(!panel.isConnected)return;
+          const sha256=btoa(String.fromCharCode(...new Uint8Array(digest)));
+          await rpc('saveBaseline',{fileKey:reference,page:r.page,sha256,bullets,expectedRevision:0},true);
+          reset();delete panel.dataset.importing;if(panel.isConnected)await detail(args);
+        } catch(e){status.textContent='Import failed. '+e.message+' Your original file is available to retry.';}
+        finally {delete panel.dataset.importing;upload.disabled=false;upload.value='';}
+      };
       const watch=panel.querySelector('[data-watch]');
       if(watch)watch.onclick=async()=>{
         watch.disabled=true;

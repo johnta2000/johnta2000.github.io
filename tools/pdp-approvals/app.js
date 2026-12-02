@@ -261,7 +261,7 @@
     </div>`;
     if (!marketplace) {
       const panel=$('copy-check'),button=$('check-toggle');
-      const loadCheck=()=>PdpCopyReview.detail({panel,button,record:r,device,reference:referenceKey || ref.fileKey || '',esc,api});
+      const loadCheck=()=>PdpCopyReview.detail({panel,button,record:r,device,reference:referenceKey || ref.fileKey || '',esc,api,privatePdf});
       panel.addEventListener('refresh-copy',loadCheck);
       button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));route({check:panel.hidden?null:'1'});if(!panel.hidden)void loadCheck();};
       void loadCheck();

@@ -55,7 +55,7 @@ export async function observe(browser,record,device) {
 }
 
 const service='https://rapid-shark-565.convex.cloud/api/action';
-async function workerCall(name,args) {
+async function makeRequest(name,args) {
   const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
   url.searchParams.set('audience','https://www.john-ta.com/tools/pdp-approvals/scan');
   const oidc=await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},signal:AbortSignal.timeout(20000)});
@@ -66,6 +66,15 @@ async function workerCall(name,args) {
   const body=await res.json();
   if (!res.ok || body.status!=='success') throw Error('The tracker could not complete the scan request ('+name+').');
   return body.value;
+}
+async function workerCall(name,args) {
+  for (let attempt=0;;attempt++) {
+    try { return await makeRequest(name,args); }
+    catch(error) {
+      if(attempt===2)throw error;
+      await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
+    }
+  }
 }
 
 export async function runScan(browser,call) {
