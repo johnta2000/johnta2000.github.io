@@ -1,7 +1,6 @@
-// Fictional review fixture. Every layout reads the same seven days.
-export const dates = ['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25'];
+// Fictional review fixtures. Each standings period contains seven complete dates.
 export const weekdays = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
-export const dateLabel = i => weekdays[i] + ', Nov ' + (19 + i);
+const shortDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', timeZone:'UTC'});
 
 export const metrics = {
   sleep: { label: 'Time asleep', short: 'Sleep', average: 'Average per night', minimum: 4 },
@@ -23,11 +22,14 @@ const people = [
   ['Sam', 'WHOOP', [458,454,476,468,null,474,457], [71,77,67,72,null,75,81], [0,39,0,47,25,47,5]],
   ['Riley', 'Eight Sleep', Array(7).fill(null), null, null]
 ];
-export const members = people.map(([name, provider, sleep, recovery, workout], index) => {
+export function sampleReadings(index, provider, sleep, recovery, workout) {
   const missing = () => Array(7).fill(null);
   const score = sleep.map((v, day) => v === null || provider === 'Apple Health' ? null :
     Math.min(97, Math.max(61, Math.round(82 + (v - 448) * .19 + ((day + 7 + index) % 3 - 1) * 2))));
-  return {id:name.toLowerCase(), name, provider, private:name==='Riley', readings:{sleep, score, recovery:recovery ?? missing(), workout:workout ?? missing()}};
+  return {sleep, score, recovery:recovery ?? missing(), workout:workout ?? missing()};
+}
+export const members = people.map(([name, provider, sleep, recovery, workout], index) => {
+  return {id:name.toLowerCase(), name, provider, private:name==='Riley', readings:sampleReadings(index, provider, sleep, recovery, workout)};
 });
 export const memberById = Object.fromEntries(members.map(p => [p.id, p]));
 
@@ -61,8 +63,8 @@ function rank(rows, direction = -1) {
   return rows;
 }
 
-function weeklyRows(key) {
-  return rank(members.map(person => {
+function weeklyRows(key, roster) {
+  return rank(roster.map(person => {
     const series = person.readings[key];
     const observed = series.filter(Number.isFinite);
     const count = observed.length;
@@ -75,19 +77,30 @@ function weeklyRows(key) {
     return {person, series, count, value, low, high, avg, span:count ? high-low : null};
   }));
 }
-export const weekly = Object.fromEntries(metricKeys.map(k => [k, weeklyRows(k)]));
+export function sampleWeek(start, roster) {
+  const first = Date.parse(start + 'T00:00:00Z');
+  const dates = weekdays.map((_, index) => new Date(first + index * 86400000).toISOString().slice(0,10));
+  const labels = dates.map(date => shortDate.format(new Date(date + 'T00:00:00Z')));
+  const sameMonth = dates[0].slice(0,7) === dates[6].slice(0,7);
+  const label = labels[0] + (sameMonth ? '–' + Number(dates[6].slice(-2)) : ' – ' + labels[6]);
+  const dateLabel = day => weekdays[day] + ', ' + labels[day];
+  const weekly = Object.fromEntries(metricKeys.map(key => [key, weeklyRows(key, roster)]));
+  const byPerson = Object.fromEntries(metricKeys.map(key => [key, Object.fromEntries(weekly[key].map(r => [r.person.id,r]))]));
+  const nightly = Object.fromEntries(metricKeys.map(key => [key, dates.map((_, day) =>
+    rank(weekly[key].map(r => ({...r, value:r.series[day]}))))]));
+  return {start, dates, label, dateLabel, weekly, byPerson, nightly};
+}
+export const latestWeek = sampleWeek('2026-11-19', members);
+export const {dates, dateLabel, weekly, byPerson, nightly} = latestWeek;
 // All member and standings plots use the same units and bounds for a metric.
-export function weeklyAxis(key) {
-  const values = weekly[key].flatMap(row => row.series.filter(Number.isFinite));
+export function weeklyAxis(key, weeks = [latestWeek]) {
+  const values = weeks.flatMap(week => week.weekly[key].flatMap(row => row.series.filter(Number.isFinite)));
   const step = key === 'sleep' ? 30 : key === 'workout' ? 15 : 5;
   const min = values.length ? Math.floor(Math.min(...values) / step) * step : 0;
   const upper = values.length ? Math.ceil(Math.max(...values) / step) * step : step;
   const max = Math.max(min + step, upper);
   return {min, max, percent: value => 100 * (value - min) / (max - min)};
 }
-export const byPerson = Object.fromEntries(metricKeys.map(k => [k, Object.fromEntries(weekly[k].map(r => [r.person.id,r]))]));
-export const nightly = Object.fromEntries(metricKeys.map(k => [k, dates.map((_, day) =>
-  rank(weekly[k].map(r => ({...r, value:r.series[day]}))))]));
 export function spreadRows(key) {
   return rank(weekly[key].map(r => ({...r, value:r.value === null ? null : r.span})), 1);
 }

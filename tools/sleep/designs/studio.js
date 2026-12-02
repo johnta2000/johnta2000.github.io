@@ -1,8 +1,10 @@
 import {ladderReview,ladderViews,positionLadderPanel} from './ladder-review.mjs';
+import {ladderWeek, switchWeek} from './sample-history.mjs';
+import {mountWeekScroll} from './trend-weeks.mjs';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
-import { dates, designById, directions, memberById, metricKeys } from './sample.mjs';
+import { dates, designById, directions, latestWeek, memberById, metricKeys } from './sample.mjs';
 import { board, matchup, thumbnail } from './boards.mjs';
 
 const page = document.getElementById('content');
@@ -14,7 +16,7 @@ const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
 const narrowLadder=window.matchMedia('(max-width:780px)');
-const defaults = {overview:false,ladder:'',personView:'',study:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const defaults = {overview:false,ladder:'',personView:'',study:'',week:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
@@ -23,7 +25,9 @@ function read(url) {
   if(Object.hasOwn(ladderViews,p.get('ladder'))) {
     s.ladder=p.get('ladder');
     s.overview=p.get('overview')==='1' && validPerson(p.get('inspect'));
-    if(dates.includes(p.get('night')))s.night=p.get('night');
+    const week=ladderWeek(p.get('week'),p.get('night'));
+    s.week=week.start;
+    if(week.dates.includes(p.get('night')))s.night=p.get('night');
   } else if(Object.hasOwn(personViews,p.get('detail'))) {
     s.personView=p.get('detail');
     if(dates.includes(p.get('night'))) s.night=p.get('night');
@@ -73,7 +77,12 @@ function href(patch={}) {
   const s=nextState(patch), u=new URL(base.href), p=u.searchParams;
   if(s.settings)p.set('controls','open');
   if(s.inspect)p.set('inspect',s.inspect);
-  if(s.ladder) {p.set('ladder',s.ladder);if(s.overview&&s.inspect)p.set('overview','1');if(s.night)p.set('night',s.night)}
+  if(s.ladder) {
+    p.set('ladder',s.ladder);
+    if(s.overview&&s.inspect)p.set('overview','1');
+    if(s.week&&s.week!==latestWeek.start)p.set('week',s.week);
+    if(s.night)p.set('night',s.night);
+  }
   else if(s.personView) {p.set('detail',s.personView);if(s.night)p.set('night',s.night)}
   else if(s.study) {p.set('study',s.study);if(s.night)p.set('night',s.night)}
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
@@ -125,7 +134,10 @@ function detail() {
   const extras=state.duel?matchup(c):link(href({duel:true})+'#matchup','Compare two people','match-link');
   return top+body+'<div class="extras">'+extras+rules()+'</div>';
 }
+let unmountWeekScroll;
 function render() {
+  unmountWeekScroll?.();
+  unmountWeekScroll=undefined;
   const dark=state.theme==='dark'||(state.theme==='auto'&&appearance.matches);
   document.documentElement.dataset.scheme=dark?'dark':'light';
   themeButton.innerHTML='<span class="theme-dot" aria-hidden="true"></span>'+({auto:'System',light:'Light',dark:'Dark'}[state.theme]);
@@ -133,8 +145,16 @@ function render() {
   themeButton.title='Change appearance';
   document.querySelector('[data-studio-home]').href=href(galleryPatch);
   const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
-  page.innerHTML=state.ladder?ladderReview({s:state,url:href}):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
-  if(state.ladder)positionLadderPanel(page,narrowLadder.matches);
+  const week=state.ladder?ladderWeek(state.week):latestWeek;
+  page.innerHTML=state.ladder?ladderReview({s:state,url:href,week}):state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
+  document.getElementById('sample-period').textContent='Fictional readings · '+week.label+', '+week.start.slice(0,4);
+  if(state.ladder){
+    positionLadderPanel(page,narrowLadder.matches);
+    unmountWeekScroll=mountWeekScroll(page,week,(target,keyboard)=>{
+      navigate(href(switchWeek(week,target,state.night)),true);
+      if(keyboard)page.querySelector('.lr-trend-pages')?.focus({preventScroll:true});
+    });
+  }
   const sheet=page.querySelector('.pr-sheet');
   if(sheet){sheet.showModal();sheet.scrollTop=sheetScroll}
   const title=state.ladder?'Ladder + range · '+ladderViews[state.ladder]:state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
@@ -190,7 +210,8 @@ function returnFocus(f) {
   if(!scope)return;
   if(f.scope)scope=[...scope.querySelectorAll('nav[aria-label]')].find(n=>n.getAttribute('aria-label')===f.scope)||scope;
   const a=[...scope.querySelectorAll('a[data-nav]')].find(n=>f.label?n.getAttribute('aria-label')===f.label:n.textContent.trim()===f.text);
-  a?.focus({preventScroll:true});
+  if(a)a.focus({preventScroll:true});
+  else if(f.scope==='Browse weeks')scope.querySelector('time')?.focus({preventScroll:true});
 }
 document.addEventListener('click', e=>{
   const a=e.target.closest('a[data-nav],a[data-studio-home]');
@@ -253,3 +274,8 @@ page.addEventListener('click',async e=>{
   await copy(message+' '+url,'Pick copied. Paste it into your group chat.',button);
 });
 render();
+if (state.ladder==='trend' && state.inspect && !state.overview && narrowLadder.matches &&
+    performance.getEntriesByType('navigation')[0]?.type==='navigate') {
+  const row=page.querySelector('.lr-row[aria-expanded="true"]');
+  if(row&&row.getBoundingClientRect().top>innerHeight*.65)row.scrollIntoView({block:'start'});
+}

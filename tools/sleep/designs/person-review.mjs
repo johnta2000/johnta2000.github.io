@@ -1,9 +1,9 @@
-import {byPerson, dates, dateLabel, difference, format, gapReason, memberById, metricKeys, metrics, nightly, weekly, weeklyAxis, weekdays} from './sample.mjs';
+import {byPerson, dates, dateLabel, difference, format, gapReason, latestWeek, memberById, metricKeys, metrics, weeklyAxis, weekdays} from './sample.mjs';
 
 export const personViews = {inline:'Inline',sheet:'Detail sheet',profile:'Profile page'};
 const week='Nov 19–25';
 export const read=(key,value)=>format(key,Number.isFinite(value)?Math.round(value*10)/10:null);
-export const rowsFor=(key,night)=>night?nightly[key][dates.indexOf(night)]:weekly[key];
+export const rowsFor=(key,night,period=latestWeek)=>night?period.nightly[key][period.dates.indexOf(night)]:period.weekly[key];
 export const valueFor=(key,row,night)=>row.rank?read(key,row.value):gapReason(row,key,!!night);
 export function nav(c,patch,label,active=false,attrs=''){
   return '<a data-nav href="'+c.url(patch)+'"'+(active?' aria-current="true"':'')+' '+attrs+'>'+label+'</a>';
@@ -13,10 +13,11 @@ function layouts(c){
 }
 export function filters(c){
   const {night,metric,settings}=c.s;
+  const {dates,dateLabel,label}=c.week??latestWeek;
   const control=nav(c,{settings:!settings},settings?'Done':'Change',false, 'class="pr-change" aria-expanded="'+settings+'"');
   const period='<nav aria-label="Standings date">'+nav(c,{night:''},'Week',!night)+dates.map((d,i)=>nav(c,{night:d},weekdays[i]+' '+d.slice(-2),night===d)).join('')+'</nav>';
   const choices='<nav aria-label="Standings metric">'+metricKeys.map(k=>nav(c,{metric:k},metrics[k].label,metric===k)).join('')+'</nav>';
-  return '<div class="pr-context"><span>'+metrics[metric].label+' · '+(night?dateLabel(dates.indexOf(night)):week)+'</span>'+control+'</div>'+(settings?'<section class="pr-controls">'+choices+period+'</section>':'');
+  return '<div class="pr-context"><span>'+metrics[metric].label+' · '+(night?dateLabel(dates.indexOf(night)):label)+'</span>'+control+'</div>'+(settings?'<section class="pr-controls">'+choices+period+'</section>':'');
 }
 function trend(c, w) {
   const {metric: key, night} = c.s;
@@ -46,6 +47,7 @@ function trend(c, w) {
 }
 export function measures(c,person){
   const {night,metric}=c.s;
+  const {dates,dateLabel,byPerson,nightly}=c.week??latestWeek;
   const day=night||dates.at(-1),idx=dates.indexOf(day);
   return '<table class="pr-measures"><caption>All metrics</caption><thead><tr><th>Metric</th><th>'+dateLabel(idx)+'</th><th>Week¹</th></tr></thead><tbody>'+metricKeys.map(k=>{
     const w=byPerson[k][person],d=nightly[k][idx].find(r=>r.person.id===person);
