@@ -1,6 +1,6 @@
 import {difference, metricKeys, metrics, memberById, weekdays} from './sample.mjs';
 import {ladderAxes} from './sample-history.mjs';
-import {medianReading, periodControls, trendDetail} from './trend-weeks.mjs?v=member-4';
+import {medianReading, periodControls, trendDetail} from './trend-weeks.mjs?v=layouts-5';
 import {nav, read, rowsFor, valueFor} from './person-review.mjs';
 import {rangeMark} from './finalists.mjs?v=trend-2';
 
@@ -29,7 +29,7 @@ function memberMetrics(c) {
     + '<th scope="col">' + (hasDay ? 'Week' : label) + '</th>';
   const rows = metricKeys.map(key => {
     const summary = byPerson[key][inspect];
-    const link = nav(c,{metric:key,settings:false},metrics[key].label,metric === key,'data-metric-trend');
+    const link = nav(c,{metric:key,rankBy:c.s.layout==='matrix' ? (c.s.rankBy || metric) : '',settings:false},'<i class="lr-swatch" aria-hidden="true"></i>' + metrics[key].label,metric === key,'data-metric-trend data-metric="' + key + '"');
     let cells;
     if (!summary.count) {
       cells = '<td class="lr-unavailable" colspan="' + (hasDay ? 2 : 1) + '">No readings this week</td>';
@@ -40,7 +40,7 @@ function memberMetrics(c) {
     }
     return '<tr><th scope="row">' + link + '</th>' + cells + '</tr>';
   }).join('');
-  const title = hasDay ? (inspect === 'you' ? 'Your metrics' : memberById[inspect].name + '’s metrics') : 'Weekly metrics';
+  const title = c.s.layout==='matrix' ? 'Metric ranks' : hasDay ? (inspect === 'you' ? 'Your metrics' : memberById[inspect].name + '’s metrics') : 'Weekly metrics';
   return '<section class="lr-breakdown"><header><h3 id="lr-breakdown-title">' + title
     + '</h3>' + (hasDay ? '<small>' + label + '</small>' : '') + '</header><table aria-labelledby="lr-breakdown-title"><thead><tr>'
     + '<th scope="col">Metric</th>' + columns + '</tr></thead><tbody>' + rows + '</tbody></table></section>';
@@ -60,12 +60,14 @@ function memberTrend(c, rows) {
   const {dates, dateLabel, byPerson} = c.week;
   const row = byPerson[metric][inspect];
   const source = row.person.private ? 'Private member' : row.person.provider + ' · ' + row.count + ' of 7 days tracked';
-  const close = nav(c, {inspect:'', settings:false}, '<span aria-hidden="true">×</span>', false,
+  const matrix=c.s.layout==='matrix';
+  const report=c.s.layout==='report';
+  const close = nav(c, c.standings, '<span aria-hidden="true">×</span>', false,
     'class="lr-close" data-return-standings aria-label="Close trend" title="Close trend"');
   const heading = '<header class="lr-panelhead"><div><h2 id="lr-person" tabindex="-1">' + row.person.name
     + '</h2><small>' + source + '</small></div>' + close + '</header>';
   if (row.person.private) {
-    return '<section class="lr-panel" aria-labelledby="lr-person"><div class="lr-member-chart">' + heading
+    return '<section class="lr-panel" aria-labelledby="lr-person"><div class="lr-member-chart" tabindex="-1">' + heading
       + '<p class="lr-empty">This member keeps their readings private.</p></div></section>';
   }
   const ranked = rows.find(item => item.person.id === inspect);
@@ -76,8 +78,11 @@ function memberTrend(c, rows) {
     + valueFor(metric,ranked,night) + '</strong></div>' + (context ? '<small>' + context + '</small>' : '') + '</div>';
   const range = row.count ? '<div class="lr-chart-key"><span>Range <b>' + read(metric,row.low) + ' – ' + read(metric,row.high)
     + '</b></span><span class="lr-average-key">Avg <b>' + read(metric,row.avg) + '</b></span></div>' : '';
-  return '<section class="lr-panel" aria-labelledby="lr-person"><div class="lr-member-chart">' + heading + reading
-    + trendDetail(c) + range + '</div>' + memberMetrics(c) + '</section>';
+  const stats=memberMetrics(c);
+  const headline = report ? '<p class="lr-report-context">' + (context || scope) + '</p>' : reading;
+  const chart = '<div class="lr-member-chart" tabindex="-1">' + (matrix ? '' : heading) + headline
+    + trendDetail(c, matrix || report ? metrics[metric].label + ' trend' : '') + range + '</div>';
+  return '<section class="lr-panel" aria-labelledby="lr-person">' + (matrix ? heading + stats + chart : chart + stats) + '</section>';
 }
 
 function groupTrend(c, rows) {
@@ -85,10 +90,47 @@ function groupTrend(c, rows) {
   const coverage = rows.filter(r => !r.person.private && Number.isFinite(r.value)).length;
   const scope = night ? 'Median · ' + c.week.dateLabel(c.week.dates.indexOf(night))
     : metric === 'workout' ? 'Median weekly total' : 'Median weekly average';
+  if (c.s.layout==='report') {
+    const period = night ? c.week.dateLabel(c.week.dates.indexOf(night)) : 'this week';
+    return '<section class="lr-summary lr-report-chart"><header><h2>' + metrics[metric].label + ' trend</h2><small>' + c.week.label
+      + '</small></header>' + trendDetail(c) + '<small class="lr-report-coverage">' + coverage + ' of ' + rows.length
+      + ' members ranked ' + period + '</small></section>';
+  }
   return '<section class="lr-summary"><header><h2>Group trend</h2><small>' + metrics[metric].label + '</small></header>'
     + '<div class="lr-reading"><small>' + scope + '</small><div><strong>' + read(metric,medianReading(rows))
     + '</strong></div><small>' + coverage + ' of ' + rows.length + ' members ranked</small></div>'
     + trendDetail(c) + '</section>';
+}
+
+function rankMatrix(c) {
+  const {metric,night} = c.s;
+  const sort=c.s.rankBy || metric;
+  const peers = Object.fromEntries(metricKeys.map(key => [key,rowsFor(key,night,c.week)]));
+  const ranked = Object.fromEntries(metricKeys.map(key => [key,new Map(peers[key].map(row => [row.person.id,row]))]));
+  const rows=peers[sort];
+  const headings = metricKeys.map(key => '<th scope="col" data-metric="' + key + '"'
+    + (sort === key ? ' aria-sort="descending"' : '') + '>'
+    + nav(c,{metric:key,rankBy:'',settings:false}, '<i class="lr-swatch" aria-hidden="true"></i>' + metrics[key].short,sort === key,
+      'aria-label="Rank by ' + metrics[key].label.toLowerCase() + '"') + '</th>').join('');
+  const members = rows.map(({person}) => {
+    const name = nav(c,{inspect:person.id,metric:sort,rankBy:'',settings:false},'<span>' + person.name + '</span>',false,
+      'class="lr-row lr-matrix-name" data-person="' + person.id + '" aria-label="Open trend for ' + person.name + '"');
+    const cells = person.private ? '<td colspan="4" class="lr-private-cell">Readings are private</td>' : metricKeys.map(key => {
+      const row = ranked[key].get(person.id);
+      const reading = valueFor(key,row,night);
+      const tied = row.rank && peers[key].some(peer=>peer.person.id!==person.id && peer.rank===row.rank);
+      const mark = row.rank ? (tied ? 'T' : '#') + row.rank : '—';
+      return '<td data-metric="' + key + '"' + (key === sort ? ' data-sorted' : '') + (row.rank ? '' : ' data-missing') + '>' + nav(c,{metric:key,rankBy:sort,inspect:person.id,settings:false},
+        '<strong>' + mark + '</strong><small>' + (row.rank ? reading : (night ? 'Missing' : 'Unranked')) + '</small>',false,
+        'data-person="' + person.id + '" data-cell="' + key + '" aria-label="' + person.name + ', ' + metrics[key].label
+        + ', ' + (row.rank ? rankLabel(row,peers[key]) + ', ' : '') + reading + '"') + '</td>';
+    }).join('');
+    return '<tr><th scope="row">' + name + '</th>' + cells + '</tr>';
+  }).join('');
+  return '<table class="lr-matrix"><caption class="sr-only">Member ranks and readings for '
+    + (night ? c.week.dateLabel(c.week.dates.indexOf(night)) : c.week.label)
+    + '</caption><thead><tr><th scope="col">Member</th>' + headings + '</tr></thead><tbody>' + members + '</tbody></table>'
+    + '<p class="lr-note">T indicates a shared rank.</p>';
 }
 
 function roster(c, rows) {
@@ -121,21 +163,24 @@ export function renderLadder(page, c) {
     review = page.querySelector('.lr-review');
   }
 
-  const {metric, night, inspect} = c.s;
+  const {metric, night, inspect, layout} = c.s;
+  review.dataset.layout=layout;
+  review.dataset.metric=metric;
+  review.querySelector('.lr-boardhead h1').textContent={sheet:'Group standings',report:'Group trends',matrix:'Rank matrix'}[layout];
   const rows = rowsFor(metric,night,c.week);
   review.toggleAttribute('data-member', Boolean(inspect));
   review.querySelector('.lr-period-bar').innerHTML = periodControls(c);
 
   // Keep both the rows and their positions intact when somebody opens or closes a trend.
   const list = review.querySelector('.lr-roster');
-  const rosterUrl = c.url({inspect:'', settings:false});
+  const rosterUrl = c.url(c.standings);
   if (list.dataset.period !== rosterUrl) {
     list.dataset.period = rosterUrl;
     const date = night ? c.week.dateLabel(c.week.dates.indexOf(night)) : 'the daily average';
-    list.innerHTML = roster(c,rows) + '<p class="lr-note"><i aria-hidden="true"></i>Weekly low–high · Dot marks ' + date + '</p>';
+    list.innerHTML = layout==='matrix' ? rankMatrix(c) : roster(c,rows) + '<p class="lr-note"><i aria-hidden="true"></i>Weekly low–high · Dot marks ' + date + '</p>';
   }
-  for (const link of list.querySelectorAll('.lr-row')) {
-    if (link.dataset.person === inspect) link.setAttribute('aria-current','true');
+  for (const link of list.querySelectorAll('[data-person]')) {
+    if (link.dataset.person === inspect && (!link.dataset.cell || link.dataset.cell === metric)) link.setAttribute('aria-current','true');
     else link.removeAttribute('aria-current');
   }
   review.querySelector('.lr-side').innerHTML = inspect ? memberTrend(c,rows)

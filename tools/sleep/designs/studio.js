@@ -1,6 +1,7 @@
-import {renderLadder} from './ladder-review.mjs?v=member-4';
+import {layouts, layoutStudy, mountLayoutStudy} from './layout-study.mjs?v=layouts-5';
+import {renderLadder} from './ladder-review.mjs?v=layouts-5';
 import {ladderWeek, switchWeek} from './sample-history.mjs';
-import {mountLadderPeriod} from './trend-weeks.mjs?v=member-4';
+import {mountLadderPeriod} from './trend-weeks.mjs?v=layouts-5';
 import {personReview, personViews} from './person-review.mjs';
 import { finalists, finalistsReview } from './finalists.mjs?v=trend-2';
 import { mobileReview, phoneLayouts } from './mobile.mjs';
@@ -16,15 +17,19 @@ const manual = document.getElementById('share-text');
 const appearance = window.matchMedia('(prefers-color-scheme: dark)');
 const base = new URL('./', location.href);
 const narrowLadder=window.matchMedia('(max-width:780px)');
-const defaults = {ladder:'',personView:'',study:'',week:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
+const defaults = {review:false,device:'phone',layout:'sheet',rankBy:'',ladder:'',personView:'',study:'',week:'',night:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'', with:'', choose:'', metric:'sleep', second:'workout', who:'jordan', peer:'you', day:3, theme:'auto', duel:false, side:0, edit:false, rules:false};
 const validDesign = id => Object.hasOwn(designById,id);
 const validPerson = id => Object.hasOwn(memberById,id);
 
 function read(url) {
   const p = url.searchParams, s = {...defaults};
   // Links previously shared from the four-way design study open the same person in Trend.
-  if (['trend','range','calendar','log'].includes(p.get('ladder'))) {
-    s.ladder='trend';
+  if (p.get('review')==='layouts' || ['trend','range','calendar','log'].includes(p.get('ladder'))) {
+    s.review=p.get('review')==='layouts';
+    if (!s.review) s.ladder='trend';
+    if (Object.hasOwn(layouts,p.get('layout'))) s.layout=p.get('layout');
+    if (s.layout==='matrix' && metricKeys.includes(p.get('rank'))) s.rankBy=p.get('rank');
+    if (p.get('device')==='desktop') s.device='desktop';
     const week=ladderWeek(p.get('week'),p.get('night'));
     s.week=week.start;
     if(week.dates.includes(p.get('night')))s.night=p.get('night');
@@ -77,8 +82,14 @@ function href(patch={}) {
   const s=nextState(patch), u=new URL(base.href), p=u.searchParams;
   if(s.settings)p.set('controls','open');
   if(s.inspect)p.set('inspect',s.inspect);
-  if(s.ladder) {
-    p.set('ladder',s.ladder);
+  if(s.review || s.ladder) {
+    if (s.review) p.set('review','layouts');
+    else {
+      p.set('ladder',s.ladder);
+      if (s.layout!=='sheet') p.set('layout',s.layout);
+      if (s.layout==='matrix' && s.rankBy && s.rankBy!==s.metric) p.set('rank',s.rankBy);
+    }
+    if (s.device==='desktop') p.set('device','desktop');
     if(s.week&&s.week!==latestWeek.start)p.set('week',s.week);
     if(s.night)p.set('night',s.night);
   }
@@ -87,7 +98,8 @@ function href(patch={}) {
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
   else if(s.choose) p.set('compare',s.choose);
   else if(s.design) {p.set('design',s.design);if(s.with)p.set('with',s.with)}
-  for(const k of ['metric','second','who','peer','theme']) if(s[k]!==defaults[k])p.set(k,s[k]);
+  const keys=s.ladder || s.review ? ['metric','theme'] : ['metric','second','who','peer','theme'];
+  for(const k of keys) if(s[k]!==defaults[k])p.set(k,s[k]);
   if(s.day!==defaults.day)p.set('day',dates[s.day]);
   if(s.duel)p.set('match','1');
   if(s.rules)p.set('rules','1');
@@ -95,7 +107,7 @@ function href(patch={}) {
   if(s.side)p.set('side','2');
   return u.pathname+u.search;
 }
-const galleryPatch = {ladder:'',personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
+const galleryPatch = {review:false,layout:'sheet',rankBy:'',device:'phone',ladder:'',personView:'',study:'',mobile:'',beside:'bands',inspect:'',settings:false,design:'',with:'',choose:'',duel:false,edit:false,side:0,rules:false};
 const designPatch = id => ({...galleryPatch,design:id, with:'', choose:'', duel:false, edit:false, side:0,rules:false});
 const choosePatch = id => ({...galleryPatch, choose:id});
 const link = (url, label, classes='') => '<a data-nav href="'+url+'" class="'+classes+'">'+label+'</a>';
@@ -115,7 +127,7 @@ function gallery() {
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
   const ladderEntry=link(href({ladder:'trend',night:dates[3]}),'Group standings <span>Open Trend ↗</span>','phone-entry');
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+    (choosing?'':link(href({review:true,night:dates[1],metric:'score'}),'Standings layouts <span>Compare three mockups ↗</span>','phone-entry')+ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -145,9 +157,19 @@ function render() {
   themeButton.title='Change appearance';
   document.querySelector('[data-studio-home]').href=href(galleryPatch);
   const sheetScroll=page.querySelector('.pr-sheet')?.scrollTop||0;
-  const week=state.ladder?ladderWeek(state.week):latestWeek;
-  const context={s:state,url:href,week};
-  if (state.ladder) renderLadder(page,context);
+  const week=state.ladder||state.review?ladderWeek(state.week):latestWeek;
+  const context={s:state,url:href,week,standings:standingsPatch()};
+  const layoutLink=document.querySelector('[data-layout-home]');
+  layoutLink.hidden=!state.ladder;
+  layoutLink.href=href({review:true,ladder:'',settings:false});
+  document.querySelector('.mast-label').hidden=Boolean(state.ladder);
+  const toolsHost=narrowLadder.matches && state.ladder ? document.querySelector('.lr-footer-tools') : document.querySelector('.topbar-inner');
+  const utilities=document.querySelector('.mast-actions');
+  if (utilities.parentElement!==toolsHost) toolsHost.append(utilities);
+  if (state.review) {
+    page.innerHTML=layoutStudy(context);
+    unmountLadderPeriod=mountLayoutStudy(page);
+  } else if (state.ladder) renderLadder(page,context);
   else page.innerHTML=state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();
   document.getElementById('sample-period').textContent='Fictional readings · '+week.label+', '+week.start.slice(0,4);
   if(state.ladder){
@@ -158,13 +180,20 @@ function render() {
   }
   const sheet=page.querySelector('.pr-sheet');
   if(sheet){sheet.showModal();sheet.scrollTop=sheetScroll}
-  const title=state.ladder?(state.inspect?memberById[state.inspect].name+' · Trend':'Group standings'):state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
+  const title=state.review?'Standings layouts':state.ladder?(state.inspect?memberById[state.inspect].name+' · Trend':'Group standings'):state.personView?(state.inspect?memberById[state.inspect].name+' · ':'')+personViews[state.personView]:state.study?finalists[state.study].name+' · Standings study':state.mobile?phoneLayouts[state.mobile].name+' · Mobile moodboards':state.with?designById[state.design].name+' + '+designById[state.with].name:state.design?designById[state.design].name:state.choose?'Compare designs':'Group standings design review';
   document.title=title+' · Sleepington';
 }
 
-function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder)].join('/')}
+function routeID(s) {return [s.design,s.with,s.choose,Boolean(s.mobile),Boolean(s.study),Boolean(s.personView),Boolean(s.ladder),s.ladder?s.layout:'',s.review].join('/')}
 function memberRow(id) {
   return id && page.querySelector('.lr-row[data-person="'+id+'"]');
+}
+function returnRow(id,anchor) {
+  if (anchor?.id===id && anchor.cell) {
+    const cell=page.querySelector('.lr-matrix [data-person="'+id+'"][data-cell="'+anchor.cell+'"]');
+    if (cell) return cell;
+  }
+  return memberRow(id);
 }
 function canonicalizeLadder(url) {
   if (state.ladder && (url.searchParams.get('ladder') !== 'trend' || url.searchParams.has('overview'))) {
@@ -172,7 +201,7 @@ function canonicalizeLadder(url) {
   }
 }
 function returnToMemberRow(id, anchor) {
-  const row = memberRow(id);
+  const row = returnRow(id,anchor);
   if (!row) return;
   row.focus({preventScroll:true});
   if (anchor?.id === id) {
@@ -186,7 +215,7 @@ function returnToMemberRow(id, anchor) {
 function showLadderView(before, anchor) {
   if (state.inspect) {
     if (narrowLadder.matches) window.scrollTo(0,0);
-    page.querySelector('#lr-person')?.focus({preventScroll:true});
+    page.querySelector(narrowLadder.matches ? '#lr-mobile-heading' : '#lr-person')?.focus({preventScroll:true});
   } else {
     returnToMemberRow(before.inspect, anchor);
   }
@@ -195,11 +224,19 @@ function showLadderView(before, anchor) {
     if (surface) surface.animate([{opacity:.75},{opacity:1}], {duration:140, easing:'ease-out'});
   }
 }
+function standingsPatch() {
+  const patch={inspect:'',settings:false};
+  if (state.layout==='matrix') {
+    patch.metric=state.rankBy||state.metric;
+    patch.rankBy='';
+  }
+  return patch;
+}
 function closeTrend(destination) {
   if (history.state?.lrOrigin === destination) history.back();
   else navigate(destination,true);
 }
-function navigate(dest,push) {
+function navigate(dest,push,source) {
   const before=state, old=routeID(before), oldY=window.scrollY;
   const chartTop=page.querySelector('.pr-mode-inline .pr-trend')?.getBoundingClientRect().top;
   const next=new URL(dest,location.href);
@@ -210,9 +247,9 @@ function navigate(dest,push) {
     let entry=null;
     if (before.ladder && after.ladder) {
       const opening=after.inspect && after.inspect!==before.inspect;
-      const row=opening && memberRow(after.inspect);
+      const row=opening && (source?.closest('[data-person]') || memberRow(after.inspect));
       if (row && row.getClientRects().length) {
-        anchor={id:after.inspect,top:row.getBoundingClientRect().top};
+        anchor={id:after.inspect,top:row.getBoundingClientRect().top,cell:row.dataset.cell};
       }
       entry={lrAnchor:anchor};
       if (!before.inspect && opening) {
@@ -245,7 +282,7 @@ function navigate(dest,push) {
     if(push)document.querySelector('#matchup h2')?.focus({preventScroll:true});
   } else if(old!==routeID(state)) {
     window.scrollTo(0,0);
-    const title=state.ladder && state.inspect ? page.querySelector('#lr-person')
+    const title=state.ladder && state.inspect ? page.querySelector(narrowLadder.matches?'#lr-mobile-heading':'#lr-person')
       : [...page.querySelectorAll('h1')].find(heading=>heading.getClientRects().length);
     if(push&&title){title.setAttribute('tabindex','-1');title.focus({preventScroll:true})}
   } else if(push) {
@@ -282,11 +319,16 @@ document.addEventListener('click', e=>{
     closeTrend(a.pathname+a.search);
     return;
   }
-  navigate(a.href,true);
+  navigate(a.href,true,a);
   if (old.ladder && a.hasAttribute('data-metric-trend')) {
-    const heading = page.querySelector('#lr-person');
+    const heading = page.querySelector(narrowLadder.matches ? '.lr-member-chart' : '#lr-person');
     heading.focus({preventScroll:true});
     heading.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    return;
+  }
+  if (old.ladder && a.closest('.lr-calendar') && a.matches('.lr-week-arrow') && state.settings) {
+    const arrow=page.querySelector('.lr-calendar a[aria-label="'+a.getAttribute('aria-label')+'"]');
+    (arrow || page.querySelector('.lr-calendar [aria-current]'))?.focus({preventScroll:true});
     return;
   }
   if (old.ladder && a.matches('.lr-change') && state.settings && e.detail === 0) {
@@ -307,7 +349,7 @@ document.addEventListener('keydown',e=>{
     page.querySelector('.lr-change')?.focus({preventScroll:true});
   } else if (state.inspect && fallback.hidden) {
     e.preventDefault();
-    closeTrend(href({inspect:'',settings:false}));
+    closeTrend(href(standingsPatch()));
   }
 });
 function dismissSheet(){navigate(href({inspect:''}),true)}
@@ -328,6 +370,7 @@ page.addEventListener('pointerup',e=>{
 });
 page.addEventListener('pointercancel',()=>{backdropPointer=null});
 window.addEventListener('popstate',()=>navigate(location.href,false));
+narrowLadder.addEventListener('change',()=>{if(state.ladder)render()});
 appearance.addEventListener('change',()=>{if(state.theme==='auto')render()});
 themeButton.addEventListener('click',()=>{
   const active=document.documentElement.dataset.scheme;
