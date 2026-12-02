@@ -9,9 +9,9 @@
       content="Flick Pepsi and Pepper across the kitchen floor. Play together on one phone or take on Pepper for the sunniest spot on the tiles."
     />
     <title>Corgi Curling · Pepsi & Pepper</title>
-    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="icon" href="./mark.svg?v=2" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=2" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -48,7 +48,7 @@
     <div class="shell">
       <header class="mast">
         <a href="./" data-nav class="brand" aria-label="Pepsi and Pepper, Corgi Curling home"
-          ><img src="./mark.svg" alt="" width="44" height="39" /><span>Pepsi <i>&amp;</i> Pepper</span></a
+          ><img src="./mark.svg?v=2" alt="" width="44" height="39" /><span>Pepsi <i>&amp;</i> Pepper</span></a
         >
         <nav aria-label="Game controls">
           <button id="sound" class="quiet" type="button" aria-label="Sound off" aria-pressed="false">
@@ -67,13 +67,11 @@
         <section id="home" aria-label="Corgi Curling">
           <div class="box">
             <div class="cover">
-              <img
-                src="./cover.webp"
-                alt="Pepsi belly-slides across the sunlit kitchen tiles while Pepper cheers."
-                width="1200"
-                height="800"
-                fetchpriority="high"
-              />
+              <canvas
+                id="cover-art"
+                role="img"
+                aria-label="Two round corgi stuffies on the kitchen tiles. Gray Pepper watches tan Pepsi slide into the sunbeam."
+              ></canvas>
             </div>
             <div class="home-copy">
               <h1 tabindex="-1">Corgi<br /><em>Curling</em></h1>
@@ -187,6 +185,6 @@
       </main>
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
-    <script type="module" src="./app.mjs"></script>
+    <script type="module" src="./app.mjs?v=2"></script>
   </body>
 </html>

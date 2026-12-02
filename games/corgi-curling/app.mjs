@@ -1,5 +1,7 @@
 import { COURSES, NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, nextRound, pepperAim, throwDog, tick, totals, turn, validMatch } from './engine.mjs';
-import { createRink, portrait } from './rink.mjs';
+import { createRink } from './rink.mjs?v=2';
+import { portrait } from './plush.mjs';
+import { mountCover } from './cover.mjs';
 import * as matches from './matches.mjs';
 import { audible, playSound, toggle, wake } from './audio.mjs';
 
@@ -377,5 +379,6 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('resize', draw);
 window.addEventListener('load', draw);
+mountCover($('cover-art'));
 for (const canvas of document.querySelectorAll('[data-portrait]')) portrait(canvas, canvas.dataset.portrait);
 syncSound(); route();

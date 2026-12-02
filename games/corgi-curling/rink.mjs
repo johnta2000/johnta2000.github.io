@@ -1,12 +1,7 @@
 import { COURSES, WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs';
-import { drawCorgi } from '../picnic/art.mjs';
+import { drawPlush } from './plush.mjs';
 
 const TAU = Math.PI * 2;
-const sprites = ['pepsi', 'pepper'].map(name => {
-  const img = new Image();
-  img.src = new URL('./' + name + '.webp', import.meta.url).href;
-  return img;
-});
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 function circle(c, x, y, r, fill, stroke, width = 1) {
@@ -112,12 +107,6 @@ function guide(c, spot, aim, active) {
   c.restore();
 }
 
-export function portrait(canvas, name, happy = false) {
-  const c = canvas.getContext('2d');
-  c.clearRect(0, 0, canvas.width, canvas.height);
-  drawCorgi(c, canvas.width * .5, canvas.height * .96, canvas.height * .86, name, happy, 0, true);
-}
-
 export function createRink(canvas) {
   const c = canvas.getContext('2d');
   const background = document.createElement('canvas');
@@ -169,18 +158,16 @@ export function createRink(canvas) {
       const motion = g.vertical ? { x: dog.vy, y: -dog.vx } : { x: dog.vx, y: dog.vy };
       const moving = Math.hypot(motion.x, motion.y) > 28;
       c.save(); c.translate(pt.x, pt.y); c.scale(scale, scale);
-      c.fillStyle = '#65432346'; c.beginPath(); c.ellipse(0, 6, RADIUS * 1.28, 10, 0, 0, TAU); c.fill();
+      c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, RADIUS * .87, RADIUS * 1.02, 5, 0, 0, TAU); c.fill();
       if (moving && !reduced.matches) {
         c.save(); c.rotate(Math.atan2(motion.y, motion.x)); c.lineCap = 'round';
         line(c, -24, -5, -44, -5, '#fff6d9dd', 2.2); line(c, -26, 3, -35, 3, '#fff6d9cc', 1.7); c.restore();
       }
-      const sprite = sprites[dog.team];
-      if (sprite.complete && sprite.naturalWidth) {
-        const sw = 58, sh = sw * sprite.naturalHeight / sprite.naturalWidth;
-        if (moving && motion.x < -28) c.scale(-1, 1);
-        if (moving && !reduced.matches) c.rotate(Math.max(-.16, Math.min(.16, motion.y / 1050)));
-        c.drawImage(sprite, -sw / 2, -sh * .64, sw, sh);
-      } else { drawCorgi(c, 0, 13, 38, dog.team ? 'pepper' : 'pepsi', false, 0, true); }
+      if (moving && !reduced.matches) {
+        const lean = Math.min(.14, Math.hypot(motion.x, motion.y) / 2400);
+        c.rotate(Math.sin((dog.x + dog.y) / 24) * lean);
+      }
+      drawPlush(c, dog.team ? 'pepper' : 'pepsi', RADIUS * 2.28);
       c.restore();
     }
     if (puff && now < puff.until) {
@@ -190,7 +177,10 @@ export function createRink(canvas) {
       c.globalAlpha = Math.min(1, (1 - age) * 2);
       const drift = reduced.matches ? 0 : age * 15;
       const cameoX = pt.x < 52 * scale ? 33 : -38;
-      drawCorgi(c, cameoX, -14 - drift, 32, 'pee', true, 0, true);
+      c.save();
+      c.translate(cameoX, -29 - drift);
+      drawPlush(c, 'pee', 32, true);
+      c.restore();
       for (const [x, y, r] of [[-20,-4,12],[-32,-5,9],[-26,-16,10]]) circle(c, x - drift, y - drift, r, '#c0cf81');
       c.font = 'bold italic 17px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#fff5ca';
       c.strokeText('pfft!', -27 - drift, -21 - drift); c.fillStyle = '#49613b'; c.fillText('pfft!', -27 - drift, -21 - drift); c.restore();
