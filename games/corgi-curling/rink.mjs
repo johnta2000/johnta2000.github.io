@@ -1,5 +1,5 @@
 import { COURSES, WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs?v=3';
-import { drawPlush } from './plush.mjs?v=3';
+import { drawPlush } from './plush.mjs?v=4';
 
 const TAU = Math.PI * 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');

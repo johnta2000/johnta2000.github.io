@@ -1,7 +1,7 @@
 import { COURSES, NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn } from './engine.mjs?v=3';
-import { createRink } from './rink.mjs?v=3';
-import { portrait } from './plush.mjs?v=3';
-import { mountCover } from './cover.mjs?v=3';
+import { createRink } from './rink.mjs?v=4';
+import { portrait } from './plush.mjs?v=4';
+import { mountCover } from './cover.mjs?v=4';
 import * as matches from './matches.mjs?v=3';
 import { audible, playSound, toggle, wake } from './audio.mjs';
 
