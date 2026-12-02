@@ -2,6 +2,7 @@ import { standupRevenueTables } from "./standupRevenueTables";
 import { rentDraftTables } from './rentDraftTables';
 import { bankArchiveTables } from './bankArchiveTables';
 import { pdpApprovalTables } from './pdpApprovalTables';
+import { pdpCopyTables } from './pdpCopyTables';
 import {andrewTables} from "./andrewTables";
 import { costcoTables } from './costcoTables';
 import { nextcardLaunchTables } from "./nextcardLaunchTables";
@@ -37,6 +38,7 @@ export default defineSchema({
   apartmentShareLinks: defineTable({ tokenHash: v.string(), key: v.string(), expiresAt: v.number(), guideStorageId: v.optional(v.id("_storage")) }).index("by_token", ["tokenHash"]),
   ...rentDraftTables,
   ...pdpApprovalTables,
+  ...pdpCopyTables,
   ...andrewTables,
   ...costcoTables,
   ...nextcardLaunchTables,

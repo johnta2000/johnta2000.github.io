@@ -1,0 +1,87 @@
+window.PdpCopyReview=(()=>{
+  const labels={mismatch:'Copy differs',rates:'Rate values need approval',match:'Exact match',
+    pending:'Awaiting a fresh scan',error:'Scan failed','no-source':'Approved PDF needed',
+    unverified:'Transcription needed',stale:'Scan overdue'};
+  const reasons={unsupported:'This production URL is outside the supported NextCard PDPs.',redirect:'The page redirected.',
+    unavailable:'The production page could not be read.',section:'The complete Highlights list could not be identified.',
+    unstable:'The Highlights list kept changing during the scan.'};
+  const rank=['mismatch','error','stale','rates','pending','unverified','no-source'];
+  let cached;
+  const reset=()=>{cached=null;};
+  const stamp=ts=>new Date(ts).toLocaleString(undefined,{timeZoneName:'short'});
+  function href(key,device,reference,term='') {
+    const u=new URL(location.pathname,location.origin);
+    u.searchParams.set('filter','copy');u.searchParams.set('pdp',key);u.searchParams.set('device',device);
+    if(reference)u.searchParams.set('reference',reference);
+    if(term && term.length<=100 && !/https?:|@|[?=]/i.test(term))u.searchParams.set('q',term);
+    u.searchParams.set('check','1');return u.pathname+u.search;
+  }
+  async function dailyRows(api) {
+    let cursor=null;const rows=[];
+    do {
+      const page=await api('overview',{cursor},false,'pdpCopyChecks');
+      rows.push(...page.rows);cursor=page.done?null:page.cursor;
+    } while(cursor);
+    return rows;
+  }
+  async function queue({holder,records,term,counts,navigate,api,esc}) {
+    holder.textContent='Loading daily checks…';
+    try {
+      if(!cached || Date.now()-cached.time>60000)cached={time:Date.now(),result:dailyRows(api)};
+      const rows=await cached.result;
+      if(!holder.isConnected)return;
+      const names=new Map(records.map(r=>[r.key,r.value.name]));
+      const issues=rows.filter(r=>names.has(r.key) && r.status!=='match').sort((a,b)=>
+        rank.indexOf(a.status)-rank.indexOf(b.status) || names.get(a.key).localeCompare(names.get(b.key)) || a.device.localeCompare(b.device));
+      counts(issues.length+' device checks need review');
+      holder.innerHTML=issues.map(r=>`<a class="record" data-reference href="${esc(href(r.key,r.device,r.fileKey,term))}"><strong>${esc(names.get(r.key))}</strong><small>${esc(r.device)} · ${esc(labels[r.status])}</small></a>`).join('')||'<p>No copy issues in this view.</p>';
+      holder.querySelectorAll('a').forEach(a=>a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigate(a.href);});
+    } catch {
+      if(!holder.isConnected)return;reset();counts('Copy checks unavailable');holder.innerHTML='<p>Reload the library to retry.</p>';
+    }
+  }
+  function difference(row,esc) {
+    const titles={rate:'Rate placeholders',extra:'Extra live bullet',missing:'Missing live bullet',changed:'Wording differs'};
+    const nums=row.expectedNumber && row.liveNumber && row.expectedNumber!==row.liveNumber?
+      'Approved '+row.expectedNumber+' / live '+row.liveNumber:'Bullet '+(row.expectedNumber || row.liveNumber);
+    const line=side=>row.parts.filter(p=>p.side===side || p.side==='both').map(p=>p.side==='both'?esc(p.value):'<mark>'+esc(p.value)+'</mark>').join('');
+    return `<li><strong>${esc(nums)} · ${esc(titles[row.kind])}</strong><div class="copy-pair"><div><b>Approved</b><p>${line('approved') || '—'}</p></div><div><b>Live</b><p>${line('live') || '—'}</p></div></div></li>`;
+  }
+  async function detail(args) {
+    const {panel,button,record,device,reference,api,esc}=args;
+    const rpc=(name,fields,write=false)=>api(name,{recordKey:record.key,device,...fields},write,'pdpCopyChecks');
+    try {
+      const r=await rpc('review',{reference});
+      if(!panel.isConnected)return;
+      const status=r.stale?'stale':r.status,label=labels[status];
+      if(!label)throw Error('Missing result');
+      button.textContent='Copy check · '+label;
+      button.dataset.issue=String(status!=='match');
+      const context={pending:'A new scan is required for this record revision and reference.',error:reasons[r.error],
+        'no-source':'Attach an approved PDF for this device to establish the comparison.',
+        unverified:'The approved Highlights bullets must be transcribed and checked against this PDF.',
+        rates:'The wording matches around numeric placeholders. The PDF does not supply the approved values.',
+        stale:'The latest scan is over 30 hours old. The current page needs a fresh check.'};
+      const canSelect=!!reference && r.reviewed && reference!==r.dailyFile && !record.value.archived;
+      panel.innerHTML=`<h3>Marketing copy check</h3><p class="copy-status"><strong>${esc(label)}</strong>${r.total!==undefined?' · '+r.matched+' of '+r.total+' approved bullets matched exactly':''}</p>
+        <p>${r.checkedAt?'Scanned '+esc(stamp(r.checkedAt)):'No scan recorded'} · ${esc(device)}${r.page?' · approved PDF page '+r.page:''}${r.fileKey && r.fileKey===r.dailyFile?' · Daily reference':''}</p>
+        ${context[status]?'<p>'+esc(context[status])+'</p>':''}
+        ${r.rows?.length?'<ol class="copy-diffs">'+r.rows.map(row=>difference(row,esc)).join('')+'</ol>':''}
+        ${r.dailyFile && r.fileKey!==r.dailyFile?'<p><a href="'+esc(href(record.key,device,r.dailyFile))+'">View the daily reference</a></p>':''}
+        ${canSelect?'<button data-watch>Use this PDF for daily checks</button>':''}
+        <p class="copy-scope">Compares the visible Highlights bullets in order. Line wrapping and layout spaces are ignored.</p><div role="status"></div>`;
+      const watch=panel.querySelector('[data-watch]');
+      if(watch)watch.onclick=async()=>{
+        watch.disabled=true;
+        try {await rpc('selectDailyReference',{fileKey:reference,expectedFile:r.dailyFile,recordVersion:record.version},true);reset();if(panel.isConnected)await detail(args);}
+        catch(e){if(panel.isConnected){watch.disabled=false;panel.querySelector('[role=status]').textContent=e.message;}}
+      };
+    } catch {
+      if(!panel.isConnected)return;
+      button.textContent='Copy check · Unavailable';button.dataset.issue='true';
+      panel.innerHTML='<h3>Marketing copy check</h3><p>The result could not be loaded.</p><button type="button">Retry copy check</button>';
+      panel.querySelector('button').onclick=()=>detail(args);
+    }
+  }
+  return {detail,queue,reset};
+})();

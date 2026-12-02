@@ -1,0 +1,20 @@
+import { defineTable } from 'convex/server';
+import { v } from 'convex/values';
+
+export const device = v.union(v.literal('desktop'), v.literal('mobile'));
+export const observation = v.object({
+  recordKey: v.string(), device, version: v.number(), liveUrl: v.string(), checkedAt: v.number(),
+  outcome: v.union(v.object({bullets:v.array(v.string())}), v.object({error:v.union(
+    v.literal('unsupported'), v.literal('unavailable'), v.literal('redirect'),
+    v.literal('section'), v.literal('unstable'))})),
+});
+export const pdpCopyTables = {
+  pdpCopyBaselines: defineTable({
+    recordKey:v.string(), device, fileKey:v.string(), page:v.number(), sha256:v.string(),
+    bullets:v.array(v.string()), revision:v.number(), reviewedAt:v.number(), reviewedBy:v.string(),
+  }).index('by_source',['recordKey','device','fileKey','page','revision']),
+  pdpCopyTargets: defineTable({recordKey:v.string(),device,fileKey:v.string()})
+    .index('by_target',['recordKey','device']),
+  pdpCopyObservations: defineTable({...observation.fields,run:v.string()})
+    .index('by_target_time',['recordKey','device','checkedAt']).index('by_run_target',['run','recordKey','device']),
+};

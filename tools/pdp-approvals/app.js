@@ -157,7 +157,7 @@
   function dirty() { return editing && JSON.stringify(formValue()) !== initialForm; }
   function lockForm(locked) { $('form').querySelectorAll('input,textarea,button').forEach(e=>e.disabled=locked); $('cancel-top').disabled=locked; if(!locked)syncStrict(); }
   function clearPrivate() {
-    document.body.classList.remove('reviewing');libraryReady=false;inline=null;clearTimeout(inlineTimer);inlineQueue=Promise.resolve();fieldDrafts=[];releasePreviews();clearFileCache();clearTimeout(draftTimer);drafts=[];draftVersion=0;draftSaved='';draftPromise=Promise.resolve();draftFileKey='';records=[]; editing=null; saving=false; lockForm(false); ++loadId;
+    PdpCopyReview.reset();document.body.classList.remove('reviewing');libraryReady=false;inline=null;clearTimeout(inlineTimer);inlineQueue=Promise.resolve();fieldDrafts=[];releasePreviews();clearFileCache();clearTimeout(draftTimer);drafts=[];draftVersion=0;draftSaved='';draftPromise=Promise.resolve();draftFileKey='';records=[]; editing=null; saving=false; lockForm(false); ++loadId;
     $('workspace').hidden=true; $('editor').hidden=true; $('add').hidden=true; $('detail').replaceChildren(); $('list').replaceChildren(); $('form').reset(); initialForm=''; $('search').value=''; $('message').textContent=''; $('save-message').textContent='';$('draft-status').textContent='';$('draft-list').replaceChildren();
     for (const id of ['total','paired','missing','strict']) $(id).textContent='0';
   }
@@ -175,10 +175,10 @@
       if(response.status!==401||attempt===1)return response;
     }
   }
-  async function api(name,args={}, mutation=false) {
+  async function api(name,args={}, mutation=false, module='pdpApprovals') {
     const current = epoch, s = session;
     if (!s) throw Error('Sign in to continue.');
-    const response = await authenticatedFetch(API+'/api/'+(mutation==='action'?'action':mutation?'mutation':'query'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'pdpApprovals:'+name,args,format:'json'}),signal:AbortSignal.timeout(20000),cache:'no-store'},s,current);
+    const response = await authenticatedFetch(API+'/api/'+(mutation==='action'?'action':mutation?'mutation':'query'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:module+':'+name,args,format:'json'}),signal:AbortSignal.timeout(20000),cache:'no-store'},s,current);
     let result;try{result=await response.json();}catch{throw Error('The library service returned an unexpected response (HTTP '+response.status+'). Please try again.');}
     if (current !== epoch) throw Error('Your session changed.');
     if(response.status===401)throw Error('Your sign-in could not be renewed. Sign out and sign in again. (HTTP 401'+(result.code?' · '+result.code:'')+')');
@@ -187,19 +187,19 @@
   }
   function route(changes={},replace=false){
     const old=new URL(location.href),u=new URL(location.origin+location.pathname);
-    const state={pdp:selected,device,filter:filter==='active'?null:filter,q:$('search').value.trim(),edit:old.searchParams.get('edit'),preview:old.searchParams.get('preview'),history:old.searchParams.get('history'),before:old.searchParams.get('before'),revision:old.searchParams.get('revision'),field:old.searchParams.get('field'),reference:old.searchParams.get('reference'),library:old.searchParams.get('library'),files:old.searchParams.get('files'),...changes};
+    const state={pdp:selected,device,filter:filter==='active'?null:filter,q:$('search').value.trim(),edit:old.searchParams.get('edit'),preview:old.searchParams.get('preview'),history:old.searchParams.get('history'),before:old.searchParams.get('before'),revision:old.searchParams.get('revision'),field:old.searchParams.get('field'),reference:old.searchParams.get('reference'),library:old.searchParams.get('library'),files:old.searchParams.get('files'),check:old.searchParams.get('check'),...changes};
     if(state.q && (/https?:|@|[?=]/i.test(state.q)||state.q.length>100))state.q=null;
     for(const [key,value]of Object.entries(state))if(value)u.searchParams.set(key,value);
     if(u.href!==location.href)history[replace?'replaceState':'pushState']({},'',u);
     lastRoute=u.href;
   }
-  function readRoute(){const u=new URL(location.href);device=u.searchParams.get('device')==='mobile'?'mobile':'desktop';filter=['active','missing','strict','archived'].includes(u.searchParams.get('filter'))?u.searchParams.get('filter'):'active';selected=u.searchParams.get('pdp');if(selected&&!/^[a-zA-Z0-9_-]{1,100}$/.test(selected))selected=null;$('search').value=(u.searchParams.get('q')||'').slice(0,100);document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));lastRoute=location.href;}
+  function readRoute(){const u=new URL(location.href);device=u.searchParams.get('device')==='mobile'?'mobile':'desktop';filter=['active','missing','strict','archived','copy'].includes(u.searchParams.get('filter'))?u.searchParams.get('filter'):'active';selected=u.searchParams.get('pdp');if(selected&&!/^[a-zA-Z0-9_-]{1,100}$/.test(selected))selected=null;$('search').value=(u.searchParams.get('q')||'').slice(0,100);document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));lastRoute=location.href;}
   async function restoreRoute(){
     inline=null;readRoute();const edit=new URL(location.href).searchParams.get('edit');
     if(edit==='1'||edit==='new'){const record=records.find(r=>r.key===selected);if(record||edit==='new'){await openEditor(record,true);return;}}
     editing=null;$('form').reset();$('editor').hidden=true;$('workspace').hidden=false;$('add').hidden=false;renderList();renderDetail();if(!new URL(location.href).searchParams.has('field')&&!new URL(location.href).searchParams.has('history'))window.scrollTo({top:0,behavior:'instant'});
   }
-  function setSelection(key,replace=false){selected=key;route({pdp:key,edit:null,field:null,reference:null,library:null,files:null,history:null,before:null,revision:null},replace);renderList();renderDetail();window.scrollTo({top:0,behavior:'instant'});}
+  function setSelection(key,replace=false){selected=key;route({pdp:key,edit:null,field:null,reference:null,library:null,files:null,check:null,history:null,before:null,revision:null},replace);renderList();renderDetail();window.scrollTo({top:0,behavior:'instant'});}
   function persistDraft(){
     clearTimeout(draftTimer);if(!editing)return Promise.resolve();
     const record=editing,mode=device,current=epoch,value=formValue(),snapshot=JSON.stringify(value);
@@ -224,6 +224,12 @@
     $('count').textContent=shown.length+' PDP'+(shown.length===1?'':'s');$('library-count').textContent=String(shown.length);
     $('list').innerHTML=shown.map(r=>`<a class="record" href="?pdp=${encodeURIComponent(r.key)}&device=${device}${filter==='active'?'':'&filter='+filter}${$('search').value.trim()&&!/https?:|@|[?=]/i.test($('search').value)?'&q='+encodeURIComponent($('search').value.trim().slice(0,100)):''}" data-key="${esc(r.key)}" aria-current="${r.key===selected}"><strong>${esc(r.value.name)}</strong><small>${esc(r.value.publisher)} · ${esc(r.value.issuer)}</small><span class="badge ${linked(r.value)?'':'warn'}">${esc(evidenceLabel(r.value))}</span>${r.value.exactMatch?' <span class="badge strict">1:1</span>':''}</a>`).join('')||'<p class="empty">No PDPs in this view.</p>';
     $('list').querySelectorAll('[data-key]').forEach(b=>b.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();setSelection(b.dataset.key);});
+    if(filter==='copy'){
+      const holder=document.createElement('div');$('list').replaceChildren(holder);
+      void PdpCopyReview.queue({holder,records:shown,api,esc,term:$('search').value,
+        counts:text=>{$('count').textContent=text;$('library-count').textContent=text.split(' ')[0];},
+        navigate:url=>{history.pushState({},'',url);void restoreRoute();}});
+    }
     $('draft-list').innerHTML=drafts.length?'<p class="list-label">Unfinished drafts</p>'+drafts.map(d=>`<a class="draft-link" href="?pdp=${encodeURIComponent(d.key)}&device=${d.device}&edit=${d.baseVersion?'1':'new'}">Resume ${esc(d.name||'Untitled PDP')} · ${d.device}</a>`).join(''):'';
     $('draft-list').innerHTML+=fieldDrafts.map(d=>`<a class="draft-link" href="?pdp=${encodeURIComponent(d.key)}&device=${d.device}&field=${d.field}">Resume ${esc(inlineFields[d.field]?.[0]||'field edit')} · ${esc(records.find(r=>r.key===d.key)?.value.name||'PDP')} · ${d.device}</a>`).join('');
     $('draft-list').querySelectorAll('a').forEach(a=>a.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();history.pushState({},'',a.href);void restoreRoute();});
@@ -234,23 +240,32 @@
     const v=r.value,modeLabel=device==='desktop'?'Desktop':'Mobile',primaryRef=referenceFor(v);
     const supporting=(v.supportingReferences||[]).filter(item=>item.device===device),referenceKey=new URL(location.href).searchParams.get('reference');
     const chosen=supporting.find(item=>item.reference.fileKey===referenceKey),ref=chosen?.reference||primaryRef,marketplace=chosen?.surface==='marketplace';
+    const checkOpen=new URL(location.href).searchParams.get('check')==='1';
     const referenceField=(field,value,display='')=>chosen?`<div class="inline-field"><div class="inline-label"><span>${esc(inlineFields[field][0])}</span></div><div class="inline-display">${display||esc(value)||'<span class="field-missing">Not added</span>'}</div></div>`:editable(field,value,display);
     const referenceLink=(fileKey,label)=>{const u=new URL(location.href);u.searchParams.delete('field');u.searchParams.delete('edit');u.searchParams.delete('files');u.searchParams.set('preview','1');if(fileKey)u.searchParams.set('reference',fileKey);else u.searchParams.delete('reference');return `<a class="action" data-reference href="${esc(u.pathname+u.search)}" aria-current="${fileKey?(chosen?.reference.fileKey===fileKey):!chosen}">${esc(label)}</a>`;};
     const referencePicker=supporting.length?`<details class="reference-files" id="reference-files" ${new URL(location.href).searchParams.get('files')==='1'?'open':''}><summary>Approved files${chosen?' · '+esc(chosen.label):''}</summary><nav class="reference-picker" aria-label="Approved files"><p class="list-label">PDP versions</p>${referenceLink('',primaryRef.approvalVersion||'Primary PDP reference')}${supporting.filter(item=>item.surface==='pdp').map(item=>referenceLink(item.reference.fileKey,item.label)).join('')}<p class="list-label">Marketplace references</p>${supporting.filter(item=>item.surface==='marketplace').map(item=>referenceLink(item.reference.fileKey,item.label)).join('')}</nav></details>`:'';
     const reopen=new URL(location.href).searchParams.get('preview')!=='0';releasePreviews();
     $('detail').innerHTML=`<div class="review-toolbar"><div class="detail-head"><div>${editable('name',v.name,'<h2>'+esc(v.name)+'</h2>')}<div class="badges"><span class="badge ${linked(v)?'':'warn'}">${esc(evidenceLabel(v))}</span>${v.archived?'<span class="badge">Archived</span>':''}${v.exactMatch?'<span class="badge strict">1:1 match required</span>':''}</div></div></div><div class="review-controls"><div class="device-controls" role="group" aria-label="Comparison device"><button data-device="desktop" aria-pressed="${device==='desktop'}">Desktop</button><button data-device="mobile" aria-pressed="${device==='mobile'}">Mobile</button></div><button id="preview" aria-expanded="false" aria-controls="approved-preview live-preview">Show previews</button></div></div>
-    ${referencePicker}
+    <div class="review-files-bar">${referencePicker}${!marketplace?'<button id="check-toggle" aria-controls="copy-check" aria-expanded="'+checkOpen+'">Marketing copy check</button>':''}</div>
+    ${!marketplace?'<section id="copy-check" class="copy-check" '+(checkOpen?'':'hidden')+' aria-label="Marketing copy check"><div role="status">Loading copy check…</div></section>':''}
     <div class="comparison">
       <div class="comparison-column approved-column">
         <article class="pane" aria-labelledby="approved-title"><header class="pane-head"><h3 id="approved-title">${marketplace?'Marketplace mockup':'Approved mockup'} · ${modeLabel}</h3>${ref.fileKey?'<button id="download-pdf" class="pane-link">Download PDF</button>':''}</header><div id="approved-preview" class="preview-slot" hidden></div></article>
         <section class="evidence" aria-labelledby="evidence-title"><p class="eyebrow">APPROVAL RECORD</p><h3 id="evidence-title">${modeLabel} approval evidence</h3>${referenceField('emailUrl',ref.emailUrl,ref.emailUrl?link(ref.emailUrl,'Open approval email chain'):'<span class="field-missing">Approval email missing</span>')}<div class="meta">${referenceField('approvalDate',ref.approvalDate)}${referenceField('approvalVersion',ref.approvalVersion)}</div>${referenceField('referenceNotes',ref.notes||'')}
         <h4>Reference details</h4>${referenceField('fileKey',ref.fileKey||'',ref.fileKey?'<span>Private PDF attached</span>':'<span class="field-missing">No '+device+' PDF attached</span>')}${ref.fileKey?'<button id="saved-pdf">Preview saved PDF</button>':''}${referenceField('mockupUrl',ref.mockupUrl,ref.mockupUrl?link(pdfUrl(ref),ref.fileKey?'Open source package':'Open approved mockup'):'<span class="field-missing">'+(ref.fileKey?'Source link not added.':'No '+device+' mockup linked yet.')+'</span>')}${referenceField('pdfPage',ref.pdfPage)}
-        <h4>Record details</h4><div class="record-identity">${editable('issuer',v.issuer)}${editable('publisher',v.publisher)}</div>${editable('exactMatch',v.exactMatch,v.exactMatch?'Yes':'No')}${editable('archived',v.archived,v.archived?'Archived':'Active')}${editable('notes',v.notes)}${v.exactMatch?'<p class="notice"><strong>Exact match required.</strong> Use the approved version as the reference for this PDP. This tracker does not scan or certify the live page.</p>':''}<p class="record-meta">Record revision ${r.version} · Saved ${esc(date(r.updatedAt))}</p><div class="record-actions"><button id="history">View record history</button><button id="copy">Copy PDP shortcut</button><button id="edit" class="all-fields">All fields</button></div><div id="history-list" class="history"></div></section>
+        <h4>Record details</h4><div class="record-identity">${editable('issuer',v.issuer)}${editable('publisher',v.publisher)}</div>${editable('exactMatch',v.exactMatch,v.exactMatch?'Yes':'No')}${editable('archived',v.archived,v.archived?'Archived':'Active')}${editable('notes',v.notes)}${v.exactMatch?'<p class="notice"><strong>Exact match required.</strong> The daily check covers the visible Highlights bullets. Review the approved mockup for the rest of the page.</p>':''}<p class="record-meta">Record revision ${r.version} · Saved ${esc(date(r.updatedAt))}</p><div class="record-actions"><button id="history">View record history</button><button id="copy">Copy PDP shortcut</button><button id="edit" class="all-fields">All fields</button></div><div id="history-list" class="history"></div></section>
       </div>
       <div class="comparison-column live-column">
         <article class="pane" aria-labelledby="live-title"><header class="pane-head"><h3 id="live-title">${marketplace?'Production PDP link':'Production capture'} · ${modeLabel}</h3>${link(v.liveUrl,'Open live page','pane-link')}</header><div id="live-preview" class="preview-slot live-preview" hidden></div></article><section class="capture-details"><p id="capture-meta" class="capture-meta">Saved screenshot, not a live feed.</p><a id="capture-full" class="text-action" target="_blank" rel="noopener noreferrer" hidden>Open capture full size ↗</a><p class="viewport-label">${marketplace?'':(device==='mobile'?'402 px mobile viewport':'1440 px desktop viewport')+' · original page capture'}</p>${editable('liveUrl',v.liveUrl)}</section>
       </div>
     </div>`;
+    if (!marketplace) {
+      const panel=$('copy-check'),button=$('check-toggle');
+      const loadCheck=()=>PdpCopyReview.detail({panel,button,record:r,device,reference:referenceKey || ref.fileKey || '',esc,api});
+      panel.addEventListener('refresh-copy',loadCheck);
+      button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));route({check:panel.hidden?null:'1'});if(!panel.hidden)void loadCheck();};
+      void loadCheck();
+    }
     const filesPanel=$('reference-files');if(filesPanel)filesPanel.querySelector('summary').onclick=event=>{event.preventDefault();filesPanel.open=!filesPanel.open;route({files:filesPanel.open?'1':null});};if(filesPanel)filesPanel.ontoggle=()=>{if(!filesPanel.isConnected)return;const wanted=filesPanel.open?'1':null;if((new URL(location.href).searchParams.get('files')||null)!==wanted)route({files:wanted});};
     document.querySelectorAll('[data-device]').forEach(button=>button.onclick=()=>{device=button.dataset.device;setSelection(r.key);});
     $('detail').querySelectorAll('[data-reference]').forEach(a=>a.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();history.pushState({},'',a.href);void restoreRoute();});
@@ -321,7 +336,7 @@
   async function closeEditor(){if(saving)return;try{await persistDraft();}catch{return;}const key=records.some(r=>r.key===editing?.key)?editing.key:null;editing=null;$('form').reset();initialForm='';$('editor').hidden=true;$('workspace').hidden=false;$('add').hidden=false;selected=key;route({pdp:key,edit:null,preview:null,history:null,before:null,revision:null});renderList();renderDetail();$('add').focus();}
   async function load() {
     const current=epoch, request=++loadId;$('refresh').disabled=true;$('retry').hidden=true;
-    try {const data=await api('workspace');if(current!==epoch||request!==loadId)return;records=data.records;drafts=data.drafts||[];fieldDrafts=data.fieldDrafts||[];$('gate').hidden=true;$('sign-in').hidden=true;if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('workspace').hidden=false;$('add').hidden=false;$('message').textContent='';await restoreRoute();}
+    try {const data=await api('workspace');if(current!==epoch||request!==loadId)return;PdpCopyReview.reset();records=data.records;drafts=data.drafts||[];fieldDrafts=data.fieldDrafts||[];$('gate').hidden=true;$('sign-in').hidden=true;if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('workspace').hidden=false;$('add').hidden=false;$('message').textContent='';await restoreRoute();}
     catch(error){if(current!==epoch||request!==loadId)return;$('message').textContent=error.message;$('gate-message').textContent=error.message;$('retry').hidden=false;}
     finally{if(current===epoch&&request===loadId)$('refresh').disabled=false;}
   }
@@ -361,6 +376,13 @@
   window.addEventListener('beforeunload',e=>{if((inline&&JSON.stringify(inline.value)!==inline.saved)||(dirty()&&JSON.stringify(formValue())!==draftSaved)||saving){e.preventDefault();e.returnValue='';}});
   window.addEventListener('popstate',async()=>{if(!session)return;const destination=location.href;if(saving){history.pushState({},'',lastRoute);return;}try{if(inline)await persistInline();if(editing)await persistDraft();if(location.href!==destination)return;await restoreRoute();}catch{history.pushState({},'',lastRoute);}});
   window.addEventListener('pageshow',e=>{if(e.persisted){++epoch;clearPrivate();location.reload();}});
+  function refreshCopyChecks(){
+    if(!session || document.hidden || editing || inline)return;
+    $('copy-check')?.dispatchEvent(new Event('refresh-copy'));
+    if(filter==='copy')renderList();
+  }
+  document.addEventListener('visibilitychange',refreshCopyChecks);
+  setInterval(refreshCopyChecks,10*60*1000);
   async function start(){try{await new Promise((resolve,reject)=>{const start=Date.now();const check=()=>{if(window.Clerk&&window.__internal_ClerkUICtor)resolve();else if(Date.now()-start>20000)reject(Error('Sign-in could not load. Please retry.'));else setTimeout(check,100);};check();});await Promise.race([window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor},appearance:{variables:{colorPrimary:'#171717',colorText:'#171717',colorTextSecondary:'#666666',colorBackground:'#ffffff',colorDanger:'#333333',colorSuccess:'#333333',colorWarning:'#555555',colorNeutral:'#333333'}}}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Sign-in timed out.')),20000))]);changed({session:window.Clerk.session});window.Clerk.addListener(changed);}catch(error){$('gate-message').textContent=error.message;$('retry').hidden=false;}}
   void start();
 })();
