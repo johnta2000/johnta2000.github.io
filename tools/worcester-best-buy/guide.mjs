@@ -1,4 +1,4 @@
-import { target, canModel, price, changeQuantity, decodeCart, encodeCart, quote, subtotalOf, saleSavings, parseAmount, rankedAdditions, cheapestSubset } from './optimizer.mjs?v=depth1';
+import { target, availabilityOf, canModel, price, changeQuantity, decodeCart, encodeCart, quote, holidayHaulQuote, subtotalOf, saleSavings, parseAmount, rankedAdditions, cheapestSubset } from './optimizer.mjs?v=stock1';
 import { pickStore, selectionKey, callPicks } from './pick-storage.mjs?v=2';
 import { familyStore } from './family-store.mjs?v=2';
 import { changedItems } from './family-picks.mjs';
@@ -6,11 +6,14 @@ import { makeNameSearch } from './named-picks.mjs';
 
 const $ = id => document.getElementById(id);
 const { data, categories, deals, picks: featured, config = {} } = JSON.parse($('catalog-data').textContent);
+const holidayHaul = config.offer === 'holiday-haul-2026-12-02';
+const doorQuote = holidayHaul ? holidayHaulQuote : quote;
 const byId = new Map(data.map(item => [item.id, item]));
 const eligible = new Map(data.filter(canModel).map(item => [item.id, item]));
 const findNames = makeNameSearch(data);
 const shortName = item => item.short || item.name;
 const sources = { shop: 'Deal items', door: 'DoorDash', uber: 'Uber Eats', both: 'All listings' };
+const stockLabels = { in: 'In stock', out: 'Sold out', unknown: 'Unconfirmed' };
 const stores = config.stores || {
   door: 'https://www.doordash.com/en/convenience/store/26060658',
   uber: 'https://www.ubereats.com/store/best-buy-70-worcester-providence-tpke-ste-140/J20OVzdqUt2PWoYppRk5Ww',
@@ -94,7 +97,7 @@ function itemCount(cart) { return [...cart.values()].reduce((sum, n) => sum + n,
 function countText(cart) { const n = itemCount(cart); return n + (n === 1 ? ' pick' : ' picks'); }
 function eligiblePicks(cart) { return new Map([...cart].filter(([id]) => eligible.has(id))); }
 function snapshot(cart, base, extra) { return { picks: encodeCart(cart), base, extra }; }
-function inlineSelection(value) { return { list: '', cart: value.picks || '0', base: value.base ? (value.base / 100).toFixed(2) : '', extra: value.extra ? '' : '0' }; }
+function inlineSelection(value) { return { list: '', cart: value.picks || '0', base: value.base ? (value.base / 100).toFixed(2) : '', extra: value.extra ? (holidayHaul ? '1' : '') : '0' }; }
 function viewName() {
   const name = location.hash.slice(1);
   return ['catalog','list','builder','picks','deal','share','uber'].includes(name) || byId.has(name) ? name : 'catalog';
@@ -121,8 +124,9 @@ function read(value, p) {
   const cart = decodeCart(value.picks, byId);
   const items = eligiblePicks(cart);
   return {
-    cart, value, items, family:p.get('family'), estimate: quote(value.base + subtotalOf(items, eligible), value.extra), section: viewName(),
+    cart, value, items, family:p.get('family'), estimate: doorQuote(value.base + subtotalOf(items, eligible), value.extra), section: viewName(),
     app: Object.hasOwn(sources, p.get('app')) ? p.get('app') : 'both',
+    stock: Object.hasOwn(stockLabels, p.get('stock')) ? p.get('stock') : '',
     q: (p.get('q') || '').slice(0,100),
     category: categories.includes(p.get('category')) ? p.get('category') : '',
     minPrice: p.get('min')?.trim() ? parseAmount(p.get('min')) : null,
@@ -148,9 +152,10 @@ function productUrl(item) {
 }
 
 function reason(item) {
+  if (availabilityOf(item) === 'out') return item.flag === 'promo excluded' ? 'Sold out · promo excluded' : 'Sold out';
+  if (item.stock === 'unknown') return item.flag === 'promo excluded' ? 'Stock unconfirmed · promo excluded' : 'Stock unconfirmed';
   if (item.platform === 'uber') return 'Uber Eats listing';
   if (item.flag === 'promo excluded') return 'Excluded from the DoorDash offer';
-  if (item.flag === 'out of stock') return 'Listed out of stock';
   if (item.high) return 'Price depends on the option';
   if (item.flag === 'guest listing') return 'Guest price · check availability';
   return '';
@@ -186,6 +191,7 @@ function resultSet(state) {
   const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean).map(term=>term==='lights'?'light':term);
   const matches = data.filter(item => {
     if (state.app === 'shop' ? !canModel(item) : state.app !== 'both' && item.platform !== state.app) return false;
+    if (state.stock && availabilityOf(item) !== state.stock) return false;
     if (state.category && item.cat !== state.category && !item.departments?.includes(state.category)) return false;
     const low = price(item);
     const high = item.high ? Math.round(item.high * 100) : low;
@@ -207,7 +213,12 @@ function statusLine() { return '<div class="save-line" data-save role="status"><
 
 function progress(estimate, extra, hasItems) {
   const discount = extra ? '$50' : '$40';
-  const text = estimate.gap ? (hasItems ? usd(estimate.gap) + ' to reach $100' : '$100 unlocks ' + discount + ' off') : discount + ' in estimated discounts';
+  let text = estimate.gap ? (hasItems ? usd(estimate.gap) + ' to reach $100' : '$100 unlocks ' + discount + ' off') : discount + ' in estimated discounts';
+  if (holidayHaul) {
+    if (estimate.subtotal < 7500) text = usd(7500-estimate.subtotal) + ' to qualify for 50% off';
+    else if (estimate.gap) text = usd(estimate.gap) + ' to reach the full $50 discount';
+    else text = usd(estimate.savings) + ' in estimated discounts';
+  }
   return `<div class="progress"><div class="track" role="progressbar" aria-label="Eligible merchandise toward $100" aria-valuenow="${Math.min(estimate.subtotal/100,100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(estimate.subtotal/100,100)}%"></i></div><span>${text}</span></div>`;
 }
 
@@ -228,13 +239,13 @@ function mobileTray(s) {
   if (s.section !== 'catalog' && s.section !== 'list' && !byId.has(s.section)) return '';
   const total = s.estimate;
   const startHint = s.section === 'list' ? 'Tap Add to save your choices' : 'Tap + to start your list';
-  const caption = !total.gap ? usd(total.net) + ' after offers' : total.subtotal ? usd(total.gap) + ' to reach $100' : startHint;
+  const caption = total.savings ? usd(total.net) + ' after offers' : total.subtotal ? (holidayHaul ? usd(7500-total.subtotal)+' to reach $75' : usd(total.gap)+' to reach $100') : startHint;
   return `<div class="tray"><div><strong>${countText(s.cart)} · ${usd(total.subtotal)}</strong><small>${caption}${s.family?' <span data-family-tray></span>':''}</small></div>${a('Review picks',href('builder'),'button lime')}</div>`;
 }
 
 function shop(s) {
   const filterUrl = changes => href('catalog', {pg:'', ...changes});
-  const reset = filterUrl({app:'', q:'', category:'', sort:'', min:'', max:'', filters:''});
+  const reset = filterUrl({app:'', q:'', category:'', sort:'', min:'', max:'', stock:'', filters:''});
   const priceActive = s.minPrice !== null || s.maxPrice !== null;
   const underFifteen = s.minPrice === null && s.maxPrice === 1500;
   const priceField = (id, label, cents) => `<label for="${id}">${label}<input id="${id}" inputmode="decimal" maxlength="16" placeholder="Any" value="${cents === null ? '' : cents / 100}"></label>`;
@@ -251,8 +262,9 @@ function shop(s) {
     ...categories.map(name => pill(groupNames[name] || name,filterUrl({category:name}),s.category === name)),
     pill('$15 or less',filterUrl({min:'',max:underFifteen ? '' : '15'}),underFifteen),
   ].join('');
-  const filtersActive = s.q || s.category || priceActive || s.app !== 'both' || s.sort !== 'featured';
+  const filtersActive = s.q || s.category || priceActive || s.stock || s.app !== 'both' || s.sort !== 'featured';
   const filters = `<div class="filter-box">
+    <div><strong id="stock-title">Availability</strong><nav class="chips" aria-labelledby="stock-title">${pill('Any availability',filterUrl({stock:''}),!s.stock)}${Object.entries(stockLabels).map(([v,t])=>pill(t,filterUrl({stock:v}),s.stock===v)).join('')}</nav></div>
     <div><strong id="price-filter-title">Price range</strong>
       <form id="price-filter" class="price-filter" aria-labelledby="price-filter-title">
         ${priceField('price-min','Min ($)',s.minPrice)}
@@ -265,14 +277,15 @@ function shop(s) {
     <div><strong>Listings</strong><div class="chips">${Object.entries(sources).map(([v,t]) => pill(t,filterUrl({app:v === 'both' ? '' : v}),s.app===v)).join('')}</div></div>
     <div><strong>Sort by</strong><div class="chips">${[['featured','Featured'],['low','Price ↑'],['high','Price ↓'],['near','Near my target'],['store','Store order']].map(([v,t])=>pill(t,filterUrl({sort:v==='featured'?'':v}),s.sort===v)).join('')}</div></div>
     ${a('Compare the Uber Eats offer',href('uber'),'inline-link')}</div>`;
-  return `<section class="shop-intro">${s.family?'<div class="family-label">Shared family list · picks update for both of you</div>':''}<h1>Pick your favorites<span class="accent-dot">.</span></h1><p>Use <b>+</b> and <b>−</b> to choose how many of each item you want. At <b>$100</b> in eligible items, ${s.value.extra ? 'the $40 DoorDash offer plus your extra $10 brings the estimate to <b>$50</b>.' : 'the $40 DoorDash offer brings the estimate to <b>$60</b>.'}</p></section>
+  const offerIntro = holidayHaul ? 'The Dec. 2 Chase DashPass delivery offer takes <b>50% off $75+</b> in eligible items, up to <b>$50 off</b> at $100. Apple products are excluded.' : `At <b>$100</b> in eligible items, ${s.value.extra ? 'the $40 DoorDash offer plus your extra $10 brings the estimate to <b>$50</b>.' : 'the $40 DoorDash offer brings the estimate to <b>$60</b>.'}`;
+  return `<section class="shop-intro">${s.family?'<div class="family-label">Shared family list · picks update for both of you</div>':''}<h1>Pick your favorites<span class="accent-dot">.</span></h1><p>${offerIntro} Use <b>+</b> and <b>−</b> to choose quantities.</p></section>
     <div class="shop-layout"><div class="shelves">
     <div class="shop-search"><form id="search-form" class="search" role="search"><span class="glass" aria-hidden="true"></span><input id="search" aria-label="Search products" type="search" maxlength="100" placeholder="Search products" value="${esc(s.q)}" autocomplete="off"></form>${a('Pick several by name',href('list'),'button outline')}</div>
     <nav class="chips quick" aria-label="Product categories">${primaryFilters}</nav>
     <div class="result-bar"><span>${matches.length} ${s.app==='shop' ? 'DoorDash items' : 'listings'}</span><div>${filtersActive ? a('Clear',reset,'text-button') : ''}</div></div>
     ${filters}
     ${config.departments?.[s.category] ? out('Open this department on DoorDash ↗',config.departments[s.category],'inline-link') : ''}
-    <div class="grid">${rows.map((item,i)=>productCard(item,s,i)).join('') || `<div class="empty"><h2>No matching products</h2><p>Try a different search or browse all the products again.</p>${s.app!=='both'?a('Search all '+data.length+' listings',filterUrl({app:'both',category:'',min:'',max:''}),'button outline'):a('Clear filters',reset,'button outline')}</div>`}</div>
+    <div class="grid">${rows.map((item,i)=>productCard(item,s,i)).join('') || `<div class="empty"><h2>No matching products</h2><p>Try a different search or browse all the products again.</p>${a('Clear filters',reset,'button outline')}</div>`}</div>
     ${pagination}</div>${rail(s)}</div>`;
 }
 
@@ -318,10 +331,10 @@ function receipt(estimate, value, cart) {
   return `<div class="receipt-card"><h2>Deal estimate</h2>
     ${progress(estimate,value.extra,!!estimate.subtotal)}
     <dl class="receipt">${row('Eligible merchandise',usd(estimate.subtotal))}
-    ${row('$40 off $100+',estimate.mainDiscount?'−$40.00':'$0.00')}
+    ${row(holidayHaul ? 'Dec. 2 · 50% off $75+ (up to $50)' : '$40 off $100+',estimate.mainDiscount?'−'+usd(estimate.mainDiscount):'$0.00')}
     ${row('Extra $10 offer',estimate.extraDiscount?'−$10.00':'$0.00')}
     ${row('Estimated price',usd(estimate.net),'due')}</dl>
-    <p class="fine">Before tax, fees and tip. Check that ${value.extra ? 'both offers appear' : 'the $40 offer appears'} at DoorDash checkout.</p>
+    <p class="fine">Before tax, fees and tip. Check that ${value.extra ? 'both offers appear' : 'the offer appears'} at DoorDash checkout.</p>
     ${saved.markdown && estimate.savings ? `<p class="markdown-note">${saved.complete ? `${((saved.markdown+estimate.savings)*100/(estimate.subtotal+saved.markdown)).toFixed(1)}% below the listed comparison total of ${usd(estimate.subtotal+saved.markdown)}.` : `Includes ${usd(saved.markdown)} in listed product markdowns before the order offers.`}</p>` : ''}
     </div>`;
 }
@@ -355,7 +368,7 @@ function suggest(s) {
     ${combos.slice(0,3).map(match => {
       const demo = new Map(s.items);
       for (const item of match.items) demo.set(item.id,1);
-      const discounted = quote(match.subtotal,s.value.extra);
+      const discounted = doorQuote(match.subtotal,s.value.extra);
       const diff = s.estimate.net - discounted.net;
       return `<article class="suggest"><div><strong>${esc(match.items.map(shortName).join(' + '))}</strong>
         <p>Add ${usd(match.subtotal-s.estimate.subtotal)} · ${usd(match.subtotal)} subtotal</p>
@@ -366,11 +379,11 @@ function suggest(s) {
 
 function settings(s) {
   return `<div class="settings">${a(s.settings ? 'Hide offer settings' : 'Offer settings',href('builder',{settings:s.settings?'':'1'}),'text-button','aria-expanded="'+s.settings+'"')}
-    ${s.settings ? `<div class="setting-body"><label class="check"><input id="extra" type="checkbox" ${s.value.extra?'checked':''}> Include my extra $10 at $100</label>
+    ${s.settings ? `<div class="setting-body"><label class="check"><input id="extra" type="checkbox" ${s.value.extra?'checked':''}> ${holidayHaul ? 'Include the extra $10 if my checkout applies it' : 'Include my extra $10 at $100'}</label>
     <form id="base-form"><label for="base">Already have eligible items in DoorDash?</label>
     <div class="base-fields"><input id="base" inputmode="decimal" maxlength="16" placeholder="$0.00" value="${esc(baseDraft ?? (s.value.base?(s.value.base/100).toFixed(2):''))}" aria-label="Other eligible merchandise subtotal" ${baseProblem?'aria-invalid="true"':''}><button class="button outline">Apply</button></div>
     ${baseProblem?'<small role="alert">Enter a dollar amount with up to two decimal places.</small>':'<small>Enter their subtotal before order discounts.</small>'}</form>
-    <p class="fine">Reported $40 code <b>BBCYBER40</b>. Confirm both offers in your DoorDash account. ${out('Promo report ↗','https://www.uscardforum.com/t/topic/549512')}</p></div>` : ''}</div>`;
+    <p class="fine">${holidayHaul ? 'Claim the Dec. 2 Best Buy delivery offer in DashPass Holiday Haul. '+out('DoorDash offer details ↗','https://help.doordash.com/en-us/consumers/article/dashpass-holiday-haul-faqs') : 'Reported $40 code <b>BBCYBER40</b>. Confirm both offers in your DoorDash account. '+out('Promo report ↗','https://www.uscardforum.com/t/topic/549512')}</p></div>` : ''}</div>`;
 }
 
 function review(s) {
@@ -390,14 +403,14 @@ function review(s) {
 }
 
 function ideas(s) {
-  const allIdeas=[...featured];
+  const allIdeas=featured.filter(pick=>pick.items.every(id=>eligible.has(id)));
   if (closestStarter) allIdeas.push({title:'Closest to $100',items:closestStarter.items.map(i=>i.id),
     note:closestStarter.items.map(shortName).join(' + ')+'.'});
-  return `<div class="view-intro"><h1>Deal ideas<span class="accent-dot">.</span></h1><p>Start with a combination you like. Each of these reaches $100 using local DoorDash prices.</p></div>
+  return `<div class="view-intro"><h1>Deal ideas<span class="accent-dot">.</span></h1><p>${holidayHaul ? 'Gift and household picks for the Dec. 2 Chase DashPass offer at Harrison Street.' : 'Start with a combination you like. Each of these reaches $100 using local DoorDash prices.'}</p></div>
     <div class="ideas-grid">${allIdeas.map(pick=>{
-      const cart=new Map(pick.items.map(id=>[id,1]));
+      const cart=new Map(pick.items.map(id=>[id,pick.quantities?.[id] || 1]));
       const items=pick.items.map(id=>byId.get(id));
-      const est=quote(subtotalOf(cart,eligible),s.value.extra);
+      const est=doorQuote(subtotalOf(cart,eligible),s.value.extra);
       return `<article class="idea-card"><div class="idea-pics">${items.map(i=>photo(i,'',false)).join('')}</div><div><h2>${esc(pick.title)}</h2><p>${esc(pick.note)}</p><strong>${usd(est.net)} after offers</strong><small>${usd(est.subtotal)} subtotal</small>
       ${a('See this deal',href('deal',{deal:encodeCart(cart),basis:'0',of:''}),'button outline','aria-label="'+esc('See '+pick.title)+'"')}</div></article>`;
     }).join('')}</div>
@@ -406,7 +419,7 @@ function ideas(s) {
 
 function preview(s) {
   if (!s.hasPreview || !s.preview.size && !s.previewBase) return `<div class="empty"><h1>Choose a deal to preview</h1>${a('Browse deal ideas',href('picks'),'button primary')}</div>`;
-  const total = quote(s.previewBase+subtotalOf(s.preview,eligible),s.value.extra);
+  const total = doorQuote(s.previewBase+subtotalOf(s.preview,eligible),s.value.extra);
   const additions = [...s.preview].some(([id,qty])=>qty>(s.cart.get(id)||0));
   return `<div class="view-intro">${a('← My picks',href('builder',{deal:'',basis:'',of:''}),'back')}<h1>Deal preview<span class="accent-dot">.</span></h1>
     <p>${s.cart.size ? 'See this order on its own. Your full list is still in My picks.' : 'See the items and estimated price, then pick anything you’d like.'}</p></div>
@@ -449,7 +462,7 @@ function detail(s) {
     ${item.photo?`<div class="detail-photo">${photo(item,'',false)}</div>`:''}
     <div><span class="category-label">${esc(groupNames[item.cat]||item.cat)} · ${esc(sources[item.platform])}</span><h1>${esc(shortName(item))}</h1>
     ${item.short && item.short!==item.name?`<p>${esc(item.name)}</p>`:''}<div class="prices"><strong>${fullPrice(item)}</strong>
-    ${!item.high&&item.compare>item.price?`<s>${usd(Math.round(item.compare*100))}</s>`:''}</div><p>${esc(reason(item) || 'Included in the $100 DoorDash estimate.')}</p>
+    ${!item.high&&item.compare>item.price?`<s>${usd(Math.round(item.compare*100))}</s>`:''}</div><p>${esc(reason(item) || (holidayHaul ? 'Counts toward the $75 DoorDash minimum.' : 'Included in the $100 DoorDash estimate.'))}</p>
     <div class="panel-actions">${pickButton(item,s.cart)}${a('Review my picks',href('builder'),'button outline')}</div>
     ${out('View on '+sources[item.platform]+' ↗',productUrl(item),'relink')}</div></div>`;
 }
@@ -459,7 +472,7 @@ function uber() {
     <div class="ideas-grid">${deals.filter(d=>d.app==='uber').map(d=>{
       const items=d.items.map(i=>byId.get(i.id));const total=items.reduce((sum,i)=>sum+price(i),0);
       return `<article class="panel"><h2>${esc(d.title)}</h2>${items.map(i=>line(i,1)).join('')}<p><b>${usd(quote(total,false).net)} after Uber’s offer</b> · ${usd(total)} subtotal</p></article>`;
-    }).join('')}</div><div class="alternate">${a('Browse Uber Eats listings',href('catalog',{app:'uber',filters:'',q:'',category:'',min:'',max:'',sort:''}),'button outline')} ${out('Uber offer details ↗','https://www.uber.com/us/en/blog/holiday-member-days-2026/','inline-link')}</div>`;
+    }).join('')}</div><div class="alternate">${a('Browse Uber Eats listings',href('catalog',{app:'uber',filters:'',q:'',category:'',min:'',max:'',sort:'',stock:''}),'button outline')} ${out('Uber offer details ↗','https://www.uber.com/us/en/blog/holiday-member-days-2026/','inline-link')}</div>`;
 }
 
 function updateSync() {
@@ -579,7 +592,7 @@ async function restore(options={}) {
       if (ticket!==loadAttempt) return;
     }
   } else {
-    value=snapshot(decodeCart(p.get('cart'),byId),parseAmount(p.get('base')) || 0,p.get('extra')!=='0');
+    value=snapshot(decodeCart(p.get('cart'),byId),parseAmount(p.get('base')) || 0,holidayHaul ? p.get('extra')==='1' : p.get('extra')!=='0');
   }
   const sameSelection=current && selectionKey(current.value)===selectionKey(value);
   if (!sameSelection) { baseDraft=loadDraft(value); baseProblem=false; }
@@ -793,7 +806,7 @@ const start=new URLSearchParams(location.search);
 if (start.has('page')) history.replaceState(null,'',href(viewName()));
 if (!start.has('family') && !start.has('list') && !start.has('cart') && !start.has('base') && !start.has('extra')) {
   const last=!location.search && !location.hash && store.last();
-  const value=last || {picks:'',base:0,extra:true};
+  const value=last || {picks:'',base:0,extra:!holidayHaul};
   history.replaceState(null,'',href(viewName(),inlineSelection(value)));
 }
 void restore();

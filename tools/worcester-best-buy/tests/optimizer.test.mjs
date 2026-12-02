@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canModel, price, quote, parseAmount, changeQuantity, encodeCart, decodeCart, subtotalOf, saleSavings, rankedAdditions, cheapestSubset } from '../optimizer.mjs';
+import { availabilityOf, canModel, price, quote, holidayHaulQuote, parseAmount, changeQuantity, encodeCart, decodeCart, subtotalOf, saleSavings, rankedAdditions, cheapestSubset } from '../optimizer.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const { data, picks } = JSON.parse(html.match(/id="catalog-data">([^<]*)<\/script>/)[1]);
@@ -14,6 +14,26 @@ test('the two discounts unlock once, exactly at 100 dollars in eligible merchand
   assert.equal(quote(10000,false).net,6000);
   assert.equal(quote(20000,true).savings,5000);
   assert.equal(quote(0,true).net,0);
+});
+
+test('Holiday Haul starts at $75, caps at $50 and uses the extra discount only when selected', () => {
+  assert.equal(holidayHaulQuote(7499, true).savings, 0);
+  assert.equal(holidayHaulQuote(7500, false).mainDiscount, 3750);
+  assert.equal(holidayHaulQuote(7500, false).gap, 2500);
+  assert.equal(holidayHaulQuote(8999, false).net, 4499);
+  assert.equal(holidayHaulQuote(9990, true).net, 3995);
+  assert.equal(holidayHaulQuote(10001, false).savings, 5000);
+});
+
+test('stock can be unknown or sold out independently of a price or a promotion exclusion', () => {
+  const item = {platform:'door', price:25};
+  assert.equal(availabilityOf({...item, flag:'guest listing'}), 'unknown');
+  assert.equal(availabilityOf({...item, flag:'out of stock'}), 'out');
+  assert.equal(availabilityOf({...item, flag:'in stock', stock:'unknown'}), 'unknown');
+  assert.equal(canModel({...item, flag:'in stock', stock:'unknown'}), false);
+  assert.equal(canModel({...item, flag:'in stock', stock:'out'}), false);
+  assert.equal(availabilityOf({...item, flag:'promo excluded', stock:'in'}), 'in');
+  assert.equal(canModel({...item, flag:'promo excluded', stock:'in'}), false);
 });
 
 test('submitted starting amounts are read to the cent and reject malformed values', () => {

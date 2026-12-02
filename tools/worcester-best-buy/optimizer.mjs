@@ -2,9 +2,16 @@
 export const target = 10000;
 const maxQuantity = 99;
 
+export function availabilityOf(item) {
+  if (item.stock) return item.stock;
+  if (item.flag === 'in stock') return 'in';
+  if (item.flag === 'out of stock') return 'out';
+  return 'unknown';
+}
+
 export function canModel(item) {
   return item.platform === 'door' && item.flag !== 'promo excluded' &&
-    item.flag !== 'out of stock' && !item.high && Number.isFinite(item.price) && item.price > 0;
+    availabilityOf(item) !== 'out' && item.stock !== 'unknown' && !item.high && Number.isFinite(item.price) && item.price > 0;
 }
 
 export function price(item) {
@@ -41,6 +48,15 @@ export function quote(subtotal, extra) {
   const extraDiscount = gap === 0 && extra ? 1000 : 0;
   const savings = mainDiscount + extraDiscount;
   return { subtotal, gap, mainDiscount, extraDiscount, savings, net: subtotal - savings };
+}
+
+// The December 2 offer starts at $75 and reaches its maximum at the $100 basket target.
+export function holidayHaulQuote(subtotal, extra) {
+  const qualifies = subtotal >= 7500;
+  const mainDiscount = qualifies ? Math.min(5000, Math.round(subtotal / 2)) : 0;
+  const extraDiscount = qualifies && extra ? 1000 : 0;
+  const savings = mainDiscount + extraDiscount;
+  return { subtotal, gap: Math.max(0, target - subtotal), mainDiscount, extraDiscount, savings, net: subtotal - savings };
 }
 
 export function subtotalOf(cart, inventory) {
