@@ -4,17 +4,30 @@ export const TILE = 68;
 export const RADIUS = 21;
 export const STEP = 1 / 120;
 export const NAMES = ['Pepsi', 'Pepper'];
+export const FLICKS_PER_PLAYER = 5;
 export const COURSES = [
   { target: { x: 645, y: 210 }, legs: [{ x: 337, y: 104, r: 24 }, { x: 469, y: 305, r: 27 }] },
   { target: { x: 644, y: 128 }, legs: [{ x: 337, y: 186, r: 27 }, { x: 504, y: 293, r: 25 }] },
   { target: { x: 659, y: 288 }, legs: [{ x: 314, y: 274, r: 25 }, { x: 497, y: 173, r: 28 }] },
 ];
 const DRAG = 162;
+const SAVE_VERSION = 2;
+const START_GAP = 2 * RADIUS + 2;
+const launchSpots = [210, 152, 268, 94, 326].map(y => ({ x: 79, y }));
+// A resting dog can block at most one of these widely spaced spare spots.
+// Even a full board has a clear spot when the scoreboard redraws the rink.
+for (const x of [25, 117, 209]) {
+  for (const y of [210, 118, 302, 26, 394]) launchSpots.push({ x, y });
+}
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
 export function newMatch(id, mode) {
-  return { version: 1, id, mode, round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
+  return { version: SAVE_VERSION, id, mode, round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
+}
+
+export function flicksInRound(game) {
+  return game.version === 1 ? 4 : 2 * FLICKS_PER_PLAYER;
 }
 
 export function turn(game) {
@@ -23,10 +36,8 @@ export function turn(game) {
 }
 
 export function launchSpot(game) {
-  // A very short throw can leave a dog sitting on the starting line.
-  const y = [210, 152, 268, 94, 326].find(y =>
-    game.dogs.every(dog => Math.hypot(dog.x - 79, dog.y - y) > RADIUS * 2 + 2));
-  return { x: 79, y: y ?? 210 };
+  return launchSpots.find(spot =>
+    game.dogs.every(dog => Math.hypot(dog.x - spot.x, dog.y - spot.y) > START_GAP));
 }
 
 export function defaultAim(game) {
@@ -37,7 +48,7 @@ export function defaultAim(game) {
 }
 
 export function throwDog(game, angle, power) {
-  if (game.phase !== 'aim' || game.dogs.length >= 4 || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
+  if (game.phase !== 'aim' || game.dogs.length >= flicksInRound(game) || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
   const team = turn(game);
   const speed = 100 + clamp(power, 0, 1) * 470;
   angle = clamp(angle, -1.38, 1.38);
@@ -84,8 +95,9 @@ function rebound(dog, leg) {
 
 function bump(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance >= RADIUS * 2) return false;
+  const squaredDistance = dx * dx + dy * dy;
+  if (squaredDistance >= (RADIUS * 2) ** 2) return false;
+  const distance = Math.sqrt(squaredDistance);
   const nx = distance ? dx / distance : 1, ny = distance ? dy / distance : 0;
   const split = (RADIUS * 2 - distance) / 2;
   a.x -= nx * split; a.y -= ny * split;
@@ -108,7 +120,7 @@ function nearest(game) {
 }
 
 function finishThrow(game) {
-  if (game.dogs.length < 4) {
+  if (game.dogs.length < flicksInRound(game)) {
     game.phase = 'aim';
     return;
   }
@@ -123,8 +135,8 @@ export function tick(game) {
   if (game.phase !== 'sliding') return '';
   let sound = '';
   for (const dog of game.dogs) {
+    if (!dog.vx && !dog.vy) continue;
     const speed = Math.hypot(dog.vx, dog.vy);
-    if (speed === 0) continue;
     const next = Math.max(0, speed - DRAG * STEP);
     const travel = (speed + next) * STEP / (2 * speed);
     dog.x += dog.vx * travel; dog.y += dog.vy * travel;
@@ -150,6 +162,7 @@ export function tick(game) {
 
 export function nextRound(game) {
   if (game.phase !== 'scored' || game.round === COURSES.length - 1) return false;
+  game.version = SAVE_VERSION;
   game.round++;
   game.dogs = [];
   game.phase = 'aim';
@@ -180,17 +193,26 @@ export function pepperAim(game, random = Math.random) {
 }
 
 export function validMatch(game) {
-  if (!game || game.version !== 1 || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+  if (!game || ![1, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
       !['duo', 'solo'].includes(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, 2) ||
       !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
       game.toots.length !== 2 || !game.toots.every(v => typeof v === 'boolean') ||
-      !Array.isArray(game.ends) || !Array.isArray(game.dogs) || game.dogs.length > 4) return false;
+      !Array.isArray(game.ends) || !Array.isArray(game.dogs)) return false;
+  const limit = flicksInRound(game);
   const scored = game.phase === 'scored';
   if (game.aim != null && (game.phase !== 'aim' || !range(game.aim.angle, -1.38, 1.38) || !range(game.aim.power, 0, 1))) return false;
-  if (game.ends.length !== game.round + Number(scored) || (scored && game.dogs.length !== 4) ||
-      (game.phase === 'aim' && game.dogs.length === 4) || (game.phase === 'sliding' && !game.dogs.length)) return false;
+  if (game.dogs.length > limit || game.ends.length !== game.round + Number(scored) ||
+      (scored && game.dogs.length !== limit) || (game.phase === 'aim' && game.dogs.length === limit) ||
+      (game.phase === 'sliding' && !game.dogs.length)) return false;
   return game.ends.every(end => end && [0, 1, null].includes(end.winner) && Array.isArray(end.distances) &&
     end.distances.length === 2 && end.distances.every(n => range(n, 0, 1000))) &&
     game.dogs.every((dog, i) => dog && dog.team === (game.round + i) % 2 &&
       range(dog.x, 0, WIDTH) && range(dog.y, 0, HEIGHT) && range(dog.vx, -1400, 1400) && range(dog.vy, -1400, 1400));
+}
+
+export function restoreMatch(game) {
+  if (!validMatch(game)) return null;
+  // An unfinished round gains the extra flicks. A recorded four-flick result
+  // keeps its original board and score, including after import or a refresh.
+  return game.version === 1 && game.phase !== 'scored' ? { ...game, version: SAVE_VERSION } : game;
 }

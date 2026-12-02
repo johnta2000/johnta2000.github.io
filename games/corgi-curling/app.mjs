@@ -1,8 +1,8 @@
-import { COURSES, NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, nextRound, pepperAim, throwDog, tick, totals, turn, validMatch } from './engine.mjs';
-import { createRink } from './rink.mjs?v=2';
-import { portrait } from './plush.mjs';
-import { mountCover } from './cover.mjs';
-import * as matches from './matches.mjs';
+import { COURSES, NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn } from './engine.mjs?v=3';
+import { createRink } from './rink.mjs?v=3';
+import { portrait } from './plush.mjs?v=3';
+import { mountCover } from './cover.mjs?v=3';
+import * as matches from './matches.mjs?v=3';
 import { audible, playSound, toggle, wake } from './audio.mjs';
 
 const $ = id => document.getElementById(id);
@@ -118,7 +118,8 @@ function updateTurn() {
   $('side-1').textContent = g.mode === 'solo' ? 'Computer' : 'Player 2';
   $('round-label').textContent = 'Round ' + (g.round + 1) + ' / 3';
   const which = g.phase === 'aim' ? g.dogs.length + 1 : g.dogs.length;
-  $('throw-label').textContent = 'Throw ' + which + ' / 4';
+  const totalFlicks = flicksInRound(g);
+  $('throw-label').textContent = 'Flick ' + which + ' / ' + totalFlicks;
   const k = [g.id, g.round, g.dogs.length, g.phase].join('-');
   if (k !== lastAimKey) {
     aim = g.aim ? { ...g.aim } : defaultAim(g); cpuAt = performance.now() + 950; lastAimKey = k;
@@ -131,7 +132,7 @@ function updateTurn() {
   button.classList.toggle('toot', sliding && !computer);
   button.disabled = false;
   if (aiming) {
-    $('turn-label').textContent = computer ? 'Pepper is lining up…' : name + '’s throw';
+    $('turn-label').textContent = name + '’s flick ' + Math.ceil(which / 2) + ' of ' + (totalFlicks / 2);
     const handoff = g.mode === 'duo' && g.dogs.length ? 'Pass to Player ' + (side + 1) + '. ' : '';
     $('turn-hint').textContent = computer ? 'He’s eyeing the sunny spot.' : handoff + 'Swipe toward the sunbeam. Longer goes farther.';
     button.textContent = computer ? 'Pepper’s turn' : 'Flick ' + name;
@@ -144,7 +145,7 @@ function updateTurn() {
     if (!computer && g.toots[side] && button.disabled) $('turn-hint').textContent = 'Waiting for the other corgis to settle.';
   } else {
     $('turn-label').textContent = 'Round complete';
-    $('turn-hint').textContent = 'All four corgis have landed.';
+    $('turn-hint').textContent = 'All ' + g.dogs.length + ' corgis have landed.';
     button.textContent = 'Round score';
   }
 }
@@ -350,8 +351,8 @@ $('import-save').addEventListener('change', async event => {
   if (!file) return;
   try {
     if (file.size > 128 * 1024) throw new Error();
-    const g = JSON.parse(await file.text());
-    if (!validMatch(g)) throw new Error();
+    const g = restoreMatch(JSON.parse(await file.text()));
+    if (!g) throw new Error();
     const entry = matches.create(g.mode, g);
     go(activeMatchLink(entry));
   } catch { $('import-status').textContent = 'That file could not be restored. Choose a Corgi Curling match download.'; }

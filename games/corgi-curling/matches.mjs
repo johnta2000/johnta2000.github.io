@@ -1,4 +1,4 @@
-import { newMatch, validMatch } from './engine.mjs';
+import { newMatch, restoreMatch } from './engine.mjs?v=3';
 
 const PREFIX = 'corgi-curling-v1:';
 const recentKey = PREFIX + 'recent';
@@ -14,8 +14,8 @@ export function read(id) {
   if (cache.has(id)) return cache.get(id);
   try {
     const raw = localStorage.getItem(matchKey(id));
-    const game = JSON.parse(raw);
-    if (validMatch(game) && game.id === id) {
+    const game = restoreMatch(JSON.parse(raw));
+    if (game && game.id === id) {
       const entry = { game, raw, dirty: false, conflict: false };
       cache.set(id, entry);
       return entry;
@@ -50,8 +50,8 @@ export function receive(entry, raw, busy) {
   if (entry.raw === raw) return false;
   if (entry.dirty || busy) { entry.conflict = true; entry.dirty = true; return false; }
   try {
-    const updated = JSON.parse(raw);
-    if (validMatch(updated) && updated.id === entry.game.id) {
+    const updated = restoreMatch(JSON.parse(raw));
+    if (updated && updated.id === entry.game.id) {
       entry.raw = raw; entry.game = updated;
       return true;
     }

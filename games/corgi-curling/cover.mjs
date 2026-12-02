@@ -1,4 +1,4 @@
-import { drawPlush } from './plush.mjs';
+import { drawPlush } from './plush.mjs?v=3';
 
 // A quiet kitchen seen from corgi height. The room fills the available frame;
 // the two stuffed toys keep their proportions at every screen size.
@@ -116,7 +116,7 @@ function toy(c, name, x, foot, width, tilt) {
   oval(c, x - width * .035, foot + width * .011, width * .45, width * .064, '#77664c2e');
   oval(c, x, foot, width * .33, width * .035, '#7c644e33');
   c.save();
-  c.translate(x, foot - width * .415);
+  c.translate(x, foot - width * .463);
   c.rotate(tilt);
   drawPlush(c, name, width);
   c.restore();

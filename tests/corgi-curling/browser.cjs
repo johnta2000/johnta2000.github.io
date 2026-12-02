@@ -52,6 +52,7 @@ async function playTogether(browser, mobile, errors) {
   await page.clock.install();
   await page.goto(BASE); await visit(page, 'home'); await layout(page);
   await copied(context, page, 'home'); await page.screenshot({ path: path.join(out, device + '-home.png') });
+  await page.locator('#cover-art').screenshot({ path: path.join(out, device + '-plushies.png') });
   await page.locator('#help-link').click(); await visit(page, 'rules'); await copied(context, page, 'rules');
   await page.goBack(); await visit(page, 'home'); await page.goForward(); await visit(page, 'rules');
   await page.locator('#rules-return').click(); await page.locator('#start-duo').click(); await visit(page, 'play');
@@ -77,13 +78,24 @@ async function playTogether(browser, mobile, errors) {
   assert.equal((await state(page)).phase, 'aim');
   for (let round = 1; round <= 3; round++) {
     const start = round === 1 ? 1 : 0;
-    for (let n = start; n < 4; n++) {
+    for (let n = start; n < 10; n++) {
+      assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (n + 1) + ' / 10');
+      assert.match(await page.locator('#turn-label').innerText(), new RegExp('flick ' + (Math.floor(n / 2) + 1) + ' of 5'));
+      if (round === 1 && n === 9) await copied(context, page, 'play');
       await page.locator('#shot-action').click(); await settle(page);
     }
-    await visit(page, 'recap'); assert.equal((await state(page)).ends.length, round);
+    await visit(page, 'recap');
+    const scored = await state(page);
+    assert.equal(scored.ends.length, round);
+    assert.deepEqual([0, 1].map(side => scored.dogs.filter(dog => dog.team === side).length), [5, 5]);
     assert.equal(new URL(page.url()).searchParams.get('round'), String(round));
     await copied(context, page, 'recap');
-    await page.goBack(); await visit(page, 'play'); await page.goForward(); await visit(page, 'recap');
+    await page.goBack(); await visit(page, 'play');
+    if (round === 1) {
+      assert.equal(await page.locator('#turn-hint').innerText(), 'All 10 corgis have landed.');
+      await page.screenshot({ path: path.join(out, device + '-ten-corgis.png') });
+    }
+    await page.goForward(); await visit(page, 'recap');
     if (round < 3) await page.getByRole('button', { name: 'Play round ' + (round + 1) }).click();
   }
   await page.getByRole('link', { name: 'Final score', exact: true }).click(); await copied(context, page, 'recap');
@@ -104,7 +116,7 @@ async function solo(browser, errors) {
     await page.setViewportSize({ width, height }); await layout(page, true);
   }
   for (let round = 1; round <= 3; round++) {
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < 10; n++) {
       const before = await state(page);
       if ((before.round + n) % 2 === 0) {
         await page.locator('#rink').focus(); await page.keyboard.press('Space');
@@ -125,6 +137,50 @@ async function solo(browser, errors) {
   const fresh = await browser.newContext(); const other = await fresh.newPage(); await other.goto(link);
   await visit(other, 'missing');
   await fresh.close(); await context.close();
+}
+async function olderMatches(browser, errors) {
+  const { newMatch, nextRound, throwDog, tick } = await import('../../games/corgi-curling/engine.mjs');
+  const finished = newMatch('original-scorecard', 'duo');
+  let active;
+  for (let round = 0; round < 3; round++) {
+    // Recreate the four-piece boards recorded by the original release.
+    finished.version = 1;
+    for (let i = 0; i < 4; i++) {
+      assert.ok(throwDog(finished, i % 2 ? .14 : -.08, .67));
+      while (finished.phase === 'sliding') tick(finished);
+      if (!round && i === 2) active = { ...structuredClone(finished), id: 'original-active' };
+    }
+    if (round < 2) assert.ok(nextRound(finished));
+  }
+  active.aim = { angle: .11, power: .68 };
+  const context = await browser.newContext();
+  const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  await page.clock.install(); await page.goto(BASE);
+  await page.evaluate(games => {
+    for (const game of games) localStorage.setItem('corgi-curling-v1:match:' + game.id, JSON.stringify(game));
+  }, [active, finished]);
+  await page.goto(BASE + '?view=result&match=' + finished.id); await visit(page, 'recap');
+  await copied(context, page, 'recap');
+  await page.getByRole('button', { name: 'Play a rematch' }).click(); await visit(page, 'play');
+  assert.equal(await page.locator('#throw-label').innerText(), 'Flick 1 / 10');
+  await page.goBack(); await visit(page, 'recap');
+  assert.deepEqual(await state(page), JSON.parse(JSON.stringify(finished)));
+
+  await page.goto(BASE + '?view=play&match=' + active.id); await visit(page, 'play');
+  assert.equal(await page.locator('#throw-label').innerText(), 'Flick 4 / 10');
+  assert.equal(await page.locator('#power-value').innerText(), '68%');
+  await page.locator('#shot-action').click(); await settle(page); await page.reload(); await visit(page, 'play');
+  const resumed = await state(page);
+  assert.equal(resumed.id, active.id); assert.equal(resumed.phase, 'aim'); assert.equal(resumed.dogs.length, 4);
+  assert.equal(await page.locator('#throw-label').innerText(), 'Flick 5 / 10');
+  await page.locator('#help-link').click();
+  await page.locator('#import-save').setInputFiles({ name: 'older-match.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(active)) });
+  await visit(page, 'play');
+  assert.equal(await page.locator('#throw-label').innerText(), 'Flick 4 / 10');
+  const imported = await state(page);
+  assert.notEqual(imported.id, active.id); assert.equal(imported.version, 2);
+  assert.deepEqual(imported.dogs, JSON.parse(JSON.stringify(active.dogs)));
+  await context.close();
 }
 async function recovery(browser) {
   const context = await browser.newContext();
@@ -152,7 +208,7 @@ async function recovery(browser) {
   try {
     await playTogether(browser, false, errors); console.log('Desktop match, scorecards and navigation passed.');
     await playTogether(browser, true, errors); console.log('Phone touch match, scorecards and navigation passed.');
-    await solo(browser, errors); await recovery(browser); assert.deepEqual(errors, []);
-    console.log('Solo opponent, small screens and save recovery passed. Screenshots: ' + out);
+    await solo(browser, errors); await olderMatches(browser, errors); await recovery(browser); assert.deepEqual(errors, []);
+    console.log('Solo opponent, small screens, old scorecards, restored matches and save recovery passed. Screenshots: ' + out);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

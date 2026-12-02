@@ -20,6 +20,12 @@ const frontEar = new Path2D('M17-35 C22-46 31-60 37-55 C42-51 43-32 40-22 Z');
 const backLining = new Path2D('M-29-33 Q-30-50-27-49 Q-22-49-17-37 Z');
 const frontLining = new Path2D('M25-37 Q34-54 35-49 Q37-43 37-33 Z');
 const sideSeam = new Path2D('M-17-40 C-33-28-39-2-31 17 Q-29 22-26 25');
+// The back legs trail to the left in a little corgi sploot. The two nearer
+// paws have open seams where they join the cream fabric of the belly.
+const farHindPaw = new Path2D('M-40 10 C-45 13-49 11-54 12 C-61 13-62 20-57 23 C-52 26-45 22-39 20 Z');
+const nearHindPaw = new Path2D('M-33 29 C-35 32-42 33-46 35 C-52 38-51 44-46 47 C-40 50-31 45-26 39 Q-24 36-24 34');
+const nearForepaw = new Path2D('M3 36 C3 41 2 46 6 50 C9 54 16 54 20 50 C24 46 22 40 20 36');
+const forepawStitch = new Path2D('M9 48 Q8 50 9 51');
 const nose = new Path2D('M14 6 Q18 3 22 6 Q23 9 18 11 Q14 10 14 6 Z');
 const mouth = new Path2D('M18 10.5 V13.3 Q15.4 17 12.6 14 M18 13.3 Q20.5 16.7 23 13.4');
 const smileEyes = new Path2D('M-7 .2 Q-4-4 0-.3 M31-4.2 Q34-8 37-4.6');
@@ -61,9 +67,9 @@ export function drawPlush(c, name, width, happy = false) {
   fill(c, backLining, '#f1e5d8');
   fill(c, frontLining, '#f1e5d8');
 
-  // The far paw peeks from behind the ball. The near one is sewn into the
-  // cream underside, as on the plush reference.
-  oval(c, 46, 16, 8.5, 6.8, -.22, cream, '#bdae9c');
+  fill(c, farHindPaw, '#efe2cb', '#a68e73');
+  oval(c, -55.1, 17.9, 2.35, 1.65, -.21, '#ceab98');
+  oval(c, 48, 17, 9.5, 7.1, -.22, '#f3e7d2', '#a68e73');
   const fabric = c.createLinearGradient(-24, -38, 15, 46);
   fabric.addColorStop(0, coat.light);
   fabric.addColorStop(.58, coat.fur);
@@ -81,7 +87,14 @@ export function drawPlush(c, name, width, happy = false) {
   c.lineWidth = 1.45;
   c.strokeStyle = coat.edge;
   c.stroke(body);
-  oval(c, -31, 28, 7, 7.8, -.33, cream, '#bdae9c', 1.05);
+  fill(c, nearHindPaw, cream, '#ad977e');
+  oval(c, -40.7, 41.5, 3.4, 2.45, -.44, '#dcb4a3');
+  oval(c, -46.1, 40.3, 1.25, 1.5, -.3, '#dcb4a3');
+  oval(c, -43.4, 37.7, 1.3, 1.3, -.3, '#dcb4a3');
+  fill(c, nearForepaw, cream, '#ad977e');
+  c.lineWidth = 1.05;
+  c.strokeStyle = '#d2bea1';
+  c.stroke(forepawStitch);
 
   if (happy) {
     c.lineWidth = 2.3;
@@ -106,8 +119,8 @@ export function portrait(canvas, name, happy = false) {
   const size = Math.min(canvas.width, canvas.height);
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
-  c.translate(canvas.width / 2, canvas.height * .55);
-  drawPlush(c, name, size * .9, happy);
+  c.translate(canvas.width * .51, canvas.height * .51);
+  drawPlush(c, name, size * .86, happy);
   if (happy) {
     c.translate(size * .37, -size * .35);
     c.rotate(.16);

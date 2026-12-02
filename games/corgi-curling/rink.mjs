@@ -1,5 +1,5 @@
-import { COURSES, WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs';
-import { drawPlush } from './plush.mjs';
+import { COURSES, WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs?v=3';
+import { drawPlush } from './plush.mjs?v=3';
 
 const TAU = Math.PI * 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -158,7 +158,7 @@ export function createRink(canvas) {
       const motion = g.vertical ? { x: dog.vy, y: -dog.vx } : { x: dog.vx, y: dog.vy };
       const moving = Math.hypot(motion.x, motion.y) > 28;
       c.save(); c.translate(pt.x, pt.y); c.scale(scale, scale);
-      c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, RADIUS * .87, RADIUS * 1.02, 5, 0, 0, TAU); c.fill();
+      c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, RADIUS * .98, RADIUS * 1.04, 5, 0, 0, TAU); c.fill();
       if (moving && !reduced.matches) {
         c.save(); c.rotate(Math.atan2(motion.y, motion.x)); c.lineCap = 'round';
         line(c, -24, -5, -44, -5, '#fff6d9dd', 2.2); line(c, -26, 3, -35, 3, '#fff6d9cc', 1.7); c.restore();
