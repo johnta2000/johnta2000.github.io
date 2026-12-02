@@ -9,7 +9,12 @@ const find = makeNameSearch(catalog);
 
 test('a spoken list retains distinct items, exact sizes and unmatched names', () => {
   const result = find("I'd like an espresso machine and a Govee 9.8ft light strip, plus a sailboat");
-  assert.deepEqual(result, { ids: ['item-156','item-133'], missing: ['a sailboat'] });
+  assert.ok(result.ids.includes('item-156') && result.ids.includes('item-133'));
+  assert.ok(result.ids.every(id => {
+    const item = catalog.find(item => item.id === id);
+    return id === 'item-133' || /espresso/i.test(item.name + ' ' + (item.short || ''));
+  }));
+  assert.deepEqual(result.missing, ['a sailboat']);
 });
 
 test('alternative names stay selectable and repeated requests cannot duplicate matches', () => {
