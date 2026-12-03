@@ -1,3 +1,5 @@
+import { CLASSIC_LINEUP, ROUNDS, TILE_DRAG, dragAt, stageById, stageFor, validLineup } from './stages.mjs?v=5';
+
 export const WIDTH = 800;
 export const HEIGHT = 420;
 export const TILE = 68;
@@ -5,13 +7,9 @@ export const RADIUS = 21;
 export const STEP = 1 / 120;
 export const NAMES = ['Pepsi', 'Pepper'];
 export const FLICKS_PER_PLAYER = 5;
-export const COURSES = [
-  { target: { x: 645, y: 210 }, legs: [{ x: 337, y: 104, r: 24 }, { x: 469, y: 305, r: 27 }] },
-  { target: { x: 644, y: 128 }, legs: [{ x: 337, y: 186, r: 27 }, { x: 504, y: 293, r: 25 }] },
-  { target: { x: 659, y: 288 }, legs: [{ x: 314, y: 274, r: 25 }, { x: 497, y: 173, r: 28 }] },
-];
-const DRAG = 162;
-const SAVE_VERSION = 2;
+export const COURSES = CLASSIC_LINEUP.map(stageById);
+const SAVE_VERSION = 3;
+const BUMPER_AIM_OFFSETS = Array.from({ length: 15 }, (_, index) => (index - 7) * .12);
 const START_GAP = 2 * RADIUS + 2;
 const launchSpots = [210, 152, 268, 94, 326].map(y => ({ x: 79, y }));
 // A resting dog can block at most one of these widely spaced spare spots.
@@ -22,8 +20,9 @@ for (const x of [25, 117, 209]) {
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
-export function newMatch(id, mode) {
-  return { version: SAVE_VERSION, id, mode, round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
+export function newMatch(id, mode, stages = CLASSIC_LINEUP) {
+  if (!validLineup(stages)) throw new RangeError('Choose one known stage per round.');
+  return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
 }
 
 export function flicksInRound(game) {
@@ -42,7 +41,7 @@ export function launchSpot(game) {
 
 export function defaultAim(game) {
   const spot = launchSpot(game);
-  const target = COURSES[game.round].target;
+  const target = stageFor(game).target;
   const angle = Math.atan2(target.y - spot.y, target.x - spot.x);
   return { angle, power: 0.61 };
 }
@@ -67,18 +66,18 @@ export function canToot(game) {
 export function emergencyToot(game) {
   if (!canToot(game)) return false;
   const dog = game.dogs.at(-1);
-  const target = COURSES[game.round].target;
+  const target = stageFor(game).target;
   const dx = target.x - dog.x;
   const dy = target.y - dog.y;
   const distance = Math.hypot(dx, dy);
-  const kick = clamp(Math.sqrt(2 * DRAG * distance) * 0.61, 45, 220);
+  const kick = clamp(Math.sqrt(2 * TILE_DRAG * distance) * 0.61, 45, 220);
   dog.vx = dog.vx * 0.54 + dx / Math.max(1, distance) * kick;
   dog.vy = dog.vy * 0.54 + dy / Math.max(1, distance) * kick;
   game.toots[dog.team] = false;
   return true;
 }
 
-function rebound(dog, leg) {
+function rebound(dog, leg, springy) {
   const dx = dog.x - leg.x, dy = dog.y - leg.y;
   const distance = Math.hypot(dx, dy);
   const reach = RADIUS + leg.r;
@@ -88,8 +87,9 @@ function rebound(dog, leg) {
   dog.y = leg.y + ny * reach;
   const approach = dog.vx * nx + dog.vy * ny;
   if (approach >= 0) return false;
-  dog.vx -= 1.84 * approach * nx;
-  dog.vy -= 1.84 * approach * ny;
+  const away = springy && approach < -45 ? Math.min(500, -approach * 1.12 + 35) : -approach * .84;
+  dog.vx += (away - approach) * nx;
+  dog.vy += (away - approach) * ny;
   return approach < -30;
 }
 
@@ -111,7 +111,7 @@ function bump(a, b) {
 }
 
 function nearest(game) {
-  const target = COURSES[game.round].target;
+  const target = stageFor(game).target;
   const distances = [Infinity, Infinity];
   for (const dog of game.dogs) {
     distances[dog.team] = Math.min(distances[dog.team], Math.hypot(target.x - dog.x, target.y - dog.y));
@@ -133,11 +133,12 @@ function finishThrow(game) {
 // One fixed physics step. Resting dogs stay in play and can be bumped by later throws.
 export function tick(game) {
   if (game.phase !== 'sliding') return '';
+  const stage = stageFor(game);
   let sound = '';
   for (const dog of game.dogs) {
     if (!dog.vx && !dog.vy) continue;
     const speed = Math.hypot(dog.vx, dog.vy);
-    const next = Math.max(0, speed - DRAG * STEP);
+    const next = Math.max(0, speed - dragAt(stage, dog.x, dog.y) * STEP);
     const travel = (speed + next) * STEP / (2 * speed);
     dog.x += dog.vx * travel; dog.y += dog.vy * travel;
     dog.vx *= next / speed; dog.vy *= next / speed;
@@ -151,7 +152,7 @@ export function tick(game) {
         }
       }
     }
-    for (const leg of COURSES[game.round].legs) if (rebound(dog, leg)) sound = 'bonk';
+    for (const leg of stage.legs) if (rebound(dog, leg, stage.theme === 'bumper')) sound = 'bonk';
   }
   for (let i = 0; i < game.dogs.length; i++) {
     for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j])) sound = 'bump';
@@ -161,8 +162,8 @@ export function tick(game) {
 }
 
 export function nextRound(game) {
-  if (game.phase !== 'scored' || game.round === COURSES.length - 1) return false;
-  game.version = SAVE_VERSION;
+  if (game.phase !== 'scored' || game.round === ROUNDS - 1) return false;
+  if (game.version === 1) game.version = 2;
   game.round++;
   game.dogs = [];
   game.phase = 'aim';
@@ -178,12 +179,15 @@ export function totals(game, count = game.ends.length) {
 // Pepper tries several real throws, including ricochets. A little imprecision leaves room to beat him.
 export function pepperAim(game, random = Math.random) {
   const direct = defaultAim(game).angle;
+  const bumpers = stageFor(game).theme === 'bumper';
+  const offsets = bumpers ? BUMPER_AIM_OFFSETS : [0, -.12, .12, -.26, .26, -.55, .55, -.79, .79];
+  const powers = bumpers ? [.64, .76, .86, .93, 1] : [.52, .65, .72, .79, .88, .98];
   let best = { angle: direct, power: 0.7, value: Infinity };
-  for (const offset of [0, -0.12, 0.12, -0.26, 0.26, -0.55, 0.55, -0.79, 0.79]) {
-    for (const power of [0.65, 0.72, 0.79, 0.88, 0.98]) {
+  for (const offset of offsets) {
+    for (const power of powers) {
       const sim = { ...game, dogs: game.dogs.map(dog => ({ ...dog })), ends: [...game.ends] };
       throwDog(sim, direct + offset, power);
-      for (let i = 0; sim.phase === 'sliding' && i < 650; i++) tick(sim);
+      for (let i = 0; sim.phase === 'sliding' && i < 1000; i++) tick(sim);
       const [other, pepper] = nearest(sim);
       const value = pepper - Math.min(90, other) * 0.22;
       if (value < best.value) best = { angle: direct + offset, power, value };
@@ -193,11 +197,12 @@ export function pepperAim(game, random = Math.random) {
 }
 
 export function validMatch(game) {
-  if (!game || ![1, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
-      !['duo', 'solo'].includes(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, 2) ||
+  if (!game || ![1, 2, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+      !['duo', 'solo'].includes(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, ROUNDS - 1) ||
       !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
       game.toots.length !== 2 || !game.toots.every(v => typeof v === 'boolean') ||
       !Array.isArray(game.ends) || !Array.isArray(game.dogs)) return false;
+  if (game.version === SAVE_VERSION ? !validLineup(game.stages) : game.stages !== undefined) return false;
   const limit = flicksInRound(game);
   const scored = game.phase === 'scored';
   if (game.aim != null && (game.phase !== 'aim' || !range(game.aim.angle, -1.38, 1.38) || !range(game.aim.power, 0, 1))) return false;
@@ -214,5 +219,5 @@ export function restoreMatch(game) {
   if (!validMatch(game)) return null;
   // An unfinished round gains the extra flicks. A recorded four-flick result
   // keeps its original board and score, including after import or a refresh.
-  return game.version === 1 && game.phase !== 'scored' ? { ...game, version: SAVE_VERSION } : game;
+  return game.version === 1 && game.phase !== 'scored' ? { ...game, version: 2 } : game;
 }

@@ -1,15 +1,17 @@
-import { COURSES, NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn } from './engine.mjs?v=3';
-import { createRink } from './rink.mjs?v=4';
+import { NAMES, STEP, TILE, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn } from './engine.mjs?v=5';
+import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=5';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=5';
+import { createRink } from './rink.mjs?v=5';
 import { portrait } from './plush.mjs?v=4';
 import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=3';
+import * as matches from './matches.mjs?v=5';
 import { audible, playSound, toggle, wake } from './audio.mjs';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
-const views = ['home', 'play', 'rules', 'recap', 'missing'];
+const views = ['home', 'stages', 'play', 'rules', 'recap', 'missing'];
 const base = new URL('./', location.href);
-let view = '', record, aim, drag, puff, recapRound, finalScore, handle = 0;
+let view = '', record, setup, aim, drag, puff, recapRound, finalScore, handle = 0;
 let previousFrame = 0, debt = 0, cpuAt = 0, lastSaved = 0, lastBonk = 0, lastAimKey = '';
 
 function url(viewName = 'home', fields = {}) {
@@ -19,9 +21,10 @@ function url(viewName = 'home', fields = {}) {
   return u.pathname + u.search;
 }
 function matchUrl(name, entry = record, extra = {}) { return url(name, { match: entry.game.id, ...extra }); }
+function setupUrl(mode, stages, slot = 0) { return url('stages', setupFields(mode, stages, slot)); }
 function activeMatchLink(entry) {
   if (entry.game.phase !== 'scored') return matchUrl('play', entry);
-  if (entry.game.ends.length === 3) return matchUrl('result', entry);
+  if (entry.game.ends.length === ROUNDS) return matchUrl('result', entry);
   return matchUrl('round', entry, { round: entry.game.round + 1 });
 }
 function warning(entry = matches.unsaved()) {
@@ -55,15 +58,21 @@ function show(which) {
   for (const name of views) $(name).hidden = name !== which;
   document.body.classList.toggle('playing', which === 'play');
 }
-function unavailable(message) {
+function unavailable(message, stageMode = null) {
   show('missing');
   $('missing-text').textContent = message;
+  $('missing').querySelector('h1').textContent = stageMode ? 'Stage selection unavailable' : 'Match unavailable';
+  $('missing-action').href = stageMode ? setupUrl(stageMode, HOUSE_MIX) : url();
+  $('missing-action').textContent = stageMode ? 'Choose stages' : 'Back to the kitchen';
+  $('missing-restore').hidden = Boolean(stageMode);
 }
 function route(focus = false) {
   stopFrame(); puff = null; lastAimKey = '';
   const q = new URLSearchParams(location.search);
-  let requested = q.get('view') || 'home';
+  const requested = q.get('view') || 'home';
+  const editingLineup = view === 'stages' && requested === 'stages';
   record = matches.read(q.get('match'));
+  setup = null;
   $('help-link').href = url('rules');
   $('help-link').hidden = requested === 'rules';
   if (requested === 'rules') {
@@ -71,16 +80,34 @@ function route(focus = false) {
     const from = ['play', 'round', 'result'].includes(q.get('from')) ? q.get('from') : 'play';
     $('rules-return').href = record ? matchUrl(from, record, from === 'round' ? { round: q.get('round') } : {}) : url();
     $('rules-return').textContent = record ? 'Back to match' : 'Back to the kitchen';
+    if (q.get('from') === 'stages') {
+      const picks = readSetup(q);
+      if (picks) {
+        $('rules-return').href = setupUrl(picks.mode, picks.stages, picks.slot);
+        $('rules-return').textContent = 'Back to stages';
+      }
+    }
     $('download-current').hidden = !record;
     $('import-status').textContent = '';
   } else if (requested === 'home') {
     show('home');
+    for (const mode of ['duo', 'solo']) $('start-' + mode).href = setupUrl(mode, matches.preferredStages(mode));
     const last = matches.read(matches.recent());
     $('resume').hidden = !last;
     if (last) {
       $('resume').href = activeMatchLink(last);
-      $('resume').textContent = last.game.ends.length === 3 ? 'View last match' : 'Resume match';
+      $('resume').textContent = last.game.ends.length === ROUNDS ? 'View last match' : 'Resume match';
     }
+  } else if (requested === 'stages') {
+    setup = readSetup(q);
+    if (setup) {
+      show('stages');
+      const { mode, stages, slot } = setup;
+      if (!q.has('stages')) history.replaceState({}, '', setupUrl(mode, stages, slot));
+      renderStagePicker(setup, setupUrl);
+      $('stage-save-note').hidden = matches.rememberStages(mode, stages);
+      $('help-link').href = url('rules', { from: 'stages', ...setupFields(mode, stages, slot) });
+    } else unavailable('This stage link is incomplete or invalid. Pick three rinks for a new match.', q.get('mode') === 'solo' ? 'solo' : 'duo');
   } else if (!record) {
     unavailable('Matches are saved on the device where you play. Open this link in the original browser, or restore a downloaded match.');
   } else {
@@ -91,14 +118,14 @@ function route(focus = false) {
       show('play'); updateTurn(); draw(); schedule();
     } else if (requested === 'round' && Number.isInteger(round) && round >= 1 && round <= g.ends.length) {
       show('recap'); recapRound = round; finalScore = false; renderRecap();
-    } else if (requested === 'result' && g.ends.length === COURSES.length) {
-      show('recap'); recapRound = 3; finalScore = true; renderRecap();
+    } else if (requested === 'result' && g.ends.length === ROUNDS) {
+      show('recap'); recapRound = ROUNDS; finalScore = true; renderRecap();
     } else {
       unavailable('This scorecard isn’t ready yet. Resume your match from the kitchen to keep playing.');
     }
   }
   warning();
-  if (focus) {
+  if (focus && !editingLineup) {
     $(view).querySelector('h1')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -116,7 +143,8 @@ function updateTurn() {
   $('score-0').textContent = points[0]; $('score-1').textContent = points[1];
   $('side-0').textContent = g.mode === 'solo' ? 'You' : 'Player 1';
   $('side-1').textContent = g.mode === 'solo' ? 'Computer' : 'Player 2';
-  $('round-label').textContent = 'Round ' + (g.round + 1) + ' / 3';
+  $('stage-label').textContent = stageFor(g).name;
+  $('round-label').textContent = 'Round ' + (g.round + 1) + ' / ' + ROUNDS;
   const which = g.phase === 'aim' ? g.dogs.length + 1 : g.dogs.length;
   const totalFlicks = flicksInRound(g);
   $('throw-label').textContent = 'Flick ' + which + ' / ' + totalFlicks;
@@ -191,7 +219,7 @@ function frame(now) {
       const tootDisabled = !canToot(g);
       if (!isCPU() && $('shot-action').disabled !== tootDisabled) updateTurn();
       if (isCPU() && g.toots[1]) {
-        const dog = g.dogs.at(-1), target = COURSES[g.round].target;
+        const dog = g.dogs.at(-1), target = stageFor(g).target;
         if (dog.x > 310 && dog.x < target.x && Math.abs(dog.y - target.y) > 80 && Math.hypot(dog.vx, dog.vy) < 205) toot();
       }
       if (now - lastSaved >= 460) { lastSaved = now; save(); }
@@ -235,33 +263,35 @@ function renderRecap() {
     const canvas = document.createElement('canvas'); canvas.width = 220; canvas.height = 220;
     portrait(canvas, side ? 'pepper' : 'pepsi', true); art.append(canvas);
   }
-  $('result-kicker').textContent = finalScore ? 'Final score' : 'Round ' + recapRound + ' of 3';
+  $('result-kicker').textContent = finalScore ? 'Final score' : 'Round ' + recapRound + ' · ' + stageFor(g, recapRound - 1).name;
   $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + (finalScore ? ' wins the match!' : ' takes the point!');
   $('result-detail').textContent = finalScore ? 'One sunny patch. Two very deserving loaves.' :
     winner === null ? 'Their noses landed in a dead heat. Neither side scores this round.' : 'The closest loaf gets the sunny spot.';
   const choices = $('result-actions'); choices.replaceChildren();
   if (finalScore) {
-    const rows = g.ends.map((e, i) => [link('Round ' + (i + 1), matchUrl('round', record, { round: i + 1 }), ''), Number(e.winner === 0), Number(e.winner === 1)]);
-    rows.push(['Total', ...points]); resultTable(['Round', 'Pepsi', 'Pepper'], rows);
-    choices.append(action('Play a rematch', () => start(g.mode)));
+    const rows = g.ends.map((e, i) => [link('Round ' + (i + 1), matchUrl('round', record, { round: i + 1 }), ''), stageFor(g, i).name, Number(e.winner === 0), Number(e.winner === 1)]);
+    rows.push(['Total', '', ...points]); resultTable(['Round', 'Stage', 'Pepsi', 'Pepper'], rows);
+    const lineup = g.stages ?? CLASSIC_LINEUP;
+    choices.append(action('Play a rematch', () => start(g.mode, lineup)));
+    choices.append(link('Choose new stages', setupUrl(g.mode, lineup), 'button secondary'));
   } else {
     resultTable(['', 'Pepsi', 'Pepper'], [
       ['Closest to center', ...end.distances.map(d => (d / TILE).toFixed(2) + ' tiles')],
       ['Match points', ...points],
     ]);
-    if (recapRound === 3) choices.append(link('Final score', matchUrl('result'), 'button primary'));
+    if (recapRound === ROUNDS) choices.append(link('Final score', matchUrl('result'), 'button primary'));
     else if (g.round + 1 === recapRound && g.phase === 'scored') choices.append(action('Play round ' + (recapRound + 1), () => {
       if (record.conflict) return;
       if (nextRound(g)) { save(); go(matchUrl('play')); }
     }));
-    else choices.append(link(g.ends.length === 3 ? 'Final score' : 'Resume match', activeMatchLink(record), 'button primary'));
+    else choices.append(link(g.ends.length === ROUNDS ? 'Final score' : 'Resume match', activeMatchLink(record), 'button primary'));
   }
   choices.append(link('Back to the kitchen', url(), 'text-link'));
 }
 
-function start(mode) {
+function start(mode, stages) {
   wake();
-  const entry = matches.create(mode);
+  const entry = matches.create(mode, null, stages);
   go(matchUrl('play', entry));
 }
 function playerCanAim() { return view === 'play' && record?.game.phase === 'aim' && !record.conflict && !isCPU(); }
@@ -322,8 +352,10 @@ function syncSound() {
   $('sound').querySelector('use').setAttribute('href', audible ? '#i-sound' : '#i-mute');
 }
 $('sound').addEventListener('click', () => { toggle(); syncSound(); });
-$('start-duo').addEventListener('click', () => start('duo'));
-$('start-solo').addEventListener('click', () => start('solo'));
+$('shuffle-stages').addEventListener('click', () => {
+  if (setup) go(setupUrl(setup.mode, shuffledLineup(setup.stages), setup.slot));
+});
+$('start-match').addEventListener('click', () => { if (setup) start(setup.mode, setup.stages); });
 document.addEventListener('click', event => {
   const a = event.target.closest?.('a[data-nav]');
   if (!a || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;

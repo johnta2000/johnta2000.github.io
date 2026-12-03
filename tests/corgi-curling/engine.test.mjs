@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, HEIGHT, RADIUS, WIDTH, emergencyToot, flicksInRound, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
+import { COURSES, HEIGHT, RADIUS, WIDTH, defaultAim, emergencyToot, flicksInRound, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
+import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
 function settle(g) {
   for (let i = 0; i < 1100 && g.phase === 'sliding'; i++) tick(g);
@@ -62,6 +63,7 @@ test('the tenth corgi has a clear starting spot even when the normal lanes are f
 });
 test('old unfinished rounds gain six flicks, while previously scored rounds keep their result', () => {
   const old = { ...fresh(), version: 1 };
+  delete old.stages;
   for (let shot = 0; shot < 3; shot++) {
     assert.ok(throwDog(old, .1, .65));
     if (!shot) assert.ok(emergencyToot(old));
@@ -112,4 +114,72 @@ test('invalid backups and impossible turns cannot enter a match', () => {
   assert.equal(validMatch({ ...g, aim: { angle: 0, power: 900 } }), false);
   assert.equal(validMatch({ ...g, ends: [{ winner: null, distances: [4,4] }] }), false);
   assert.equal(validMatch({ ...g, toots: [true, 'yes'] }), false);
+});
+
+test('a lineup is stored independently, validated on import, and old saves keep their kitchen boards', () => {
+  const ids = ['toy-box', 'window-seat', 'toy-box'];
+  const g = newMatch('chosen-stages', 'duo', ids);
+  ids[0] = 'hall-runner';
+  assert.deepEqual(g.stages, ['toy-box', 'window-seat', 'toy-box']);
+  assert.deepEqual(restoreMatch(JSON.parse(JSON.stringify(g))), g);
+  assert.deepEqual([0, 1, 2].map(i => stageFor(g, i).id), g.stages);
+  for (const bad of [undefined, [], ['hall-runner'], ['unknown', 'toy-box', 'ice-floes'], 'bad']) {
+    assert.equal(restoreMatch({ ...g, stages: bad }), null);
+  }
+  assert.throws(() => newMatch('bad-lineup', 'duo', ['nope']), RangeError);
+  for (const version of [1, 2]) {
+    const old = { ...g, version }; delete old.stages;
+    const loaded = restoreMatch(old);
+    assert.ok(loaded);
+    assert.deepEqual([0, 1, 2].map(i => stageFor(loaded, i).id), CLASSIC_LINEUP);
+    assert.ok(!validMatch({ ...old, stages: HOUSE_MIX }));
+  }
+  const mixed = shuffledLineup(HOUSE_MIX, () => 0);
+  assert.notDeepEqual(mixed, HOUSE_MIX);
+  assert.ok(validLineup(mixed)); assert.equal(new Set(mixed).size, 3);
+});
+
+test('marked surfaces and bumpers change real slides', () => {
+  const speed = id => {
+    const g = newMatch('surface-test', 'duo', [id, id, id]);
+    throwDog(g, 0, .5);
+    Object.assign(g.dogs[0], { x: 400, y: 210, vx: 250, vy: 0 });
+    for (let i = 0; i < 30; i++) tick(g);
+    return g.dogs[0].vx;
+  };
+  assert.ok(speed('freezer-aisle') > speed('sunny-kitchen') + 15);
+  assert.ok(speed('hall-runner') < speed('sunny-kitchen') - 30);
+  const reboundSpeed = id => {
+    const g = newMatch('bumper-test', 'duo', [id, id, id]);
+    const post = stageFor(g).legs[0];
+    throwDog(g, 0, .5);
+    Object.assign(g.dogs[0], { x: post.x - post.r - RADIUS - .1, y: post.y, vx: 170, vy: 0 });
+    assert.equal(tick(g), 'bonk'); return -g.dogs[0].vx;
+  };
+  assert.ok(reboundSpeed('toy-box') > reboundSpeed('sunny-kitchen') + 50);
+});
+
+test('every stage aims, simulates Pepper, scores and resumes on its own target', () => {
+  for (const stage of STAGES) {
+    const g = newMatch('every-rink', 'solo', [stage.id, stage.id, stage.id]);
+    const target = stage.target;
+    assert.equal(defaultAim(g).angle, Math.atan2(target.y - 210, target.x - 79));
+    assert.equal(dragAt(stage, 79, 210), 162);
+    const openLane = structuredClone(g);
+    openLane.dogs.push({ x: 70, y: 330, vx: 0, vy: 0, team: 0 });
+    const choice = pepperAim(openLane, () => .5);
+    assert.ok(throwDog(openLane, choice.angle, choice.power)); settle(openLane);
+    assert.ok(Math.hypot(openLane.dogs[1].x - target.x, openLane.dogs[1].y - target.y) < 67, stage.name);
+    for (let i = 0; i < 10; i++) {
+      const aim = i === 9 ? pepperAim(g, () => .5) : { angle: (i % 4 - 1.5) * .18, power: .58 + .04 * i };
+      assert.ok(throwDog(g, aim.angle, aim.power));
+      if (i === 0) assert.ok(emergencyToot(g));
+      const resumed = restoreMatch(JSON.parse(JSON.stringify(g)));
+      settle(g); settle(resumed);
+      assert.deepEqual(resumed.ends, g.ends);
+    }
+    const distances = [0, 1].map(team => Math.min(...g.dogs.filter(d => d.team === team).map(d => Math.hypot(d.x-target.x, d.y-target.y))));
+    assert.deepEqual(g.ends[0].distances, distances);
+    assert.ok(nextRound(g)); assert.equal(stageFor(g).id, stage.id);
+  }
 });

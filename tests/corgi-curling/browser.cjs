@@ -43,7 +43,45 @@ async function swipe(page, mobile) {
     await page.mouse.move(start.x, start.y); await page.mouse.down(); await page.mouse.move(end.x, end.y, { steps: 5 }); await page.mouse.up();
   }
 }
-async function settle(page) { await page.clock.runFor(4100); }
+async function settle(page) {
+  await page.clock.runFor(4100);
+  if ((await state(page)).phase === 'sliding') await page.clock.runFor(3500);
+}
+async function chooseStages(page, context, lineup, device) {
+  await visit(page, 'stages'); await layout(page);
+  assert.equal(await page.locator('#stage-cards .stage-card').count(), 9);
+  const initial = page.url();
+  await page.locator('#shuffle-stages').click();
+  const shuffled = new URL(page.url()).searchParams.get('stages').split(',');
+  assert.equal(new Set(shuffled).size, 3); assert.notEqual(page.url(), initial);
+  await page.goBack(); assert.equal(page.url(), initial);
+  await page.locator('[data-stage="breakfast-nook"]').click();
+  assert.equal(new URL(page.url()).searchParams.get('stages').split(',')[0], 'breakfast-nook');
+  await page.goBack(); assert.equal(page.url(), initial);
+  for (const [i, id] of lineup.entries()) {
+    await page.locator('#stage-rounds a').nth(i).click();
+    await page.locator('[data-stage="' + id + '"]').click();
+    assert.equal(await page.locator('[data-stage="' + id + '"]').getAttribute('aria-current'), 'true');
+  }
+  const link = page.url();
+  assert.deepEqual(new URL(link).searchParams.get('stages').split(','), lineup);
+  await page.locator('#help-link').click(); await visit(page, 'rules');
+  await page.locator('#rules-return').click(); assert.equal(page.url(), link);
+  await page.reload(); await copied(context, page, 'stages');
+  const fresh = await context.browser().newContext();
+  const shared = await fresh.newPage(); await shared.goto(link); await visit(shared, 'stages');
+  assert.equal(await shared.locator('.stage-card[aria-current="true"]').getAttribute('data-stage'), lineup[2]);
+  assert.equal(await shared.locator('#stage-rounds [aria-current="step"] span').innerText(), 'Round 3');
+  await fresh.close(); await page.bringToFront();
+  const mode = new URL(link).searchParams.get('mode');
+  await page.getByRole('link', { name: 'Back to kitchen', exact: true }).click();
+  await page.locator('#start-' + mode).click(); await visit(page, 'stages');
+  assert.deepEqual(new URL(page.url()).searchParams.get('stages').split(','), lineup);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.screenshot({ path: path.join(out, device + '-stages.png') });
+  await page.locator('#start-match').click(); await visit(page, 'play');
+  assert.deepEqual((await state(page)).stages, lineup);
+}
 async function playTogether(browser, mobile, errors) {
   const device = mobile ? 'phone' : 'desktop';
   const options = mobile ? { ...devices['iPhone 13'], deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 800 } };
@@ -55,7 +93,10 @@ async function playTogether(browser, mobile, errors) {
   await page.locator('#cover-art').screenshot({ path: path.join(out, device + '-plushies.png') });
   await page.locator('#help-link').click(); await visit(page, 'rules'); await copied(context, page, 'rules');
   await page.goBack(); await visit(page, 'home'); await page.goForward(); await visit(page, 'rules');
-  await page.locator('#rules-return').click(); await page.locator('#start-duo').click(); await visit(page, 'play');
+  await page.locator('#rules-return').click(); await page.locator('#start-duo').click();
+  const lineup = mobile ? ['squeaky-gates', 'ice-floes', 'laundry-landing'] : ['ice-floes', 'hall-runner', 'toy-box'];
+  const names = mobile ? ['Squeaky Gates', 'Ice Floes', 'Laundry Landing'] : ['Ice Floes', 'Hall Runner', 'Toy Box Pinball'];
+  await chooseStages(page, context, lineup, device);
   const id = (await state(page)).id;
   await layout(page, true); await copied(context, page, 'play');
   await page.screenshot({ path: path.join(out, device + '-rink.png') });
@@ -77,6 +118,7 @@ async function playTogether(browser, mobile, errors) {
   await page.reload(); await settle(page);
   assert.equal((await state(page)).phase, 'aim');
   for (let round = 1; round <= 3; round++) {
+    assert.equal(await page.locator('#stage-label').innerText(), names[round - 1]);
     const start = round === 1 ? 1 : 0;
     for (let n = start; n < 10; n++) {
       assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (n + 1) + ' / 10');
@@ -85,6 +127,7 @@ async function playTogether(browser, mobile, errors) {
       await page.locator('#shot-action').click(); await settle(page);
     }
     await visit(page, 'recap');
+    assert.ok((await page.locator('#result-kicker').textContent()).includes(names[round - 1]));
     const scored = await state(page);
     assert.equal(scored.ends.length, round);
     assert.deepEqual([0, 1].map(side => scored.dogs.filter(dog => dog.team === side).length), [5, 5]);
@@ -103,7 +146,12 @@ async function playTogether(browser, mobile, errors) {
   await page.getByRole('link', { name: 'Round 1', exact: true }).click(); await visit(page, 'recap');
   await page.goBack(); assert.match(page.url(), /view=result/);
   await page.screenshot({ path: path.join(out, device + '-final.png') });
+  assert.deepEqual(await page.locator('#result-stats tbody tr td:nth-child(2)').allTextContents(), [...names, '']);
+  await page.getByRole('link', { name: 'Choose new stages' }).click(); await visit(page, 'stages');
+  assert.deepEqual(new URL(page.url()).searchParams.get('stages').split(','), lineup);
+  await page.goBack(); await visit(page, 'recap');
   await page.getByRole('button', { name: 'Play a rematch' }).click();
+  assert.deepEqual((await state(page)).stages, lineup);
   assert.notEqual((await state(page)).id, id); assert.deepEqual((await state(page)).toots, [true, true]);
   await page.goBack(); await visit(page, 'recap'); assert.equal((await state(page)).id, id);
   await context.close();
@@ -112,6 +160,7 @@ async function solo(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.clock.install(); await page.goto(BASE); await page.locator('#start-solo').click();
+  await chooseStages(page, context, ['freezer-aisle', 'laundry-landing', 'squeaky-gates'], 'solo');
   for (const [width, height] of [[320,568],[375,667],[390,844],[568,320],[667,375],[844,390],[768,1024],[1024,768]]) {
     await page.setViewportSize({ width, height }); await layout(page, true);
   }
@@ -122,7 +171,7 @@ async function solo(browser, errors) {
         await page.locator('#rink').focus(); await page.keyboard.press('Space');
       } else assert.ok(await page.locator('#shot-action').isDisabled());
       // Advance to the exact turn change so the computer cannot start a second throw during this assertion.
-      for (let steps = 0; steps < 58; steps++) {
+      for (let steps = 0; steps < 95; steps++) {
         await page.clock.runFor(100);
         const g = await state(page);
         if (g.dogs.length === n + 1 && g.phase !== 'sliding') break;
@@ -141,6 +190,7 @@ async function solo(browser, errors) {
 async function olderMatches(browser, errors) {
   const { newMatch, nextRound, throwDog, tick } = await import('../../games/corgi-curling/engine.mjs');
   const finished = newMatch('original-scorecard', 'duo');
+  delete finished.stages;
   let active;
   for (let round = 0; round < 3; round++) {
     // Recreate the four-piece boards recorded by the original release.
@@ -158,7 +208,10 @@ async function olderMatches(browser, errors) {
   await page.clock.install(); await page.goto(BASE);
   await page.evaluate(games => {
     for (const game of games) localStorage.setItem('corgi-curling-v1:match:' + game.id, JSON.stringify(game));
-  }, [active, finished]);
+  }, [active, finished, { ...active, version: 2, id: 'five-flick-kitchen' }]);
+  await page.goto(BASE + '?view=play&match=five-flick-kitchen'); await visit(page, 'play');
+  assert.equal(await page.locator('#stage-label').innerText(), 'Sunny Kitchen');
+  assert.equal(await page.locator('#throw-label').innerText(), 'Flick 4 / 10');
   await page.goto(BASE + '?view=result&match=' + finished.id); await visit(page, 'recap');
   await copied(context, page, 'recap');
   await page.getByRole('button', { name: 'Play a rematch' }).click(); await visit(page, 'play');
@@ -192,14 +245,17 @@ async function recovery(browser) {
     };
   });
   const page = await context.newPage(); await page.goto(BASE); await page.locator('#start-duo').click();
+  await page.locator('#start-match').click();
   await visit(page, 'save-warning'); await page.locator('#shot-action').click();
   const filePromise = page.waitForEvent('download'); await page.locator('#export-save').click(); const file = await filePromise;
   const backup = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
   assert.ok(backup.dogs.length > 0);
+  assert.deepEqual(backup.stages, ['freezer-aisle', 'hall-runner', 'toy-box']);
   await page.evaluate(() => { window.allowSave = true; }); await page.locator('#retry-save').click();
   assert.ok(await page.locator('#save-warning').isHidden()); await page.locator('#help-link').click();
   await page.locator('#import-save').setInputFiles({ name: 'match.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await visit(page, 'play'); assert.notEqual((await state(page)).id, backup.id);
+  assert.deepEqual((await state(page)).stages, backup.stages);
   await context.close();
 }
 (async () => {

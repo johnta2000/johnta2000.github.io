@@ -1,10 +1,23 @@
-import { newMatch, restoreMatch } from './engine.mjs?v=3';
+import { newMatch, restoreMatch } from './engine.mjs?v=5';
+import { HOUSE_MIX, validLineup } from './stages.mjs?v=5';
 
 const PREFIX = 'corgi-curling-v1:';
 const recentKey = PREFIX + 'recent';
 const cache = new Map();
 let recentId = '';
 export const matchKey = id => PREFIX + 'match:' + id;
+
+export function preferredStages(mode) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(PREFIX + 'stages:' + mode));
+    if (validLineup(ids)) return ids;
+  } catch { /* Stage choices also travel in the setup link. */ }
+  return HOUSE_MIX;
+}
+export function rememberStages(mode, ids) {
+  try { localStorage.setItem(PREFIX + 'stages:' + mode, JSON.stringify(ids)); return true; }
+  catch { return false; }
+}
 
 export function recent() {
   try { return recentId || localStorage.getItem(recentKey); } catch { return recentId; }
@@ -38,9 +51,9 @@ export function save(entry) {
     return true;
   } catch { return false; }
 }
-export function create(mode, previous = null) {
+export function create(mode, previous = null, stages) {
   const id = crypto.randomUUID();
-  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode);
+  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode, stages);
   const entry = { game, raw: null, dirty: true, conflict: false };
   cache.set(id, entry);
   save(entry);

@@ -1,4 +1,5 @@
-import { COURSES, WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs?v=3';
+import { WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs?v=5';
+import { PATCH_CORNER, stageFor } from './stages.mjs?v=5';
 import { drawPlush } from './plush.mjs?v=4';
 
 const TAU = Math.PI * 2;
@@ -59,20 +60,82 @@ function sun(c, target) {
   c.restore();
 }
 
-function floor(c, round) {
-  const course = COURSES[round];
-  const tiles = ['#e1c394', '#f0d9ad', '#dfc294', '#efd7a8'];
-  c.fillStyle = '#d1b081'; c.fillRect(0, 0, WIDTH, HEIGHT);
-  for (let row = -1; row < HEIGHT / TILE; row++) {
-    for (let col = -1; col < WIDTH / TILE; col++) {
-      const x = col * TILE + 12, y = row * TILE + 4;
-      c.fillStyle = tiles[((row + col) % 4 + 4) % 4]; c.fillRect(x + 1, y + 1, TILE - 1.4, TILE - 1.4);
-      line(c, x + 2, y + 2, x + TILE - 1, y + 2, '#fff5d142', 1);
+const floorColors = {
+  kitchen: ['#e1c394', '#f0d9ad', '#dfc294', '#efd7a8'],
+  ice: ['#a9c7cd', '#c4dbdb', '#adcbd1', '#d2dfe0'],
+  rug: ['#d9ae7b', '#ebc998', '#e1b988', '#f1d1a4'],
+  bumper: ['#a9c9b3', '#bfd8be', '#b1cdb9', '#c8dfc3'],
+};
+function surface(c, p, icy) {
+  const { x, y, w, h } = p;
+  if (!icy) {
+    for (let yy = y + 9; yy < y + h - 5; yy += 6) {
+      line(c, x - 6, yy + 1, x + 3, yy, '#fff0c5', 2.8);
+      line(c, x + w - 3, yy, x + w + 6, yy + 1, '#fff0c5', 2.8);
+    }
+  }
+  c.save();
+  c.beginPath(); c.roundRect(x, y, w, h, PATCH_CORNER);
+  c.fillStyle = icy ? '#8dcfdd' : '#c47761'; c.fill();
+  c.strokeStyle = icy ? '#538f9f' : '#885447'; c.lineWidth = 2.6; c.stroke();
+  c.clip();
+  if (icy) {
+    for (let xx = x - h; xx < x + w; xx += 83) {
+      polygon(c, [[xx,y+h],[xx+14,y+h],[xx+h+14,y],[xx+h,y]], '#e2f8f74a');
+      line(c, xx + 22, y + h, xx + h + 22, y, '#ecffff70', 1.7);
+    }
+    for (const [fx, fy] of [[x+w*.21,y+h*.69],[x+w*.79,y+h*.3]]) {
+      for (let i = 0; i < 3; i++) {
+        const dx = 8 * Math.cos(i * Math.PI / 3), dy = 8 * Math.sin(i * Math.PI / 3);
+        line(c, fx-dx, fy-dy, fx+dx, fy+dy, '#f0ffffca', 1.8);
+      }
+    }
+  } else {
+    for (let xx = x + 10; xx < x + w; xx += 9) line(c, xx, y, xx, y+h, '#edd5b12e', 2);
+    for (const edge of [x+12, x+w-18]) {
+      line(c, edge, y+2, edge, y+h-2, '#693f38', 3);
+      line(c, edge+5, y+2, edge+5, y+h-2, '#f8dcab', 2);
+    }
+    for (let xx = x+39; xx < x+w-20; xx += 42) {
+      const mid = y+h/2;
+      polygon(c, [[xx-9,mid],[xx,mid-8],[xx+9,mid],[xx,mid+8]], '#eebd8e');
+      polygon(c, [[xx-4,mid],[xx,mid-3],[xx+4,mid],[xx,mid+3]], '#94614d');
+    }
+  }
+  c.strokeStyle = icy ? '#e7fcf6c7' : '#efc899'; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(x+4, y+4, w-8, h-8, PATCH_CORNER-3); c.stroke(); c.restore();
+}
+function obstacle(c, stage, leg, x, y, scale) {
+  c.save(); c.translate(x, y); c.scale(scale, scale);
+  if (stage.theme === 'bumper') {
+    const r = leg.r;
+    const colors = ['#e79470', '#73b4aa', '#dfb967', '#c49ab1'];
+    circle(c, -3, 5, r+1, '#6c614344');
+    circle(c, 0, 0, r, '#f3deb8', '#5b5a43', 2.5);
+    circle(c, 0, -1, r*.82, colors[stage.legs.indexOf(leg) % colors.length], '#786e51', 1.8);
+    c.lineCap = 'round'; c.beginPath(); c.arc(0,-1,r*.66,3.55,4.95);
+    c.lineWidth = 3; c.strokeStyle = '#fff5cea6'; c.stroke();
+    polygon(c, [[0,-10],[3,-3],[10,0],[3,3],[0,10],[-3,3],[-10,0],[-3,-3]], '#fff2c6');
+  } else wood(c, { x: 0, y: 0, r: leg.r });
+  c.restore();
+}
+function floor(c, course, preview = false) {
+  const { theme } = course;
+  const tiles = floorColors[theme];
+  const plank = theme === 'rug';
+  const tw = plank ? 212 : TILE, th = plank ? 47 : TILE;
+  c.fillStyle = theme === 'kitchen' ? '#d1b081' : tiles[0]; c.fillRect(0, 0, WIDTH, HEIGHT);
+  for (let row = -1; row < HEIGHT / th; row++) {
+    for (let col = -2; col < WIDTH / tw; col++) {
+      const x = col * tw + 12 + (plank && row % 2 ? 95 : 0), y = row * th + 4;
+      c.fillStyle = tiles[((row + col) % 4 + 4) % 4]; c.fillRect(x + 1, y + 1, tw - 1.4, th - 1.4);
+      line(c, x + 2, y + 2, x + tw - 1, y + 2, '#fff5d142', 1);
+      if (plank) line(c, x+12, y+th-9, x+49, y+th-10, '#96683d40', 1.2);
     }
   }
   let seed = 41911;
   const noise = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 4100; i++) {
+  for (let i = 0; i < (preview ? 250 : 4100); i++) {
     const x = noise() * WIDTH, y = noise() * HEIGHT;
     c.fillStyle = i % 3 ? '#825e3822' : '#fffae683';
     c.fillRect(x, y, .45 + noise() * 1.3, .45 + noise() * .8);
@@ -82,6 +145,7 @@ function floor(c, round) {
   for (const offset of [0, 113]) {
     polygon(c, [[636 + offset, 0], [741 + offset, 0], [571 + offset, HEIGHT], [465 + offset, HEIGHT]], beam);
   }
+  for (const patch of course.patches ?? []) surface(c, patch, theme === 'ice');
   // Scuffed, double-painted starting line and center marks.
   line(c, 119, 8, 119, HEIGHT - 8, '#a9613a58', 2.6);
   line(c, 123, 8, 123, HEIGHT - 8, '#ffebbf84', 1.5);
@@ -94,6 +158,15 @@ function floor(c, round) {
     line(c, x, 5, x, 5 + len, '#8f724d77', 1.4);
     line(c, x, HEIGHT - 5, x, HEIGHT - 5 - len, '#8f724d77', 1.4);
   }
+}
+
+export function drawStagePreview(canvas, stage) {
+  const c = canvas.getContext('2d');
+  c.save(); c.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
+  floor(c, stage, true);
+  for (const leg of stage.legs) obstacle(c, stage, leg, leg.x, leg.y, 1);
+  c.translate(79, 210); drawPlush(c, 'pepsi', 58);
+  c.restore();
 }
 
 function guide(c, spot, aim, active) {
@@ -133,10 +206,11 @@ export function createRink(canvas) {
     const ratio = Math.min(2.5, window.devicePixelRatio || 1);
     const width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    const key = [width, height, game.round, g.vertical].join('/');
+    const stage = stageFor(game);
+    const key = [width, height, stage.id, g.vertical].join('/');
     if (key !== roundKey) {
       roundKey = key; background.width = width; background.height = height;
-      const bc = background.getContext('2d'); bc.scale(ratio, ratio); worldTransform(bc, g); floor(bc, game.round);
+      const bc = background.getContext('2d'); bc.scale(ratio, ratio); worldTransform(bc, g); floor(bc, stage);
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(background, 0, 0); c.scale(ratio, ratio);
     const scale = Math.min(g.sx, g.sy), pieces = [...game.dogs];
@@ -147,12 +221,12 @@ export function createRink(canvas) {
       guide(c, spot, aim, dragging); c.restore();
       pieces.push({ ...spot, team: turn(game), vx: 0, vy: 0 });
     }
-    const figures = [...pieces, ...COURSES[game.round].legs];
+    const figures = [...pieces, ...stage.legs];
     figures.sort((a, b) => screen(a.x, a.y, g).y - screen(b.x, b.y, g).y);
     for (const dog of figures) {
       const pt = screen(dog.x, dog.y, g);
       if ('r' in dog) {
-        c.save(); c.translate(pt.x, pt.y); c.scale(scale, scale); wood(c, { x: 0, y: 0, r: dog.r }); c.restore();
+        obstacle(c, stage, dog, pt.x, pt.y, scale);
         continue;
       }
       const motion = g.vertical ? { x: dog.vy, y: -dog.vx } : { x: dog.vx, y: dog.vy };
