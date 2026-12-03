@@ -843,7 +843,7 @@ main {
     width: 18px;
     height: 18px;
   }
-  .mast #sound span {
+  .mast button.quiet span {
     display: none;
   }
   main {
@@ -980,6 +980,11 @@ main {
   }
   .import-link {
     margin-left: 5px;
+  }
+}
+@media (max-width: 420px) and (orientation: portrait) {
+  #help-link span {
+    display: none;
   }
 }
 @media (max-width: 365px) and (orientation: portrait) {

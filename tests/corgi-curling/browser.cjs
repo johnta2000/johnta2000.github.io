@@ -127,6 +127,7 @@ async function playTogether(browser, mobile, errors) {
       await page.locator('#shot-action').click(); await settle(page);
     }
     await visit(page, 'recap');
+    assert.ok(await page.locator('#soundtrack').evaluate(track => track.paused));
     assert.ok((await page.locator('#result-kicker').textContent()).includes(names[round - 1]));
     const scored = await state(page);
     assert.equal(scored.ends.length, round);
@@ -134,6 +135,7 @@ async function playTogether(browser, mobile, errors) {
     assert.equal(new URL(page.url()).searchParams.get('round'), String(round));
     await copied(context, page, 'recap');
     await page.goBack(); await visit(page, 'play');
+    assert.ok(await page.locator('#soundtrack').evaluate(track => track.paused), 'a scored rink stays quiet');
     if (round === 1) {
       assert.equal(await page.locator('#turn-hint').innerText(), 'All 10 corgis have landed.');
       await page.screenshot({ path: path.join(out, device + '-ten-corgis.png') });
@@ -156,6 +158,74 @@ async function playTogether(browser, mobile, errors) {
   await page.goBack(); await visit(page, 'recap'); assert.equal((await state(page)).id, id);
   await context.close();
 }
+async function musicPlayback(browser, errors) {
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  const track = page.locator('#soundtrack');
+  const music = page.getByRole('button', { name: 'Background music' });
+  const effects = page.getByRole('button', { name: 'Sound effects' });
+  const playing = tab => tab.waitForFunction(() => {
+    const song = document.querySelector('#soundtrack');
+    return !song.paused && song.currentTime > .1 && song.readyState >= 2;
+  });
+  try {
+    await page.goto(BASE); await visit(page, 'home');
+    assert.equal(await music.getAttribute('aria-pressed'), 'true');
+    assert.ok(await track.evaluate(song => song.paused && song.currentTime === 0));
+    await page.locator('#start-solo').tap(); await visit(page, 'stages');
+    assert.ok(await track.evaluate(song => song.paused));
+    await page.locator('#start-match').tap(); await playing(page);
+    assert.equal(await effects.getAttribute('aria-pressed'), 'false');
+    await effects.tap(); await music.tap();
+    assert.equal(await effects.getAttribute('aria-pressed'), 'true');
+    assert.ok(await track.evaluate(song => song.paused));
+    await page.reload(); await visit(page, 'play');
+    assert.equal(await music.getAttribute('aria-pressed'), 'false');
+    assert.ok(await track.evaluate(song => song.paused));
+    await music.tap(); await playing(page); await effects.tap();
+    assert.ok(await track.evaluate(song => !song.paused));
+    await page.locator('#help-link').tap(); await visit(page, 'rules');
+    const pausedAt = await track.evaluate(song => song.paused && song.currentTime);
+    assert.ok(pausedAt > 0);
+    await page.goBack(); await visit(page, 'play'); await playing(page);
+    assert.ok(await track.evaluate((song, time) => song.currentTime >= time, pausedAt));
+    await track.evaluate(song => { song.currentTime = song.duration - .35; });
+    await page.waitForFunction(() => {
+      const song = document.querySelector('#soundtrack');
+      return song.loop && !song.paused && !song.seeking && song.currentTime > .02 && song.currentTime < 1;
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.ok(await track.evaluate(song => song.paused));
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    await playing(page);
+
+    // A copied play link can open without the user gesture required by mobile autoplay.
+    const other = await context.newPage();
+    await other.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        HTMLMediaElement.prototype.play = play;
+        return Promise.reject(new DOMException('Tap to play', 'NotAllowedError'));
+      };
+    });
+    await other.goto(page.url()); await visit(other, 'play');
+    assert.ok(await other.locator('#soundtrack').evaluate(song => song.paused));
+    await other.locator('#rink').tap(); await playing(other);
+    await other.locator('#music').tap();
+    await page.waitForFunction(() => document.querySelector('#music').getAttribute('aria-pressed') === 'false');
+    assert.ok(await track.evaluate(song => song.paused));
+
+    await other.close();
+    await page.evaluate(() => localStorage.removeItem('corgi-curling-v1:music'));
+    await page.reload(); await visit(page, 'play');
+    assert.equal(await music.getAttribute('aria-pressed'), 'false', 'preserve an explicit pre-music mute');
+  } finally { await context.close(); }
+}
+
 async function solo(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -262,6 +332,7 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await musicPlayback(browser, errors); console.log('Soundtrack playback, looping and audio preferences passed.');
     await playTogether(browser, false, errors); console.log('Desktop match, scorecards and navigation passed.');
     await playTogether(browser, true, errors); console.log('Phone touch match, scorecards and navigation passed.');
     await solo(browser, errors); await olderMatches(browser, errors); await recovery(browser); assert.deepEqual(errors, []);

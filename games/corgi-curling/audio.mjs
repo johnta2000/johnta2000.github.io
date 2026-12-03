@@ -1,7 +1,55 @@
 let context;
-const key = 'corgi-curling-v1:sound';
+const effectsKey = 'corgi-curling-v1:sound';
+const musicKey = 'corgi-curling-v1:music';
+const soundtrack = document.getElementById('soundtrack');
+let onRink = false;
 export let audible = false;
-try { audible = localStorage.getItem(key) === 'on'; } catch { /* Sound still works for this visit. */ }
+export let musicEnabled = true;
+
+function readPreferences() {
+  try {
+    const effects = localStorage.getItem(effectsKey);
+    const music = localStorage.getItem(musicKey);
+    audible = effects === 'on';
+    // Honor an explicit mute from before music had its own switch.
+    musicEnabled = music === null ? effects !== 'off' : music === 'on';
+    if (music === null) localStorage.setItem(musicKey, musicEnabled ? 'on' : 'off');
+  } catch { /* Audio preferences can also be used just for this visit. */ }
+}
+readPreferences();
+
+function syncMusic() {
+  if (!soundtrack) return;
+  if (!onRink || !musicEnabled || document.hidden) {
+    if (!soundtrack.paused) soundtrack.pause();
+  } else if (soundtrack.paused) {
+    soundtrack.play().catch(() => { /* A fresh match link may need a tap before playback. */ });
+  }
+}
+export function setMusicActive(active) {
+  onRink = active;
+  syncMusic();
+}
+export function toggleMusic() {
+  musicEnabled = !musicEnabled;
+  try { localStorage.setItem(musicKey, musicEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
+  syncMusic();
+}
+export function refreshAudioPreference(key) {
+  if (key !== null && key !== musicKey && key !== effectsKey) return false;
+  readPreferences();
+  if (!audible) context?.suspend().catch(() => {});
+  syncMusic();
+  return true;
+}
+
+function retryMusic(event) {
+  if (onRink && musicEnabled && soundtrack?.paused && !event.target.closest?.('a, #music')) syncMusic();
+}
+document.addEventListener('pointerup', retryMusic);
+document.addEventListener('keydown', retryMusic);
+document.addEventListener('visibilitychange', syncMusic);
+
 export function wake() {
   if (!audible) return;
   try {
@@ -13,7 +61,7 @@ export function wake() {
 }
 export function toggle() {
   audible = !audible;
-  try { localStorage.setItem(key, audible ? 'on' : 'off'); } catch { /* Optional preference. */ }
+  try { localStorage.setItem(effectsKey, audible ? 'on' : 'off'); } catch { /* Optional preference. */ }
   if (audible) { wake(); playSound('slide'); }
   else context?.suspend().catch(() => {});
 }

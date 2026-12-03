@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=5" />
+    <link rel="stylesheet" href="./style.css?v=6" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -29,6 +29,14 @@
       <symbol id="i-help" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9" />
         <path d="M9.3 9.2a2.8 2.8 0 0 1 5.5.3c0 2.2-2.8 2.3-2.8 4.5m0 2.7h.01" />
+      </symbol>
+      <symbol id="i-music" viewBox="0 0 24 24">
+        <path d="M8 17V6l12-3v11M8 9l12-3" />
+        <ellipse cx="5.5" cy="18" rx="2.5" ry="2" /><ellipse cx="17.5" cy="15" rx="2.5" ry="2" />
+      </symbol>
+      <symbol id="i-music-off" viewBox="0 0 24 24">
+        <path d="m3 3 18 18M8 11v6m3-12 9-2v11M12 8l8-2" />
+        <ellipse cx="5.5" cy="18" rx="2.5" ry="2" />
       </symbol>
       <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 10h4l5-4v12l-5-4H3zM16 9l5 6m0-6-5 6" /></symbol>
       <symbol id="i-sound" viewBox="0 0 24 24">
@@ -49,8 +57,11 @@
           ><img src="./mark.svg?v=4" alt="" width="44" height="39" /><span>Pepsi <i>&amp;</i> Pepper</span></a
         >
         <nav aria-label="Game controls">
-          <button id="sound" class="quiet" type="button" aria-label="Sound off" aria-pressed="false">
-            <svg class="icon"><use href="#i-mute" /></svg><span>Sound off</span>
+          <button id="music" class="quiet" type="button" aria-label="Background music" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-music" /></svg><span>Music on</span>
+          </button>
+          <button id="sound" class="quiet" type="button" aria-label="Sound effects" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-mute" /></svg><span>Effects off</span>
           </button>
           <a id="help-link" href="?view=rules" data-nav class="quiet" aria-label="How to play"
             ><svg class="icon"><use href="#i-help" /></svg><span>How to play</span></a
@@ -167,7 +178,8 @@
             </li>
           </ol>
           <p>
-            After three rounds, the side with the most points gets the sunny spot. A tie means you share it.
+            Play all three rounds, even if one side wins the first two. Tied rounds score zero.
+            The side with the most points gets the sunny spot. If the match is tied, you share it.
           </p>
           <p class="keyboard">
             <b>Keyboard</b> Left and right adjust aim, up and down adjust power, Space throws, and T toots.
@@ -198,6 +210,7 @@
       </main>
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
-    <script type="module" src="./app.mjs?v=5"></script>
+    <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
+    <script type="module" src="./app.mjs?v=6"></script>
   </body>
 </html>

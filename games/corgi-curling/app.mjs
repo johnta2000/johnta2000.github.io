@@ -5,7 +5,7 @@ import { createRink } from './rink.mjs?v=5';
 import { portrait } from './plush.mjs?v=4';
 import { mountCover } from './cover.mjs?v=4';
 import * as matches from './matches.mjs?v=5';
-import { audible, playSound, toggle, wake } from './audio.mjs';
+import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=6';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
@@ -30,6 +30,7 @@ function activeMatchLink(entry) {
 function warning(entry = matches.unsaved()) {
   $('save-warning').hidden = !entry;
   if (!entry) return;
+  if (entry === record && entry.conflict) setMusicActive(false);
   $('save-message').textContent = entry.conflict
     ? 'This match changed in another tab. Keep your version as a separate match.'
     : 'This browser couldn’t save your match. Your throws are still here. Retry or download a copy before leaving.';
@@ -57,6 +58,7 @@ function show(which) {
   view = which;
   for (const name of views) $(name).hidden = name !== which;
   document.body.classList.toggle('playing', which === 'play');
+  setMusicActive(which === 'play' && record.game.phase !== 'scored' && !record.conflict);
 }
 function unavailable(message, stageMode = null) {
   show('missing');
@@ -345,13 +347,20 @@ window.addEventListener('keydown', event => {
   save(); meter(); draw();
 });
 
-function syncSound() {
-  $('sound').setAttribute('aria-pressed', String(audible));
-  const label = audible ? 'Sound on' : 'Sound off';
-  $('sound').setAttribute('aria-label', label); $('sound').querySelector('span').textContent = label;
-  $('sound').querySelector('use').setAttribute('href', audible ? '#i-sound' : '#i-mute');
+function updateAudioButton(id, label, enabled, icon) {
+  const button = $(id);
+  if (!button) return;
+  button.setAttribute('aria-pressed', String(enabled));
+  button.title = (enabled ? 'Mute ' : 'Turn on ') + button.getAttribute('aria-label').toLowerCase();
+  button.querySelector('span').textContent = label + (enabled ? ' on' : ' off');
+  button.querySelector('use').setAttribute('href', icon);
 }
-$('sound').addEventListener('click', () => { toggle(); syncSound(); });
+function syncAudioButtons() {
+  updateAudioButton('music', 'Music', musicEnabled, musicEnabled ? '#i-music' : '#i-music-off');
+  updateAudioButton('sound', 'Effects', audible, audible ? '#i-sound' : '#i-mute');
+}
+$('sound').addEventListener('click', () => { toggleEffects(); syncAudioButtons(); });
+$('music')?.addEventListener('click', () => { toggleMusic(); syncAudioButtons(); });
 $('shuffle-stages').addEventListener('click', () => {
   if (setup) go(setupUrl(setup.mode, shuffledLineup(setup.stages), setup.slot));
 });
@@ -391,6 +400,7 @@ $('import-save').addEventListener('change', async event => {
   event.target.value = '';
 });
 window.addEventListener('storage', event => {
+  if (refreshAudioPreference(event.key)) { syncAudioButtons(); return; }
   const prefix = matches.matchKey('');
   if (!event.key?.startsWith(prefix)) return;
   const entry = matches.read(event.key.slice(prefix.length));
@@ -401,7 +411,7 @@ window.addEventListener('storage', event => {
   if (view === 'home') route();
 });
 window.addEventListener('popstate', () => { rememberSlide(); route(true); });
-window.addEventListener('pagehide', rememberSlide);
+window.addEventListener('pagehide', () => { setMusicActive(false); rememberSlide(); });
 window.addEventListener('pageshow', event => { if (event.persisted) route(); });
 window.addEventListener('beforeunload', e => {
   if (matches.unsaved()) { e.preventDefault(); e.returnValue = ''; }
@@ -414,4 +424,4 @@ window.addEventListener('resize', draw);
 window.addEventListener('load', draw);
 mountCover($('cover-art'));
 for (const canvas of document.querySelectorAll('[data-portrait]')) portrait(canvas, canvas.dataset.portrait);
-syncSound(); route();
+syncAudioButtons(); route();
