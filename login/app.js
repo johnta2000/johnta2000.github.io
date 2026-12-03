@@ -3,6 +3,7 @@
     rally: 'https://dashing-heron-837.convex.cloud',
     tools: 'https://rapid-shark-565.convex.cloud',
     exchange: 'https://dusty-rooster-363.convex.cloud',
+    jobs: 'https://brilliant-ibex-653.convex.cloud',
   };
   const el = Object.fromEntries(['title', 'intro', 'status', 'sign-in', 'retry', 'directory', 'apps', 'empty', 'account', 'email', 'sign-out'].map(id => [id, document.getElementById(id)]));
   let activeSession;
@@ -98,6 +99,7 @@
       const checks = [
         ['rally', endpoints.rally, 'rally:listEvents'],
         ['exchange', endpoints.exchange, 'exchange:verify'],
+        ['dining', endpoints.jobs, 'dining:verify'],
         ['standups', endpoints.tools, 'standups:verify'],
         ['sleep', endpoints.tools, 'sleep:verify'],
         ['monitoring', endpoints.tools, 'monitoring:verify'],
@@ -122,6 +124,7 @@
       if (values.standups) addApp('Standups', '../tools/standups/', 'Team updates.');
       if (values.sleep) addApp('Sleep', '../tools/sleep/', 'Your sleep dashboard.');
       if (values.monitoring) addApp('Monitoring', '../tools/monitoring/', 'Your monitors and updates.');
+      if (values.dining === true) addApp('Dining watch', '../tools/dining/', 'Dinner dates, openings, and reservation checks.');
       if (values.cardPayments) {
         addApp('Card payments', '../tools/payments/', 'Your monthly payment checklist.');
         // The statement library uses the same server authorization as Payments.

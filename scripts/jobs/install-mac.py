@@ -12,7 +12,8 @@ plist = Path.home() / "Library/LaunchAgents" / (label + ".plist")
 if not (state / "upload-key").is_file():
     sys.exit("Configure the private upload key first.")
 state.chmod(0o700)
-shutil.copyfile(Path(__file__).with_name("sync.py"), state / "sync.py")
+for script in ("sync.py", "dining_report.py"):
+    shutil.copyfile(Path(__file__).with_name(script), state / script)
 config = {
     "Label": label, "ProgramArguments": [sys.executable, str(state / "sync.py")],
     "EnvironmentVariables": {"CODEX_HOME": str(Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve())},

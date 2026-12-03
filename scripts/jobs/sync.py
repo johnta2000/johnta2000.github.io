@@ -86,8 +86,16 @@ def main():
 
 
 if __name__ == "__main__":
+    failed = False
     try:
         main()
     except Exception as error:
         print(f"Jobs sync failed ({type(error).__name__}). Will retry.", file=sys.stderr)
-        sys.exit(1)
+        failed = True
+    try:
+        from dining_report import flush
+        flush()
+    except Exception as error:
+        print(f"Dining sync failed ({type(error).__name__}). Will retry.", file=sys.stderr)
+        failed = True
+    sys.exit(1 if failed else 0)

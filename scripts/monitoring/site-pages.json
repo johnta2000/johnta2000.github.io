@@ -163,6 +163,12 @@
     "title": "Costco archive — John Ta"
   },
   {
+    "path": "/tools/dining/",
+    "file": "tools/dining/index.html",
+    "analytics": false,
+    "title": "Dining watch · John Ta"
+  },
+  {
     "app": "friends-exchange",
     "path": "/tools/friends-exchange/",
     "file": "tools/friends-exchange/index.html",

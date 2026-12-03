@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Dining watch · John Ta</title>
+  <link rel="icon" href="/assets/img/jt-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/clerk-auth.css?v=20261011-otp1">
+  <link rel="stylesheet" href="styles.css">
+  <script defer crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
+  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead"><nav aria-label="Account">
+    <a class="site-name" href="/login/"><img src="/assets/img/jt-mark.svg" alt="" width="26" height="26">Your apps</a>
+    <button id="signout" type="button" hidden>Sign out</button>
+  </nav></header>
+  <main>
+    <div class="page-heading">
+      <div><h1>Dining watch</h1><p id="summary" hidden></p></div>
+      <button id="refresh" type="button" hidden>Refresh status</button>
+    </div>
+    <section id="gate" aria-labelledby="gate-title">
+      <h2 id="gate-title">Private dashboard</h2>
+      <p id="message" role="status">Checking access…</p>
+      <div id="signin" data-clerk-mount></div>
+      <button id="retry" type="button" hidden>Try again</button>
+      <noscript>Enable JavaScript to sign in.</noscript>
+    </section>
+    <section id="dashboard" aria-label="Reservation watches" hidden>
+      <a id="all" href="./" hidden>All watches</a>
+      <div id="watches"></div>
+      <p id="notice" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
