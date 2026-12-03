@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
+  <script>
+    if (location.protocol === 'file:') {
+      const dashboard = new URL('https://www.john-ta.com/tools/dining/');
+      const watch = new URLSearchParams(location.search).get('watch');
+      if (watch && /^[a-zA-Z0-9_-]{1,128}$/.test(watch)) dashboard.searchParams.set('watch', watch);
+      location.replace(dashboard.href);
+    }
+  </script>
   <title>Dining watch · John Ta</title>
   <link rel="icon" href="/assets/img/jt-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/clerk-auth.css?v=20261011-otp1">
@@ -28,7 +36,7 @@
       <p id="message" role="status">Checking access…</p>
       <div id="signin" data-clerk-mount></div>
       <button id="retry" type="button" hidden>Try again</button>
-      <noscript>Enable JavaScript to sign in.</noscript>
+      <noscript>Enable JavaScript and open the <a href="https://www.john-ta.com/tools/dining/">live dining dashboard</a> to sign in.</noscript>
     </section>
     <section id="dashboard" aria-label="Reservation watches" hidden>
       <a id="all" href="./" hidden>All watches</a>

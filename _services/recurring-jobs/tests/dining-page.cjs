@@ -1,11 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../../..');
-const origin = 'https://dining-preview.test';
+// The route handler serves the site and the sign-in fixture entirely offline.
+const origin = 'https://www.john-ta.com';
 const url = origin + '/tools/dining/';
+const localFile = pathToFileURL(path.join(root, 'tools/dining/index.html')).href;
 const stamp = Date.now();
 const base = { restRef: '100', partySize: 2, preferredTime: null, status: 'ACTIVE', schedule: 'Every day · 8:00 AM PT',
   dailyHour: 8, currentMinutes: 1440, requestedMinutes: null, scheduleRevision: 0,
@@ -27,6 +30,7 @@ for (const width of [390, 1280]) test('Dining access, refresh and shareable watc
     const errors = [];
     await context.route('**/*', async route => {
       const u = new URL(route.request().url());
+      if (u.protocol === 'file:') return route.continue();
       if (u.origin === origin) {
         const file = u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname;
         return route.fulfill({ path: path.join(root, file) });
@@ -62,7 +66,12 @@ for (const width of [390, 1280]) test('Dining access, refresh and shareable watc
     });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(url + '?watch=opaque-first');
+    await page.goto(localFile, { waitUntil: 'commit' });
+    await page.waitForURL(url);
+    await page.getByText('Sign in', { exact: true }).waitFor();
+    await page.goto(localFile + '?watch=opaque-first&preview=1#local', { waitUntil: 'commit' });
+    await page.waitForURL(url + '?watch=opaque-first');
+    await page.getByText('Sign in', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => Clerk.returnTo), url + '?watch=opaque-first');
     assert.equal(await page.locator('#dashboard').isHidden(), true);
     assert.doesNotMatch(await page.locator('body').innerText(), /Garden|Orchard/);
