@@ -53,6 +53,14 @@ h1 { font-size: clamp(2.7rem, 6vw, 4.45rem); letter-spacing: -.055em; line-heigh
 .metadata dt { font-size: .82rem; color: var(--muted); }
 .metadata dd { margin: 3px 0 0; font-size: .9rem; }
 #notice { color: var(--muted); font-size: .875rem; margin-top: 18px; }
+.frequency { min-width: 0; border: 0; padding: 0; margin: 16px 0 0; }
+.release-note { margin: 12px 0 0; font-size: .9rem; color: var(--muted); }
+.frequency legend, .frequency-message { color: var(--muted); font-size: .84rem; padding: 0; }
+.frequency-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.frequency-options button, .frequency-retry { font-size: .9rem; padding-inline: .85rem; }
+.frequency-options [aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }
+.frequency-message:not(:empty) { display: inline-block; margin-top: 8px; }
+.frequency-retry { margin-left: .6rem; }
 @media (max-width: 640px) {
   nav, main { width: calc(100% - 28px); }
   .page-heading { align-items: flex-start; flex-wrap: wrap; row-gap: 12px; }

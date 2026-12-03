@@ -8,6 +8,7 @@ const origin = 'https://dining-preview.test';
 const url = origin + '/tools/dining/';
 const stamp = Date.now();
 const base = { restRef: '100', partySize: 2, preferredTime: null, status: 'ACTIVE', schedule: 'Every day · 8:00 AM PT',
+  dailyHour: 8, currentMinutes: 1440, requestedMinutes: null, scheduleRevision: 0,
   alertChannel: '#test-alerts', alertUrl: 'https://example.slack.com/archives/test', lastAlertAt: null };
 const sample = { scheduleSyncedAt: stamp, watches: [
   { ...base, id: 'opaque-first', restaurant: 'Garden Dining', preferredTime: '18:30',
@@ -20,6 +21,8 @@ for (const width of [390, 1280]) test('Dining access, refresh and shareable watc
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const context = await browser.newContext({ viewport: { width, height: 840 }, isMobile: width < 600 });
+    const snapshot = structuredClone(sample);
+    let failFirstSave = true;
     let delay, started;
     const errors = [];
     await context.route('**/*', async route => {
@@ -32,8 +35,17 @@ for (const width of [390, 1280]) test('Dining access, refresh and shareable watc
         if (started) started();
         if (delay) await delay;
         const allowed = route.request().headers().authorization === 'Bearer member';
-        return route.fulfill({ json: allowed ? { status: 'success', value: sample } :
+        return route.fulfill({ json: allowed ? { status: 'success', value: snapshot } :
           { status: 'error', errorData: 'DINING_ACCESS_REQUIRED' } });
+      }
+      if (u.pathname === '/api/mutation') {
+        assert.equal(route.request().headers().authorization, 'Bearer member');
+        const { path, args } = route.request().postDataJSON();
+        assert.equal(path, 'dining:setFrequency');
+        assert.deepEqual(args, { id: 'opaque-first', minutes: 60, revision: 0 });
+        if (failFirstSave) { failFirstSave = false; return route.abort('failed'); }
+        Object.assign(snapshot.watches[0], { requestedMinutes: 60, scheduleRevision: 1 });
+        return route.fulfill({ json: { status: 'success', value: null } });
       }
       return route.fulfill({ body: '' });
     });
@@ -60,6 +72,13 @@ for (const width of [390, 1280]) test('Dining access, refresh and shareable watc
     await page.evaluate(() => Clerk.change('member'));
     await page.getByText('Tables available', { exact: true }).waitFor();
     assert.equal(await page.locator('.watch').count(), 1);
+    await page.getByRole('button', { name: 'Hourly', exact: true }).click();
+    await page.getByRole('button', { name: 'Retry save' }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Retry save' }).click();
+    await page.getByText(/waiting for the scheduler/).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Hourly', pressed: true }).waitFor();
     await page.getByRole('link', { name: 'All watches' }).click();
     await page.getByRole('link', { name: 'Orchard Kitchen', exact: true }).waitFor();
     assert.equal(await page.locator('.watch').count(), 2);

@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { minutes } from "./diningFrequency.js";
 
 export const job = v.object({
   id: v.string(), name: v.string(), schedule: v.string(),
@@ -22,5 +23,8 @@ export default defineSchema({
     jobId: v.string(), restaurant: v.string(), restRef: v.string(), partySize: v.number(),
     preferredTime: v.optional(v.string()), targets: v.array(diningTarget),
     alertChannel: v.string(), alertUrl: v.string(), lastAlertAt: v.optional(v.number()),
+    frequency: v.optional(v.object({ minutes, dailyHour: v.number(), revision: v.number(),
+      requestedAt: v.number() })),
+    releasePolicy: v.optional(v.object({ daysAhead: v.number(), sourceUrl: v.string() })),
   }).index("by_job", ["jobId"]),
 });

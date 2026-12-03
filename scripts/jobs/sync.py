@@ -65,13 +65,13 @@ def collect(root):
     return jobs
 
 
-def main():
+def main(force=False):
     now = int(time.time() * 1000)
     jobs = collect(Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "automations")
     digest = hashlib.sha256(json.dumps(jobs, sort_keys=True).encode()).hexdigest()
     cache = STATE / "last-sync.json"
     previous = json.loads(cache.read_text()) if cache.exists() else {}
-    if previous.get("digest") == digest and now - previous["checkedAt"] < 3600000:
+    if not force and previous.get("digest") == digest and now - previous["checkedAt"] < 3600000:
         return
     payload = json.dumps({"jobs": jobs, "checkedAt": now}).encode()
     request = Request(ENDPOINT, payload, headers={"Content-Type": "application/json",
@@ -87,8 +87,15 @@ def main():
 
 if __name__ == "__main__":
     failed = False
+    force = False
     try:
-        main()
+        from dining_schedule import relay
+        force = relay()
+    except Exception as error:
+        print(f"Dining schedule sync failed ({type(error).__name__}). Will retry.", file=sys.stderr)
+        failed = True
+    try:
+        main(force)
     except Exception as error:
         print(f"Jobs sync failed ({type(error).__name__}). Will retry.", file=sys.stderr)
         failed = True

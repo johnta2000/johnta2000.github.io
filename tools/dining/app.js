@@ -1,13 +1,14 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
-  const endpoint = 'https://brilliant-ibex-653.convex.cloud/api/query';
+  const endpoint = 'https://brilliant-ibex-653.convex.cloud/api/';
   const pacific = 'America/Los_Angeles';
   const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   const monthFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const stampFormat = new Intl.DateTimeFormat('en-US', { timeZone: pacific, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const todayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: pacific, year: 'numeric', month: '2-digit', day: '2-digit' });
-  const staleAfter = 36 * 60 * 60 * 1000;
+  const presets = new Map([[30, '30 min'], [60, 'Hourly'], [180, '3 hours'], [360, '6 hours'], [720, '12 hours'], [1440, 'Daily']]);
+  const saving = new Set();
   let sessionId, version = 0, mounted = false, loadedAt = 0;
 
   function el(tag, text, style) {
@@ -40,6 +41,8 @@
     const releaseFound = month && target.outcome === 'available';
     const title = month ? monthFormat.format(new Date(target.date + '-01T12:00:00Z')) + ' release' : dayLabel(target.date);
     const status = el('div', '', 'outcome');
+    const period = watch.currentMinutes || 1440;
+    const staleAfter = (period + Math.max(30, period / 2)) * 60000;
     let label;
     if (expired) label = 'Dinner date passed';
     else if (releaseFound) label = 'Release confirmed';
@@ -79,6 +82,63 @@
     group.append(el('dt', title), value);
     list.append(group);
   }
+  function frequencyControls(watch) {
+    const field = el('fieldset', '', 'frequency');
+    field.append(el('legend', 'Check frequency'));
+    const group = el('div', '', 'frequency-options');
+    const message = el('small', '', 'frequency-message');
+    message.setAttribute('role', 'status');
+    const retry = el('button', 'Retry save', 'frequency-retry');
+    const storageKey = 'dining-frequency/' + sessionId + '/' + watch.id;
+    let draft;
+    try { draft = Number(sessionStorage.getItem(storageKey)); } catch { /* Storage can be disabled. */ }
+    const chosen = watch.requestedMinutes ?? watch.currentMinutes;
+    for (const [minutes, label] of presets) {
+      const button = el('button', label);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(minutes === chosen));
+      button.addEventListener('click', () => save(minutes));
+      group.append(button);
+    }
+    retry.hidden = !presets.has(draft);
+    retry.type = 'button';
+    retry.addEventListener('click', () => save(draft));
+    if (!retry.hidden) message.textContent = 'Unconfirmed frequency choice · ' + presets.get(draft) + '.';
+    else if (watch.requestedMinutes != null) {
+      message.textContent = 'Saved · waiting for the scheduler to apply ' + presets.get(watch.requestedMinutes).toLowerCase() + '.';
+    }
+    field.disabled = saving.has(storageKey);
+    async function save(minutes) {
+      if (saving.has(storageKey)) return;
+      const session = window.Clerk?.session;
+      if (!session || session.id !== sessionId) return;
+      draft = minutes;
+      try { sessionStorage.setItem(storageKey, String(minutes)); } catch { /* The choice remains in this form. */ }
+      saving.add(storageKey);
+      field.disabled = true;
+      retry.hidden = true;
+      message.textContent = 'Saving…';
+      try {
+        await api(session, 'mutation', 'dining:setFrequency', { id: watch.id, minutes, revision: watch.scheduleRevision });
+        try { sessionStorage.removeItem(storageKey); } catch { /* No stored draft. */ }
+        if (window.Clerk.session?.id !== session.id) return;
+        saving.delete(storageKey);
+        await load();
+      } catch (error) {
+        if (window.Clerk.session?.id !== session.id) return;
+        if (error.message === 'DINING_ACCESS_REQUIRED') { lock('This account does not have access.'); return; }
+        if (error.message === 'SCHEDULE_CHANGED') {
+          saving.delete(storageKey);
+          await load(); // Keep the draft for an explicit retry against the new revision.
+          return;
+        }
+        message.textContent = 'Couldn’t confirm ' + presets.get(minutes).toLowerCase() + '.';
+        retry.hidden = false;
+      } finally { saving.delete(storageKey); field.disabled = false; }
+    }
+    field.append(group, message, retry);
+    return field;
+  }
   function card(watch, scheduleSyncedAt, focused) {
     const article = el('article', '', 'watch');
     const header = el('header', '', 'watch-head');
@@ -107,7 +167,17 @@
       link(watch.alertChannel, channel.href) : watch.alertChannel);
     if (watch.lastAlertAt) alert.append(el('small', 'Last sent ' + stamp(watch.lastAlertAt), 'previous'));
     detail(meta, 'Slack alerts', alert);
-    article.append(header, rows, meta);
+    article.append(header, rows);
+    if (watch.releasePolicy && days.length) {
+      const firstDate = days.map(target => target.date).sort()[0];
+      const release = new Date(firstDate + 'T12:00:00Z');
+      release.setUTCDate(release.getUTCDate() - watch.releasePolicy.daysAhead);
+      const policy = el('p', 'Expected release for ' + dayLabel(firstDate) + ' · ' + dayFormat.format(release) + '. ', 'release-note');
+      policy.append(link('Restaurant policy', watch.releasePolicy.sourceUrl));
+      article.append(policy);
+    }
+    article.append(meta);
+    if (!ended && watch.dailyHour != null && presets.has(watch.currentMinutes)) article.append(frequencyControls(watch));
     return article;
   }
   function render(data) {
@@ -143,6 +213,16 @@
     } catch { /* Some sessions use a named Convex token template. */ }
     return (await session.getToken({ template: 'convex' })) || token;
   }
+  async function api(session, type, path, args) {
+    const token = await tokenFor(session);
+    if (window.Clerk.session?.id !== session.id) throw Error('Session changed');
+    const response = await fetch(endpoint + type, { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(15000) });
+    const body = await response.json();
+    if (!response.ok || body.status !== 'success') throw Error(body.errorData || 'Request failed');
+    return body.value;
+  }
   async function load() {
     const session = window.Clerk?.session;
     if (!session || session.id !== sessionId) return;
@@ -150,22 +230,16 @@
     const current = () => request === version && window.Clerk.session?.id === session.id;
     $('refresh').disabled = true;
     try {
-      const token = await tokenFor(session);
+      const data = await api(session, 'query', 'dining:dashboard', {});
       if (!current()) return;
-      const response = await fetch(endpoint, { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ path: 'dining:dashboard', args: {}, format: 'json' }), signal: AbortSignal.timeout(15000) });
-      const body = await response.json();
+      render(data);
+      loadedAt = Date.now();
+    } catch (error) {
       if (!current()) return;
-      if (body.errorData === 'DINING_ACCESS_REQUIRED') {
+      if (error.message === 'DINING_ACCESS_REQUIRED') {
         lock('This account does not have access. You can sign out to switch accounts.');
         return;
       }
-      if (!response.ok || body.status !== 'success') throw Error('Cannot load dining watches');
-      render(body.value);
-      loadedAt = Date.now();
-    } catch {
-      if (!current()) return;
       lock('Couldn’t load the dashboard. Check your connection and try again.');
       $('retry').hidden = false;
     } finally {
@@ -196,7 +270,7 @@
   window.addEventListener('pagehide', () => lock('Checking access…'));
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   const refreshIfDue = () => {
-    if (!document.hidden && loadedAt && Date.now() - loadedAt >= 60000) void load();
+    if (!document.hidden && !saving.size && loadedAt && Date.now() - loadedAt >= 60000) void load();
   };
   document.addEventListener('visibilitychange', refreshIfDue);
   setInterval(refreshIfDue, 300000);

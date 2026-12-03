@@ -1,6 +1,7 @@
-import { queryGeneric as query, internalMutationGeneric as internalMutation } from "convex/server";
+import { queryGeneric as query, mutationGeneric as mutation, internalQueryGeneric as internalQuery, internalMutationGeneric as internalMutation } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { diningOutcome } from "./schema.js";
+import { cadence, minutes, matches } from "./diningFrequency.js";
 
 async function canView(ctx) {
   const user = await ctx.auth.getUserIdentity();
@@ -12,6 +13,11 @@ async function canView(ctx) {
 }
 
 export const verify = query({ args: {}, handler: canView });
+
+function hasUpcomingDinner(watch) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(Date.now());
+  return watch?.targets.some(target => target.date.length === 10 && target.date >= today);
+}
 
 export const dashboard = query({
   args: {},
@@ -25,14 +31,64 @@ export const dashboard = query({
       scheduleSyncedAt: inventory?.checkedAt ?? null,
       watches: watches.map(watch => {
         const job = inventory?.jobs.find(entry => entry.id === watch.jobId);
+        const current = cadence(job?.schedule);
         return {
           id: watch._id, restaurant: watch.restaurant, restRef: watch.restRef,
           partySize: watch.partySize, preferredTime: watch.preferredTime ?? null,
           targets: watch.targets, schedule: job?.schedule ?? null, status: job?.status ?? null,
+          currentMinutes: current.minutes, dailyHour: watch.frequency?.dailyHour ?? current.dailyHour,
+          scheduleRevision: watch.frequency?.revision ?? 0,
+          releasePolicy: watch.releasePolicy ?? null,
+          requestedMinutes: watch.frequency && (!matches(watch.frequency, current) ||
+            (inventory?.checkedAt ?? 0) < watch.frequency.requestedAt) ? watch.frequency.minutes : null,
           alertChannel: watch.alertChannel, alertUrl: watch.alertUrl, lastAlertAt: watch.lastAlertAt ?? null,
         };
       }),
     };
+  },
+});
+
+export const setReleasePolicy = internalMutation({
+  args: { jobId: v.string(), daysAhead: v.number(), sourceUrl: v.string() },
+  handler: async (ctx, { jobId, daysAhead, sourceUrl }) => {
+    const watch = await ctx.db.query("diningWatches").withIndex("by_job", q => q.eq("jobId", jobId)).unique();
+    if (!watch || !Number.isInteger(daysAhead) || daysAhead < 1 || daysAhead > 366 ||
+        new URL(sourceUrl).protocol !== "https:") throw new ConvexError("Invalid release policy");
+    await ctx.db.patch(watch._id, { releasePolicy: { daysAhead, sourceUrl } });
+  },
+});
+
+export const setFrequency = mutation({
+  args: { id: v.id("diningWatches"), minutes, revision: v.number() },
+  handler: async (ctx, args) => {
+    if (!await canView(ctx)) throw new ConvexError("DINING_ACCESS_REQUIRED");
+    const watch = await ctx.db.get(args.id);
+    const inventory = await ctx.db.query("inventory").unique();
+    const job = inventory?.jobs.find(entry => entry.id === watch?.jobId);
+    const current = cadence(job?.schedule);
+    const dailyHour = watch?.frequency?.dailyHour ?? current.dailyHour;
+    if (!hasUpcomingDinner(watch) || !job || current.minutes === null || dailyHour === null) throw new ConvexError("SCHEDULE_UNAVAILABLE");
+    const previous = watch.frequency;
+    if (previous?.minutes === args.minutes || (!previous && matches({ minutes: args.minutes, dailyHour }, current))) return;
+    if (args.revision !== (previous?.revision ?? 0)) throw new ConvexError("SCHEDULE_CHANGED");
+    await ctx.db.patch(args.id, { frequency: { minutes: args.minutes, dailyHour,
+      requestedAt: Date.now(), revision: args.revision + 1 } });
+  },
+});
+
+// The local scheduler receives typed choices only. The site cannot supply a
+// thread, prompt, command, expiration, or target automation identifier.
+export const scheduleSettings = internalQuery({
+  args: {},
+  handler: async ctx => {
+    const inventory = await ctx.db.query("inventory").unique();
+    const watches = await ctx.db.query("diningWatches").collect();
+    return watches.filter(watch => watch.frequency && hasUpcomingDinner(watch) &&
+      inventory?.jobs.some(job => job.id === watch.jobId)).map(({ jobId, frequency }) => {
+      const current = cadence(inventory?.jobs.find(job => job.id === jobId)?.schedule);
+      return { jobId, minutes: frequency.minutes, dailyHour: frequency.dailyHour, revision: frequency.revision,
+        needsSync: !matches(frequency, current) || inventory.checkedAt < frequency.requestedAt };
+    });
   },
 });
 

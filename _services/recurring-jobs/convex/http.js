@@ -26,4 +26,11 @@ http.route({ path: "/dining-report", method: "POST", handler: httpAction(async (
   await ctx.runMutation(makeFunctionReference("dining:record"), report);
   return new Response(null, { status: 204 });
 }) });
+
+http.route({ path: "/dining-schedules", method: "POST", handler: httpAction(async (ctx, req) => {
+  const secret = process.env.JOBS_SYNC_KEY;
+  if (!secret || req.headers.get("authorization") !== "Bearer " + secret) return new Response(null, { status: 403 });
+  const settings = await ctx.runQuery(makeFunctionReference("dining:scheduleSettings"), {});
+  return Response.json(settings, { headers: { "Cache-Control": "no-store" } });
+}) });
 export default http;
