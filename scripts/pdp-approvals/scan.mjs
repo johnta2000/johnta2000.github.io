@@ -106,7 +106,13 @@ export function dailyScanStart(now=new Date()) {
   return Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),15,17);
 }
 
-export async function hasFreshCoverage(call, checkedSince=dailyScanStart()) {
+export function latestScheduledScanStart(now=new Date()) {
+  const today=dailyScanStart(now);
+  // A delayed GitHub run can start after midnight UTC, before the next window.
+  return now.getTime() < today ? today - 24*60*60*1000 : today;
+}
+
+export async function hasFreshCoverage(call, checkedSince=latestScheduledScanStart()) {
   let cursor=null, inspected=0;
   do {
     const batch=await call('scanPage',{cursor,checkedSince});

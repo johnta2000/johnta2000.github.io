@@ -107,6 +107,16 @@ test('only an owner can recover a scan and coverage requires a current observati
   await assert.rejects(api.ownerSubmit._handler(ctx,batch),/not authorized/);
 });
 
+test('delayed hosted retries use the last window until the next one opens',async()=>{
+  const {latestScheduledScanStart}=await import('../../../scripts/pdp-approvals/scan.mjs');
+  const previous=Date.parse('2026-12-03T15:17:00Z');
+  for (const time of ['08:47:06','08:55:15','15:16:59']) {
+    assert.equal(latestScheduledScanStart(new Date('2026-12-04T'+time+'Z')),previous);
+  }
+  const next=Date.parse('2026-12-04T15:17:00Z');
+  assert.equal(latestScheduledScanStart(new Date(next)),next);
+});
+
 test('scheduled retries confirm coverage across all inventory pages before skipping Chrome',async()=>{
   const {dailyScanStart,hasFreshCoverage}=await import('../../../scripts/pdp-approvals/scan.mjs');
   const cutoff=Date.parse('2026-12-02T15:17:00Z');
