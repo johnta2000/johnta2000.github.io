@@ -232,7 +232,7 @@ window.JSX_FARES = {
     {"origin":"LAS","destination":"SCF","originCity":"Las Vegas","destinationCity":"Scottsdale","tripType":"round_trip","departDate":"2027-01-15","returnDate":"2027-01-22","priceUsd":568,"seenOn":"2026-12-03"},
     {"origin":"LAS","destination":"SCF","originCity":"Las Vegas","destinationCity":"Scottsdale","tripType":"round_trip","departDate":"2027-01-29","returnDate":"2027-02-01","priceUsd":398,"seenOn":"2026-12-03"},
     {"origin":"LAS","destination":"SCF","originCity":"Las Vegas","destinationCity":"Scottsdale","tripType":"one_way","departDate":"2027-02-25","returnDate":null,"priceUsd":199,"seenOn":"2026-12-03"},
-    {"origin":"LAS","destination":"SMO","originCity":"Las Vegas","destinationCity":"Santa Monica","tripType":"one_way","departDate":"2026-12-05","returnDate":null,"priceUsd":129,"seenOn":"2026-12-03"},
+    {"origin":"LAS","destination":"SMO","originCity":"Las Vegas","destinationCity":"Santa Monica","tripType":"one_way","departDate":"2026-12-05","returnDate":null,"priceUsd":269,"seenOn":"2026-12-04"},
     {"origin":"LAS","destination":"SMO","originCity":"Las Vegas","destinationCity":"Santa Monica","tripType":"round_trip","departDate":"2026-12-07","returnDate":"2026-12-08","priceUsd":648,"seenOn":"2026-12-03"},
     {"origin":"LAS","destination":"SNA","originCity":"Las Vegas","destinationCity":"Orange County","tripType":"round_trip","departDate":"2026-12-03","returnDate":"2026-12-04","priceUsd":538,"seenOn":"2026-12-03"},
     {"origin":"LAS","destination":"SNA","originCity":"Las Vegas","destinationCity":"Orange County","tripType":"one_way","departDate":"2027-01-07","returnDate":null,"priceUsd":219,"seenOn":"2026-12-03"},
