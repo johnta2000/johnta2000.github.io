@@ -17,8 +17,13 @@
   const date = value => new Date(`${value}T12:00:00`);
   const fmt = value => `${date(value).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'})} (${date(value).toLocaleDateString('en-US', {weekday:'short'})})`;
   const money = value => new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
-  const maxDeparture = data.fares.reduce((max,f) => f.departDate > max ? f.departDate : max, '');
-  function today() { const now=new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; }
+  function earliestDeparture() {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + 14);
+    const month = String(cutoff.getMonth() + 1).padStart(2, '0');
+    const day = String(cutoff.getDate()).padStart(2, '0');
+    return `${cutoff.getFullYear()}-${month}-${day}`;
+  }
   function icon(name) { const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','icon'); svg.setAttribute('aria-hidden','true'); const use=document.createElementNS('http://www.w3.org/2000/svg','use'); use.setAttribute('href', `#i-${name}`); svg.append(use); return svg; }
   function restore() {
     const params = new URLSearchParams(location.search);
@@ -241,13 +246,18 @@
     controls[id].closest('.chip-select').classList.toggle('active', active);
   }
   function render() {
-    const now=today(), after=controls.after.value, before=controls.before.value;
+    const cutoff = earliestDeparture();
+    const after = controls.after.value, before = controls.before.value;
+    const from = after > cutoff ? after : cutoff;
+    controls.after.min = cutoff;
+    controls.before.min = cutoff;
+    const eligibleFares = data.fares.filter(f => f.departDate >= cutoff);
     const query=controls.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const fares=data.fares.filter(f=>f.departDate>=now &&
+    const fares=eligibleFares.filter(f=>
       (controls.trip.value==='all'||f.tripType===controls.trip.value) &&
       (!controls.origin.value||f.origin===controls.origin.value) && (!controls.destination.value||f.destination===controls.destination.value) &&
       (controls['min-price'].value===''||f.priceUsd>=Number(controls['min-price'].value)) && (controls.budget.value===''||f.priceUsd<=Number(controls.budget.value)) &&
-      (!after||f.departDate>=after)&&(!before||f.departDate<=before)&&
+      f.departDate>=from&&(!before||f.departDate<=before)&&
       (!controls.weekend.checked||[0,5,6].includes(date(f.departDate).getDay())) &&
       query.every(word=>`${f.originCity} ${f.origin} ${f.destinationCity} ${f.destination}`.toLowerCase().includes(word)));
     const compare={price:(a,b)=>a.priceUsd-b.priceUsd,highest:(a,b)=>b.priceUsd-a.priceUsd,date:(a,b)=>a.departDate.localeCompare(b.departDate),latest:(a,b)=>b.departDate.localeCompare(a.departDate),route:(a,b)=>a.originCity.localeCompare(b.originCity)||a.destinationCity.localeCompare(b.destinationCity)};
@@ -255,7 +265,11 @@
     const perPage=Number(controls['per-page'].value); pages=Math.max(1,Math.ceil(fares.length/perPage)); page=Math.min(page,pages);
     $('fares').replaceChildren(...fares.slice((page-1)*perPage,page*perPage).map(row));
     $('empty').hidden=fares.length>0;
-    $('empty').querySelector('p').textContent=after&&before&&after>before?'The first departure date must be on or before the last date.':now>maxDeparture?'This snapshot has no future departures left. A fresh fare snapshot is needed.':'Try another airport, a wider date range, or a higher budget.';
+    let emptyMessage = 'Try another airport, a wider date range, or a higher budget.';
+    if (after && before && after > before) emptyMessage = 'The first departure date must be on or before the last date.';
+    else if (before && before < cutoff) emptyMessage = `The earliest departure shown is ${fmt(cutoff)}.`;
+    else if (!eligibleFares.length) emptyMessage = 'This snapshot has no fares at least 14 days out.';
+    $('empty').querySelector('p').textContent = emptyMessage;
     $('total').dataset.resultCount = fares.length;
     $('total').textContent=`${fares.length.toLocaleString()} ${fares.length===1?'fare':'fares'}`; $('page').textContent=`Page ${page} of ${pages}`;
     $('page-controls').hidden=pages===1;
@@ -277,7 +291,7 @@
     $('sort-dates').querySelector('span').textContent=controls.sort.value==='date'?'↑':controls.sort.value==='latest'?'↓':'↕';
     // The network map always includes the full catalog, independently of table filters.
     const mapFiltered = ids.some(id => !['sort', 'per-page'].includes(id) && (id === 'weekend' ? controls[id].checked : controls[id].value !== (defaults[id] || '')));
-    routeMap?.update(data.fares.filter(f => f.tripType === 'one_way' && f.departDate >= now), { matches: fares, filtered: mapFiltered, origin: controls.origin.value, destination: controls.destination.value, catalogQuery: { origin: controls.origin.value, destination: controls.destination.value, search: controls.search.value, after, before, budget: controls.budget.value, minPrice: controls['min-price'].value, weekend: controls.weekend.checked } });
+    routeMap?.update(eligibleFares.filter(f => f.tripType === 'one_way'), { matches: fares, filtered: mapFiltered, origin: controls.origin.value, destination: controls.destination.value, catalogQuery: { origin: controls.origin.value, destination: controls.destination.value, search: controls.search.value, after: from, before, budget: controls.budget.value, minPrice: controls['min-price'].value, weekend: controls.weekend.checked } });
     if (!fares.length && routeMap?.hasAnnouncedRoutes()) $('empty').querySelector('p').textContent = 'No sampled fares yet. See the announced routes on the map below, or check dates and prices on JSX.';
   }
   function changed(mode = 'push', hash = location.hash) { page=1; render(); save(mode, hash); }
