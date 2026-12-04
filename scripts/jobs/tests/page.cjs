@@ -5,9 +5,11 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
 const origin = 'https://jobs-preview.test';
 const jobs = [
-  { id:'one', name:'Weekly sample', status:'ACTIVE', schedule:'Weekdays · 9:00 AM PT', thread:'10000000-0000-4000-8000-000000000001' },
+  { id:'one', name:'Weekly sample', status:'ACTIVE', schedule:'Weekdays · 9:00 AM PT', thread:'10000000-0000-4000-8000-000000000001',
+    model:'gpt-6.2-astra', reasoningEffort:'max' },
   { id:'second-active', name:'Yearly inventory review', status:'ACTIVE', schedule:'Every 6 hours' },
-  { id:'two', name:'Monthly sample', status:'PAUSED', schedule:'Every month · day 1 · 2:00 PM PT' },
+  { id:'two', name:'Monthly sample', status:'PAUSED', schedule:'Every month · day 1 · 2:00 PM PT',
+    model:'gpt-6.1-sol', reasoningEffort:'low' },
 ];
 
 for (const width of [390, 1280]) test('Private inventory and URL navigation at width ' + width, async () => {
@@ -44,6 +46,8 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     assert.equal(await row.locator('a').first().getAttribute('href'), 'codex://automations/one?automationSource=local&edit=true');
     assert.equal(await row.locator('a').nth(1).getAttribute('href'), 'codex://threads/10000000-0000-4000-8000-000000000001');
     assert.equal(await row.locator('.frequency').innerText(), 'Weekdays');
+    assert.equal(await row.locator('.model').innerText(), 'gpt-6.2-astra\nMax');
+    assert.equal(await row.locator('.model .intensive').innerText(), 'Max');
     assert.match(await row.locator('.time').innerText(), /9:00 AM/);
     const rows = page.locator('#rows tr');
     const names = () => rows.locator('.job-name').allTextContents();
@@ -57,6 +61,27 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     await sheet.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     assert.ok(Math.abs((await row.locator('th').boundingBox()).x - left) < 2);
     await sheet.evaluate(el => { el.scrollLeft = 0; });
+
+    assert.deepEqual(await rows.locator('.model > span').allTextContents(), ['gpt-6.2-astra','Unknown','gpt-6.1-sol']);
+    await sort('model');
+    assert.deepEqual(await names(), ['Monthly sample','Weekly sample','Yearly inventory review']);
+    await sort('model');
+    assert.deepEqual(await names(), ['Weekly sample','Monthly sample','Yearly inventory review']);
+    await page.locator('#search').fill('max');
+    assert.deepEqual(await names(), ['Weekly sample']);
+    const modelUrl = page.url();
+    const modelTab = await ctx.newPage();
+    await modelTab.goto(modelUrl);
+    await modelTab.getByText('Weekly sample', {exact:true}).waitFor();
+    await modelTab.reload();
+    await modelTab.getByText('Weekly sample', {exact:true}).waitFor();
+    assert.deepEqual(await modelTab.locator('#rows .job-name').allTextContents(), ['Weekly sample']);
+    await modelTab.close();
+    await page.goBack();
+    assert.equal(await rows.count(), 3);
+    await page.goForward();
+    assert.deepEqual(await names(), ['Weekly sample']);
+    await page.locator('#search').fill('');
 
     await sort('name');
     assert.deepEqual(await names(), ['Monthly sample','Weekly sample','Yearly inventory review']);

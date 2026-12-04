@@ -7,11 +7,11 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Recurring jobs · John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=sheet-2">
+  <link rel="stylesheet" href="styles.css?v=model-1">
   <link rel="stylesheet" href="../access/auth.css">
   <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
   <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script defer src="app.js?v=sheet-2"></script>
+  <script defer src="app.js?v=model-1"></script>
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
         <thead><tr>
           <th scope="col" class="name-heading"><a data-sort="name" href="?sort=name-asc">Job name <span aria-hidden="true"></span></a></th>
           <th scope="col" class="status-heading"><a data-sort="status" href="?sort=status-desc">Status <span aria-hidden="true"></span></a></th>
+          <th scope="col" class="model-heading"><a data-sort="model" href="?sort=model-asc">Model <span aria-hidden="true"></span></a></th>
           <th scope="col" class="frequency-heading"><a data-sort="frequency" href="?sort=frequency-asc">Frequency <span aria-hidden="true"></span></a></th>
           <th scope="col" class="time-heading"><a data-sort="time" href="?sort=time-asc">Pacific time <span aria-hidden="true"></span></a></th>
           <th scope="col" class="actions-heading">Codex</th>
@@ -40,6 +41,7 @@
       </table>
     </div>
     <p id="empty" role="status" hidden></p>
+    <p class="model-note">Jobs tied to a chat show its last recorded model and effort when the job has no setting of its own.</p>
     <footer class="meta"><p id="updated"></p><button id="refresh">Refresh</button></footer>
   </section>
   <noscript>Enable JavaScript to sign in and view your jobs.</noscript>

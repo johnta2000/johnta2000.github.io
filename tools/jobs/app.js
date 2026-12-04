@@ -53,7 +53,7 @@
 
   function route() {
     const url = new URL(location.href);
-    const sort = /^(name|status|frequency|time)-(asc|desc)$/.exec(url.searchParams.get('sort'));
+    const sort = /^(name|status|model|frequency|time)-(asc|desc)$/.exec(url.searchParams.get('sort'));
     const status = url.searchParams.get('status');
     return {
       // Explicit status links from the former two-tab layout remain usable.
@@ -76,12 +76,15 @@
     return el;
   }
   const collator = new Intl.Collator('en', { numeric:true, sensitivity:'base' });
+  const effortLabels = new Map([['xhigh', 'Extra high']]);
   function tableJob(job) {
     const [cadence, ...details] = job.schedule.split(' · ');
     const clock = details.find(part => /^\d{1,2}:\d{2} [AP]M.* PT$/.test(part));
     const times = Array.from((clock || '').matchAll(/(\d+):(\d+) (AM|PM)/g),
       ([,hour,minute,period]) => (+hour % 12 + (period === 'PM' ? 12 : 0)) * 60 + Number(minute));
+    const effort = job.reasoningEffort || '';
     return { ...job, statusText:job.status === 'ACTIVE' ? 'Active' : 'Inactive',
+      effortLabel:effortLabels.get(effort) || effort.charAt(0).toUpperCase() + effort.slice(1),
       cadence, details:details.filter(part => part !== clock), timeText:clock?.slice(0, -3) || '—',
       firstTime:times.length ? Math.min(...times) : null };
   }
@@ -91,6 +94,9 @@
       // Interval-only jobs have no clock time and belong at the end in either direction.
       if ((a.firstTime === null) !== (b.firstTime === null)) return a.firstTime === null ? 1 : -1;
       order = (a.firstTime ?? 0) - (b.firstTime ?? 0);
+    } else if (column === 'model') {
+      if (Boolean(a.model) !== Boolean(b.model)) return a.model ? -1 : 1;
+      order = collator.compare(a.model || '', b.model || '');
     } else {
       const field = { status:'statusText', name:'name', frequency:'cadence' }[column];
       order = collator.compare(a[field], b[field]);
@@ -103,6 +109,12 @@
     name.scope = 'row';
     const status = element('td', '', 'status');
     status.append(element('span', job.statusText, job.status === 'ACTIVE' ? 'active' : 'inactive'));
+    const model = element('td', '', 'model');
+    model.append(element('span', job.model || 'Unknown'));
+    if (job.effortLabel) {
+      const intensive = job.reasoningEffort === 'max' || job.reasoningEffort === 'ultra';
+      model.append(element('small', job.effortLabel, intensive ? 'intensive' : ''));
+    }
     const frequency = element('td', '', 'frequency');
     frequency.append(element('span', job.cadence));
     for (const detail of job.details) frequency.append(element('small', detail));
@@ -121,7 +133,7 @@
       actions.append(chat);
     }
     links.append(actions);
-    row.append(name, status, frequency, time, links);
+    row.append(name, status, model, frequency, time, links);
     return row;
   }
   function render() {
@@ -143,7 +155,8 @@
     const matches = snapshot.jobs.map(tableJob).filter(job => {
       if (status && job.status.toLowerCase() !== status) return false;
       if (query === 'active' || query === 'inactive') return job.statusText.toLowerCase() === query;
-      return [job.name, job.schedule, job.statusText, job.status].join(' ').toLowerCase().includes(query);
+      return [job.name, job.schedule, job.statusText, job.status, job.model, job.reasoningEffort, job.effortLabel]
+        .join(' ').toLowerCase().includes(query);
     });
     matches.sort((a, b) => compareJobs(a, b, state));
     $('rows').replaceChildren(...matches.map(jobRow));

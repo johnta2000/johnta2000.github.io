@@ -6,6 +6,8 @@ export const job = v.object({
   id: v.string(), name: v.string(), schedule: v.string(),
   status: v.union(v.literal("ACTIVE"), v.literal("PAUSED")),
   thread: v.optional(v.string()),
+  model: v.optional(v.string()),
+  reasoningEffort: v.optional(v.string()),
 });
 
 export const diningOutcome = v.union(v.literal("available"), v.literal("unavailable"), v.literal("not_released"));

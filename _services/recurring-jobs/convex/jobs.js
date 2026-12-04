@@ -25,6 +25,8 @@ export const replace = internalMutation({
     if (new Set(snapshot.jobs.map(j => j.id)).size !== snapshot.jobs.length ||
         snapshot.jobs.some(j => !/^[a-zA-Z0-9_-]{1,256}$/.test(j.id) ||
           !j.name.trim() || j.name.length > 512 || !j.schedule || j.schedule.length > 2048 ||
+          (j.model !== undefined && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/.test(j.model)) ||
+          (j.reasoningEffort !== undefined && !/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(j.reasoningEffort)) ||
           (j.thread !== undefined && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(j.thread)))) {
       throw new Error("Invalid inventory");
     }

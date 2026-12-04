@@ -2,11 +2,13 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+import sqlite3
 import sys
 import time
 import tomllib
+from contextlib import closing
 from datetime import datetime
+from pathlib import Path
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -47,18 +49,44 @@ def schedule(rule):
         return "Custom schedule · see Codex"
 
 
+def thread_settings(codex_home, thread_ids):
+    if not thread_ids:
+        return {}
+    paths = Path(os.environ.get("CODEX_SQLITE_HOME", codex_home)).glob("state_*.sqlite")
+    databases = {int(path.stem[6:]): path for path in paths if path.stem[6:].isdecimal()}
+    if not databases:
+        return {}
+    database = databases[max(databases)]
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        parameters = ",".join("?" for _ in thread_ids)
+        return {
+            thread: (model, effort) for thread, model, effort in db.execute(
+                f"SELECT id, model, reasoning_effort FROM threads WHERE id IN ({parameters})", thread_ids
+            )
+        }
+
+
 def collect(root):
     if not root.is_dir():
         raise RuntimeError("Automation directory unavailable")
     paths = sorted(root.glob("*/automation.toml"))
-    jobs = []
+    automations = []
     for path in paths:
         with path.open("rb") as stream:
-            data = tomllib.load(stream)
+            automations.append(tomllib.load(stream))
+    thread_ids = sorted({data["target_thread_id"] for data in automations if data.get("target_thread_id")})
+    settings = thread_settings(root.parent, thread_ids)
+    jobs = []
+    for data in automations:
         job = {key: data[key] for key in ("id", "name", "status")}
         job["schedule"] = schedule(data["rrule"])
         if thread := data.get("target_thread_id"):
             job["thread"] = thread
+        thread_model, thread_effort = settings.get(thread, (None, None))
+        if model := data.get("model") or thread_model:
+            job["model"] = model
+        if effort := data.get("reasoning_effort") or thread_effort:
+            job["reasoningEffort"] = effort
         jobs.append(job)
     if paths != sorted(root.glob("*/automation.toml")):
         raise RuntimeError("Directory changed during sync")
