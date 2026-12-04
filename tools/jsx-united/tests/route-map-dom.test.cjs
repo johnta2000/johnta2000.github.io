@@ -25,7 +25,9 @@ test('one set of filters controls the table, map, and booking details across pag
  assert.ok([...d.querySelectorAll('#map-routes button')].every(b=>b.dataset.route.startsWith('OAK-')));
  d.querySelector('#map-routes button[data-route="OAK-LAS"]').click();
  assert.equal(get('destination').value,'LAS');assert.equal(new URL(w.location.href).searchParams.get('destination'),'LAS');
- assert.match(get('map-detail').textContent,/Oakland → Las Vegas/);assert.match(get('map-detail').textContent,/\$289/);
+ assert.match(get('map-detail').textContent,/Oakland → Las Vegas/);const oakVegas=w.JSX_FARES.fares.filter(fare=>fare.origin==='OAK'&&fare.destination==='LAS');
+ const lowest=Math.min(...oakVegas.map(fare=>fare.priceUsd));
+ assert.ok(get('map-detail').textContent.includes('$'+lowest));
  assert.ok([...d.querySelectorAll('#fares tr')].every(row=>row.textContent.includes('Oakland (OAK) → Las Vegas (LAS)')));
  assert.equal(d.querySelectorAll('.map-connection').length,corridorCount);
  assert.equal(d.querySelectorAll('.map-connection.is-matching').length,1);
@@ -59,13 +61,15 @@ test('map selections preserve restrictive filters and never offer a nonmatching 
 });
 test('small result sets omit pagination and keep the map directly in the fare results',()=>{
  const {w,d,get,change,close}=setup('?origin=BUR&destination=CCR');
- assert.equal(get('total').textContent,'9 fares');
+ const count=w.JSX_FARES.fares.filter(fare=>fare.origin==='BUR'&&fare.destination==='CCR'&&fare.tripType==='one_way').length;
+ assert.ok(count>0);
+ assert.equal(get('total').textContent,count+(count===1?' fare':' fares'));
  assert.equal(get('page-controls').hidden,true);
  assert.equal(get('route-map').closest('.fare-section'),get('fares').closest('.fare-section'));
  assert.ok(get('route-map').previousElementSibling.matches('.pagination'));
  const notes=d.querySelector('.fare-notes');
  assert.equal(notes.open,false);assert.equal(get('route-map').nextElementSibling,notes);
- assert.match(get('map-summary').textContent,/^9 fares · 1 route matches · BUR → CCR$/);
+ assert.equal(get('map-summary').textContent,`${get('total').textContent} · 1 route matches · BUR → CCR`);
  assert.equal(get('map-routes').hidden,true);
  // Multiple pages still work, including resetting to page one after filtering.
  get('reset').click();assert.equal(get('page-controls').hidden,false);
@@ -138,13 +142,13 @@ test('Boston announcements are searchable, selectable, and restored through copi
  const {w,d,get,change,close}=setup('?origin=BED#route-map');
  assert.match(get('origin-trigger').textContent,/BED/);
  assert.match(d.querySelector('#origin option[value="BED"]').textContent,/Boston.*Bedford/);
- assert.equal(get('total').textContent,'0 fares');
- assert.match(get('empty').textContent,/No sampled fares yet/);
  assert.equal(d.querySelectorAll('#map-routes button').length,2);
  assert.match(get('map-routes').textContent,/Feb 8, 2027/);
- assert.match(get('map-routes').textContent,/Feb 11, 2027/);
+ assert.match(d.querySelector('#map-routes [data-route="BED-OPF"]').textContent,/Miami/);
  d.querySelector('#map-routes [data-route="BED-TEB"]').click();
  assert.equal(new URL(w.location.href).searchParams.get('destination'),'TEB');
+ assert.equal(get('total').textContent,'0 fares');
+ assert.match(get('empty').textContent,/No sampled fares yet/);
  assert.match(get('map-detail').textContent,/Boston.*Bedford.*New York.*Teterboro/);
  assert.match(get('map-detail').textContent,/Starts Feb 8, 2027/);
  assert.equal(get('map-detail').querySelector('.map-detail-price'),null);
