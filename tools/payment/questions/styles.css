@@ -9,3 +9,20 @@
 
 .note-bottom button, .move-actions button { min-height: var(--site-control-height); border-radius: var(--site-control-radius); }
 .move-actions [aria-current="true"]:not(.primary) { background: var(--site-wash); color: var(--site-cobalt); }
+
+.detail .rich-note-editor {
+  border-color: var(--site-control-line);
+  background: var(--site-white);
+  color: var(--site-ink);
+}
+.detail .rich-note-editor:focus-within { outline-color: var(--site-cobalt); }
+.detail :is(.rich-note-toolbar,.rich-note-link) { border-color: var(--site-line); }
+.detail .rich-note-toolbar { background: var(--site-panel); }
+.detail :is(.rich-note-toolbar,.rich-note-link) button { color: var(--site-ink); }
+.detail :is(.rich-note-toolbar,.rich-note-link) button:is(:hover,:focus-visible) {
+  background: var(--site-wash);
+  color: var(--site-cobalt);
+}
+.detail .rich-note-link input { border-color: var(--site-control-line); }
+.detail .rich-note-input:empty::before { color: var(--site-muted); }
+.detail :is(.rich-note-input,.note-body) a { color: var(--site-cobalt); }
