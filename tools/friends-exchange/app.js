@@ -18,6 +18,7 @@
     serial = 0,
     notice = "",
     originControl = null,
+    boardPicker = null,
     dialogParent = "",
     opened = "",
     ready = false,
@@ -61,8 +62,6 @@
   const back = (path, q, label) => link(path, q, label, "back");
   const person = (id) => data.people.find((p) => p.id === id);
   const post = (id) => data.posts.find((p) => p._id === id);
-  const tabs = (path, q, items, key) =>
-    `<div class="pills">${items.map(([v, label]) => `<a href="${esc(hash(path, { ...q, [key]: v }))}"${(q[key] || "") === v ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</div>`;
   function state(p) {
     return p.state === "Open" && p.expires && p.expires < today() ? "Expired" : p.state;
   }
@@ -89,8 +88,7 @@
           [p.title, p.terms, p.details, p.seller, p.expires].join(" ").toLowerCase().includes(w),
         ),
     );
-    return (
-      matches
+    const html = matches
         .map((p) =>
           row(
             "post/" + p._id,
@@ -116,54 +114,68 @@
             : past
               ? "No closed or expired listings yet."
               : "No open listings yet.",
-      )
-    );
+      );
+    return { count: matches.length, html };
   }
   function board(q) {
     const mine = q.scope === "mine",
       past = q.scope === "past";
+    const clear = { ...q, q: "", type: "" };
+    const results = boardRows(q);
     main.innerHTML =
       (mine
         ? h("My posts & replies", "Listings you’ve posted or replied to, including past listings.")
         : past
           ? h("Past listings", "Listings that have closed or expired.")
-          : h(q.closed === "1" ? "All listings" : "Exchange board")) +
-      `<section class="sheet"><div class="toolbar">${tabs(
-        "board",
-        q,
-        [
-          ["", "All"],
-          ["offer", "Offers"],
-          ["request", "Requests"],
-        ],
-        "type",
-      )}<input id="search" type="search" aria-label="Search listings" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div><div id="list">${boardRows(q)}</div></section>` +
+          : q.closed === "1" ? h("All listings") : '<h1 class="board-title">Exchange board</h1>') +
+      `<section class="board-results" aria-label="Listings"><div class="toolbar board-filters" role="search" aria-label="Filter listings">
+        <div><label for="search">Search</label><input id="search" type="search" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div>
+        <div><label for="listing-type" id="listing-type-label">Listing type</label><select id="listing-type" aria-labelledby="listing-type-label">
+          ${[["", "All listings"], ["offer", "Offers"], ["request", "Requests"]].map(([value, label]) =>
+            `<option value="${value}"${(q.type || "") === value ? " selected" : ""}>${label}</option>`).join("")}
+        </select></div>
+      </div><div class="board-tools">
+        <div><span id="listing-count" role="status">${results.count} ${results.count === 1 ? "listing" : "listings"}</span>
+          <a id="clear-listings" href="${esc(hash("board", clear))}"${q.q || q.type ? "" : " hidden"}>Clear filters</a></div>
+        ${!mine && !past ? link("edit/post", {}, "New listing", "new-listing") : ""}
+      </div><div id="list">${results.html}</div></section>` +
       (mine
         ? ""
         : `<div class="board-footer">${past || q.closed === "1" ? link("board", {}, "Back to open listings", "back") : link("board", { scope: "past" }, "Past listings", "back")}</div>`);
+    const type = $("listing-type");
+    boardPicker = SearchableSelect.enhance(type);
     let searching = false;
-    $("search").oninput = (e) => {
-      const next = { ...q, q: e.target.value };
-      history[searching ? "replaceState" : "pushState"](null, "", hash("board", next));
+    function applyFilters(replace) {
+      const next = { ...q, q: $("search").value, type: type.value };
+      const destination = hash("board", next);
+      if (destination !== location.hash) {
+        history[replace ? "replaceState" : "pushState"](null, "", destination);
+      }
+      const results = boardRows(next);
+      $("list").innerHTML = results.html;
+      $("listing-count").textContent = results.count + (results.count === 1 ? " listing" : " listings");
+      $("clear-listings").hidden = !next.q && !next.type;
+    }
+    $("search").oninput = () => {
+      applyFilters(searching);
       searching = true;
-      $("list").innerHTML = boardRows(next);
-      main.querySelectorAll(".toolbar a").forEach((a) => {
-        const url = new URL(a.href),
-          query = new URLSearchParams(url.hash.split("?")[1] || "");
-        if (next.q) query.set("q", next.q);
-        else query.delete("q");
-        a.href = hash("board", Object.fromEntries(query));
-      });
+    };
+    $("search").onblur = () => { searching = false; };
+    type.onchange = () => applyFilters(false);
+    $("clear-listings").onclick = (event) => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      $("search").value = type.value = "";
+      boardPicker.sync();
+      applyFilters(false);
+      $("search").focus();
     };
   }
   function directory() {
     if (!data.me.admin) return unavailable();
     main.innerHTML =
-      h(
-        "Exchange members",
-        "Guests can have listings before joining. Invite a guest by verified email to connect those listings to their account.",
-      ) +
-      `<div class="actions">${edit("invite", {}, "Invite a friend")}${edit("guest", {}, "Add a guest seller")}</div><section class="sheet">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
+      h("Exchange members", "Managed by John Ta") +
+      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
   }
   function modal(title, body, parent) {
     dialogParent = parent;
@@ -204,6 +216,8 @@
   }
   function draw() {
     if (!data) return;
+    boardPicker?.destroy();
+    boardPicker = null;
     let { view, id, q } = route();
     const pastEditor =
       view === "edit" &&
@@ -241,7 +255,6 @@
       ["board", "Board"],
       ["board?scope=mine", "My posts & replies"],
       ...(data.me.admin ? [["members", "Members"]] : []),
-      ["edit/post", "＋ Add to board"],
     ]
       .map(
         ([to, name]) =>
@@ -482,6 +495,8 @@
     return json.value;
   }
   function reset() {
+    boardPicker?.destroy();
+    boardPicker = null;
     data = null;
     notice = "";
     $("nav").hidden = true;

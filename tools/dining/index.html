@@ -16,10 +16,10 @@
   <title>Dining watch · John Ta</title>
   <link rel="icon" href="/assets/img/jt-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/clerk-auth.css?v=20261011-otp1">
-  <link rel="stylesheet" href="styles.css?v=frequency-1">
+  <link rel="stylesheet" href="styles.css?v=white-cobalt-1">
   <script defer crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
   <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script defer src="app.js?v=frequency-1"></script>
+  <script defer src="app.js?v=white-cobalt-1"></script>
 </head>
 <body>
   <header class="masthead"><nav aria-label="Account">
@@ -39,8 +39,10 @@
       <noscript>Enable JavaScript and open the <a href="https://www.john-ta.com/tools/dining/">live dining dashboard</a> to sign in.</noscript>
     </section>
     <section id="dashboard" aria-label="Reservation watches" hidden>
-      <a id="all" href="./" hidden>All watches</a>
-      <div id="watches"></div>
+      <div class="watch-layout">
+        <nav id="watch-navigation" aria-label="Dining watches"></nav>
+        <div id="watches"></div>
+      </div>
       <p id="notice" role="status"></p>
     </section>
   </main>

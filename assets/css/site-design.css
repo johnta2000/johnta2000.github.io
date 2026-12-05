@@ -1,0 +1,44 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+  --site-font: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --site-white: #fff;
+  --site-ink: #202329;
+  --site-muted: #575f6c;
+  --site-line: #d6dce6;
+  --site-control-line: #a5afbf;
+  --site-cobalt: #2349ce;
+  --site-cobalt-hover: #1838aa;
+  --site-wash: #eef2fc;
+  --site-panel: #f5f7fb;
+  --site-control-radius: 8px;
+  --site-control-height: 44px;
+}
+
+:root .search-select .search-select-trigger {
+  border-color: var(--site-control-line);
+  border-radius: var(--site-control-radius);
+  background: var(--site-white);
+  color: var(--site-ink);
+  box-shadow: none;
+}
+:root .search-select .search-select-trigger:is(:hover,[aria-expanded="true"]) {
+  border-color: var(--site-cobalt);
+  background: var(--site-wash);
+}
+:root .search-select-panel {
+  border-color: var(--site-line);
+  border-radius: var(--site-control-radius);
+  background: var(--site-white);
+  color: var(--site-ink);
+  box-shadow: 0 8px 22px #15234226;
+}
+:root .search-select-panel input.search-select-input {
+  border-color: var(--site-control-line);
+  background: var(--site-white);
+  color: var(--site-ink);
+}
+:root .search-select-panel input.search-select-input:focus { outline-color: var(--site-cobalt); }
+:root .search-select-option:is(.is-active,:hover) { background: var(--site-panel); }
+:root .search-select-option[aria-selected="true"] { background: var(--site-wash); color: var(--site-cobalt); }
+:root .search-select-check { color: var(--site-cobalt); }

@@ -137,6 +137,24 @@ for(const [id,mode] of [['charges-view','charges'],['balances-view','collect']])
  if(event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();totalsMode=mode;writeLinkView();updateTotals();renderRows();
 });
+function renderRowAssignment(item,r,label){
+ const split=label==='split';
+ item.classList.toggle('is-split',split);
+ item.querySelector('.row-actions').hidden=split;
+ const summary=item.querySelector('.split-text');
+ summary.hidden=!split;
+ const edit=item.querySelector('.edit-row');
+ edit.textContent=split?'Edit split':'Split / note';
+ summary.replaceChildren();
+ if(!split)return;
+ for(const person of people){
+  const amount=r.allocation[person];
+  if(!amount)continue;
+  const share=el('div');
+  share.append(el('dt',title(person)),el('dd',money(amount)));
+  summary.append(share);
+ }
+}
 function updateRow(r){
  const item=[...$('transactions').querySelectorAll('.row')].find(n=>n.dataset.id===r._id);if(!item)return;
  const label=allocationLabel(r);item.classList.toggle('saving',pending.has(r._id));item.classList.toggle('ignored',!!r.ignored);
@@ -144,7 +162,7 @@ function updateRow(r){
  for(const b of item.querySelectorAll('[data-label]')){b.setAttribute('aria-pressed',String(label===b.dataset.label));b.title=label===b.dataset.label?'Click again to clear this label':'Assign to '+title(b.dataset.label);b.disabled=!!r.ignored||needsRefresh.has(r._id);}
  item.querySelector('.edit-row').disabled=!!r.ignored||pending.has(r._id)||needsRefresh.has(r._id);
  const clear=item.querySelector('.clear-row');clear.hidden=!r.allocation;clear.disabled=!!r.ignored||needsRefresh.has(r._id);
- item.querySelector('.split-text').hidden=label!=='split';item.querySelector('.split-text').textContent=label==='split'?people.filter(p=>r.allocation[p]).map(p=>`${title(p)} ${money(r.allocation[p])}`).join(' · '):'';
+ renderRowAssignment(item,r,label);
  item.querySelector('summary').textContent=r.note?'Details · Note added':'Details';
  const note=item.querySelector('.row-note');note.hidden=!r.note;note.textContent=r.note;
 }
@@ -190,12 +208,15 @@ function row(r){
  for(const p of people){const b=el('button',title(p),'label-button');b.dataset.label=p;b.setAttribute('aria-pressed',String(label===p));b.title=label===p?'Click again to clear this label':'Assign to '+title(p);b.setAttribute('aria-label',`Assign ${r.description} to ${title(p)}`);b.disabled=!!r.ignored||needsRefresh.has(r._id);b.onclick=()=>saveRow(r,allocationLabel(r)===p?null:Object.fromEntries(people.map(k=>[k,k===p?r.amountCents:0])),r.note);actions.append(b);}
  const ignore=el('button',r.ignored?'Restore row':'Ignore row','quiet ignore-row');ignore.setAttribute('aria-pressed',String(!!r.ignored));ignore.disabled=needsRefresh.has(r._id);ignore.onclick=()=>saveRow(r,r.allocation,r.note,false,!r.ignored);
  item.append(actions);
- const split=el('p',label==='split'?people.filter(p=>r.allocation[p]).map(p=>`${title(p)} ${money(r.allocation[p])}`).join(' · '):'','split-text');split.hidden=label!=='split';item.append(split);
+ const split=el('dl',undefined,'split-text');split.setAttribute('aria-label','Split amounts');item.append(split);
  const details=el('details',undefined,'charge-details');details.open=expandedRows.has(r._id);
  details.append(el('summary',r.note?'Details · Note added':'Details'));
  details.append(el('p',r.description,'full-description'));
  const secondary=el('div',undefined,'secondary-actions');
- const edit=el('button','Split / note','quiet edit-row');edit.disabled=!!r.ignored||pending.has(r._id)||needsRefresh.has(r._id);edit.onclick=()=>openEditor(r);secondary.append(edit);
+ const edit=el('button',undefined,'edit-row');edit.disabled=!!r.ignored||pending.has(r._id)||needsRefresh.has(r._id);edit.onclick=()=>openEditor(r);
+ const primaryActions=el('div',undefined,'split-actions');
+ primaryActions.append(edit);item.append(primaryActions);
+ renderRowAssignment(item,r,label);
  {const undo=el('button','Clear label','quiet clear-row');undo.hidden=!r.allocation;undo.disabled=!!r.ignored||needsRefresh.has(r._id);undo.setAttribute('aria-label','Clear assignment for '+r.description);undo.onclick=()=>saveRow(r,null,r.note);secondary.append(undo);}
  secondary.append(ignore);
  if(r.page===0)secondary.append(el('span','Added after CSV export','muted'));

@@ -1841,7 +1841,7 @@ function drawGroupChart() {
   const unit = Daylight.metrics[metric].unit;
   const percent = unit === "%";
   const w = Math.max(240, $("#groupPlot").clientWidth || 900);
-  const h = w < 500 ? 250 : 280, left = w < 500 ? 54 : 70, right = 16, top = 20, bottom = 34;
+  const h = w < 500 ? 185 : 225, left = w < 500 ? 54 : 70, right = 16, top = 20, bottom = 34;
   const values = groupHistory.members.flatMap(member => member.points.map(point => point.value)).filter(Number.isFinite);
   const maximum = Math.max(...values, percent ? 100 : metric === "strain" ? 21 : 1);
   const span = maximum - Math.min(...values, 0);

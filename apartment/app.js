@@ -86,12 +86,10 @@
       if (!/^data:image\/(png|jpeg|webp);base64,/.test(src)) return "";
       return `<img class="${className}" src="${escape(src)}" alt="${escape(original.alt)}">`;
     };
-    const copyButton = (value, label, showCode = false) =>
-      `<button class="copy${showCode ? " code-copy" : ""}" type="button" data-copy="${escape(value)}" data-label="${escape(label)}" aria-label="Copy ${escape(label)}" title="Copy ${escape(label)}">${showCode ? `<code>${escape(value)}</code>` : ""}${copyIcon}<span class="sr-only">Copy</span></button>`;
     const steps = [...source.querySelectorAll(".steps .step")]
       .map((step, index) => {
         const code = text(step.querySelector(".code"));
-        return `<li class="step${code ? " has-code" : ""}"><span class="step-number" aria-hidden="true">${index + 2}</span><div class="step-content"><h3>${escape(text(step.querySelector("h2")))}</h3>${code ? "" : `<p>${escape(text(step.querySelector("p")))}</p>`}</div>${code ? copyButton(code, "lockbox code", true) : ""}</li>`;
+        return `<li class="step${code ? " has-code" : ""}"><span class="step-number" aria-hidden="true">${index + 2}</span><div class="step-content"><h3>${escape(text(step.querySelector("h2")))}</h3>${code ? "" : `<p>${escape(text(step.querySelector("p")))}</p>`}</div>${code ? `<code class="lockbox-code">${escape(code)}</code>` : ""}</li>`;
       })
       .join("");
     const parking = source.querySelector(".parking-content");

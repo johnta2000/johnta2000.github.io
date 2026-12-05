@@ -76,7 +76,7 @@ for(const browserType of [chromium,webkit])test(`${browserType.name()}: Jevin, l
   const buttons=await page.locator('[data-id="1"] .label-button').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,y:n.getBoundingClientRect().y})));
   assert.deepEqual(buttons.map(b=>b.text),['Parents','John','Jevin','Other']);
   assert.ok(buttons.every(b=>b.height>=46&&b.width>=44));
-  if(width<=430){assert.equal(buttons[0].y,buttons[1].y);assert.equal(buttons[2].y,buttons[3].y);assert.ok(buttons[2].y>buttons[0].y);}
+  assert.ok(buttons.every(b=>Math.abs(b.width-buttons[0].width)<=1&&b.y===buttons[0].y));
   const filters=await page.locator('.scope-tabs button').evaluateAll(nodes=>nodes.map(n=>({x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right,height:n.getBoundingClientRect().height})));
   assert.equal(filters.length,3);assert.ok(filters.every(b=>b.x>=0&&b.right<=width&&b.height>=44));
   await page.locator('[data-id="1"] summary').click();await page.locator('[data-id="1"] .edit-row').click();
@@ -88,8 +88,14 @@ for(const browserType of [chromium,webkit])test(`${browserType.name()}: Jevin, l
   assert.equal(await page.locator('#jevin-total').textContent(),'$43.21');
   assert.equal(await page.locator('#john-total').textContent(),'$0.00');
   await assignFilter(page,'jevin');assert.equal(await page.locator('.row').count(),1);
-  assert.match(await page.locator('[data-id="1"] .split-text').textContent(),/Jevin \$43.21/);
-  await page.locator('[data-id="1"] [data-label="jevin"]').click();await page.waitForFunction(()=>document.getElementById('save-status').textContent==='All changes saved');
+  assert.deepEqual(await page.locator('[data-id="1"] .split-text dt').allTextContents(),['Parents','Jevin']);
+  assert.deepEqual(await page.locator('[data-id="1"] .split-text dd').allTextContents(),['$100.00','$43.21']);
+  assert.equal(await page.locator('[data-id="1"] .row-actions').isVisible(),false);
+  await page.locator('[data-id="1"]').getByRole('button',{name:'Edit split',exact:true}).click();
+  await page.locator('#split-parents').fill('0.00');
+  await page.locator('#split-jevin').fill('143.21');
+  await page.locator('#edit-save').click();
+  await page.locator('#edit-dialog').waitFor({state:'hidden'});
   assert.equal(db.rows[0].allocation.jevin,14321);assert.equal(db.rows[0].allocation.parents,0);
   await page.locator('[data-filter="all"]').click();
   await page.locator('[data-id="3"] [data-label="jevin"]').click();await page.waitForFunction(()=>document.getElementById('save-status').textContent==='All changes saved');

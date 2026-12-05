@@ -4,10 +4,11 @@
   <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="menus-hem-by-lequy"></script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#50271f" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Search every currently available item at Hẻm by Lê Quý in San Francisco." />
     <title>Hẻm by Lê Quý Menu — Fast Search</title>
-    <link rel="stylesheet" href="../sf-organica/styles.css?v=5" />
+    <link rel="stylesheet" href="/assets/css/searchable-select.css" />
+    <link rel="stylesheet" href="../sf-organica/styles.css?v=white-cobalt-1" />
   </head>
   <body class="hem">
     <header class="topbar">
@@ -45,12 +46,13 @@
             <input id="searchInput" type="search" autocomplete="off" placeholder="Search 126 items — try “pho”, “snails”, or “spring rolls”" />
             <kbd>⌘ K</kbd>
           </label>
-          <select id="sortSelect" aria-label="Sort menu items">
+          <label class="menu-picker"><span>Category</span><select id="categorySelect" aria-label="Category"></select></label>
+          <label class="menu-picker"><span>Sort by</span><select id="sortSelect" aria-label="Sort menu items">
             <option value="menu">Menu order</option>
             <option value="az">Name: A–Z</option>
             <option value="price-low">Cheapest first</option>
             <option value="price-high">Most expensive first</option>
-          </select>
+          </select></label>
           <div class="price-filter">
             <button id="priceToggle" class="price-toggle" type="button" aria-expanded="false" aria-controls="pricePopover"><span aria-hidden="true">$</span> Price <b id="priceSummary"></b></button>
             <div id="pricePopover" class="price-popover" hidden>
@@ -68,7 +70,6 @@
           </div>
         </div>
 
-        <nav id="categoryNav" class="category-nav" aria-label="Menu sections"></nav>
         <div class="results-bar" aria-live="polite"><p id="resultCount">Loading menu…</p><button id="clearButton" type="button" hidden>Clear filters</button></div>
         <div id="menuGrid" class="menu-grid"></div>
         <div id="emptyState" class="empty-state" hidden><span>Nothing matched.</span><p>Try a wider price range, shorter search, or another section.</p></div>
@@ -83,6 +84,7 @@
 
     <footer><a href="../">← All menus</a><span>Independent menu index · Not affiliated with Hẻm by Lê Quý or Clover</span></footer>
     <script src="./menu-data.js?v=20261024"></script>
-    <script src="../sf-organica/app.js?v=5"></script>
+    <script src="/assets/js/searchable-select.js"></script>
+    <script src="../sf-organica/app.js?v=white-cobalt-1"></script>
   </body>
 </html>

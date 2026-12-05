@@ -4,7 +4,7 @@
 
   const searchInput = document.querySelector("#searchInput");
   const sortSelect = document.querySelector("#sortSelect");
-  const categoryNav = document.querySelector("#categoryNav");
+  const categorySelect = document.querySelector("#categorySelect");
   const menuGrid = document.querySelector("#menuGrid");
   const resultCount = document.querySelector("#resultCount");
   const clearButton = document.querySelector("#clearButton");
@@ -66,24 +66,47 @@
     priceToggle.classList.toggle("active", isPriceFiltered());
   };
 
-  const categoryButton = (id, label, count) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.category = id;
-    button.className = id === selectedCategory ? "active" : "";
-    button.innerHTML = `${escapeHtml(label)} <span>${count.toLocaleString()}</span>`;
-    button.addEventListener("click", () => {
-      selectedCategory = id;
-      visibleCount = 120;
-      categoryNav.querySelectorAll("button").forEach((node) => node.classList.toggle("active", node === button));
-      render();
-      document.querySelector("#menu-heading").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    return button;
-  };
-
-  categoryNav.append(categoryButton("all", "All items", items.length));
-  data.categories.forEach((category) => categoryNav.append(categoryButton(category.id, category.name, category.count)));
+  categorySelect.add(new Option("All items", "all"));
+  for (const category of data.categories) categorySelect.add(new Option(category.name, category.id));
+  const categoryPicker = SearchableSelect.enhance(categorySelect);
+  const sortPicker = SearchableSelect.enhance(sortSelect);
+  function writeView(replace = false) {
+    const url = new URL(location.href);
+    const values = {
+      q: searchInput.value,
+      category: selectedCategory === "all" ? "" : selectedCategory,
+      sort: sortSelect.value === "menu" ? "" : sortSelect.value,
+      min: Number(minPriceInput.value) === absoluteMinPrice ? "" : minPriceInput.value,
+      max: Number(maxPriceInput.value) === absoluteMaxPrice ? "" : maxPriceInput.value,
+      shown: visibleCount > 120 ? String(visibleCount) : "",
+    };
+    for (const [key, value] of Object.entries(values)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history[replace ? "replaceState" : "pushState"](null, "", url);
+  }
+  function restoreView() {
+    const params = new URLSearchParams(location.search);
+    const category = params.get("category");
+    selectedCategory = categoryMap.has(category) ? category : "all";
+    categorySelect.value = selectedCategory;
+    categoryPicker.sync();
+    const sort = params.get("sort");
+    sortSelect.value = [...sortSelect.options].some(option => option.value === sort) ? sort : "menu";
+    sortPicker.sync();
+    searchInput.value = (params.get("q") || "").slice(0, 120);
+    const price = (key, fallback) => {
+      const value = params.get(key);
+      return value && /^\d+$/.test(value) ? Math.min(absoluteMaxPrice, Math.max(absoluteMinPrice, Number(value))) : fallback;
+    };
+    const low = price("min", absoluteMinPrice), high = price("max", absoluteMaxPrice);
+    minPriceInput.value = Math.min(low, high);
+    maxPriceInput.value = Math.max(low, high);
+    visibleCount = Math.max(120, Math.min(items.length, Number(params.get("shown")) || 120));
+    updatePriceUI();
+    render();
+  }
 
   const getResults = () => {
     const query = searchInput.value.trim().toLowerCase();
@@ -110,7 +133,7 @@
     const shown = results.slice(0, visibleCount);
     const categoryName = selectedCategory === "all" ? "all sections" : categoryMap.get(selectedCategory)?.name;
     resultCount.innerHTML = `<strong>${results.length.toLocaleString()}</strong> ${results.length === 1 ? "item" : "items"} in ${escapeHtml(categoryName)}`;
-    clearButton.hidden = selectedCategory === "all" && !searchInput.value && !isPriceFiltered();
+    clearButton.hidden = selectedCategory === "all" && !searchInput.value && !isPriceFiltered() && sortSelect.value === "menu";
     emptyState.hidden = results.length !== 0;
     loadMore.hidden = shown.length >= results.length;
     loadMore.textContent = `Show more items · ${Math.min(120, results.length - shown.length).toLocaleString()} next`;
@@ -128,12 +151,22 @@
     }).join("");
   };
 
-  let searchTimer;
+  let searchTimer, searching = false, draggingPrice = false;
+  const applyFilter = (replace = false) => {
+    visibleCount = 120;
+    writeView(replace);
+    render();
+  };
   searchInput.addEventListener("input", () => {
     window.clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(() => { visibleCount = 120; render(); }, 40);
+    visibleCount = 120;
+    writeView(searching);
+    searching = true;
+    searchTimer = window.setTimeout(render, 40);
   });
-  sortSelect.addEventListener("change", () => { visibleCount = 120; render(); });
+  searchInput.addEventListener("blur", () => { searching = false; });
+  categorySelect.addEventListener("change", () => { selectedCategory = categorySelect.value; applyFilter(); });
+  sortSelect.addEventListener("change", () => applyFilter());
   priceToggle.addEventListener("click", () => {
     pricePopover.hidden = !pricePopover.hidden;
     priceToggle.setAttribute("aria-expanded", String(!pricePopover.hidden));
@@ -142,21 +175,21 @@
     minPriceInput.value = absoluteMinPrice;
     maxPriceInput.value = absoluteMaxPrice;
     updatePriceUI();
-    visibleCount = 120;
-    render();
+    applyFilter();
   });
   minPriceInput.addEventListener("input", () => {
     if (Number(minPriceInput.value) > Number(maxPriceInput.value)) minPriceInput.value = maxPriceInput.value;
     updatePriceUI();
-    visibleCount = 120;
-    render();
+    applyFilter(draggingPrice);
+    draggingPrice = true;
   });
   maxPriceInput.addEventListener("input", () => {
     if (Number(maxPriceInput.value) < Number(minPriceInput.value)) maxPriceInput.value = minPriceInput.value;
     updatePriceUI();
-    visibleCount = 120;
-    render();
+    applyFilter(draggingPrice);
+    draggingPrice = true;
   });
+  [minPriceInput,maxPriceInput].forEach(input => input.addEventListener("change", () => { draggingPrice = false; }));
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".price-filter") && !pricePopover.hidden) {
       pricePopover.hidden = true;
@@ -168,13 +201,15 @@
     minPriceInput.value = absoluteMinPrice;
     maxPriceInput.value = absoluteMaxPrice;
     selectedCategory = "all";
-    visibleCount = 120;
-    categoryNav.querySelectorAll("button").forEach((button) => button.classList.toggle("active", button.dataset.category === "all"));
+    categorySelect.value = "all";
+    categoryPicker.sync();
+    sortSelect.value = "menu";
+    sortPicker.sync();
     updatePriceUI();
-    render();
+    applyFilter();
     searchInput.focus();
   });
-  loadMore.addEventListener("click", () => { visibleCount += 120; render(); });
+  loadMore.addEventListener("click", () => { visibleCount += 120; writeView(); render(); });
   document.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
@@ -188,14 +223,13 @@
       } else if (document.activeElement === searchInput) {
         searchInput.value = "";
         searchInput.blur();
-        visibleCount = 120;
-        render();
+        applyFilter();
       }
     }
   });
 
   document.querySelector("#itemTotal").textContent = items.length.toLocaleString();
   document.querySelector("#categoryTotal").textContent = data.categories.length.toLocaleString();
-  updatePriceUI();
-  render();
+  window.addEventListener("popstate", () => { searching = draggingPrice = false; restoreView(); });
+  restoreView();
 })();

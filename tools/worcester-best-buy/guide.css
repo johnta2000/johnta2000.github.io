@@ -1,6 +1,7 @@
+@import url("/assets/css/site-design.css?v=white-cobalt-1");
 @font-face{font-family:Nunito;src:url("../jsx/nunito-latin.woff2") format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"DM Serif Text";src:url("https://fonts.gstatic.com/s/dmseriftext/v13/rnCu-xZa_krGokauCeNq1wWyWfSFXVAKArc.woff2") format("woff2");font-weight:400;font-display:swap}
-:root{--ink:#182d26;--green:#164c3b;--deep:#173e33;--muted:#51645b;--line:#d6dfd5;--paper:#fafbf7;--lime:#d9efa2;--soft:#eef4e9;--serif:"DM Serif Text",Georgia,serif;font-family:Nunito,system-ui,sans-serif;font-weight:600;color:var(--ink);background:var(--paper);font-synthesis:none}
+:root{--ink:var(--site-ink);--green:var(--site-cobalt);--deep:var(--site-cobalt-hover);--muted:var(--site-muted);--line:var(--site-line);--paper:var(--site-white);--lime:var(--site-wash);--soft:var(--site-panel);--serif:var(--site-font);font-family:var(--site-font);font-weight:600;color:var(--ink);background:var(--paper);font-synthesis:none}
 *{box-sizing:border-box}
 body{margin:0;font-size:16px;line-height:1.45}
 a{color:var(--green)}button,input{font:inherit}button,a,input{-webkit-tap-highlight-color:transparent}

@@ -185,9 +185,19 @@
     const watches = id ? data.watches.filter(watch => watch.id === id) : data.watches;
     const dateCount = watches.reduce((n, w) => n + w.targets.filter(t => t.date.length === 10).length, 0);
     $('watches').replaceChildren(...watches.map(watch => card(watch, data.scheduleSyncedAt, Boolean(id))));
+    const navigation = $('watch-navigation');
+    const all = link('All watches', './');
+    if (!id) all.setAttribute('aria-current', 'page');
+    navigation.replaceChildren(all, ...data.watches.map(watch => {
+      const item = link(watch.restaurant, '?watch=' + encodeURIComponent(watch.id));
+      const dates = watch.targets.filter(target => target.date.length === 10).map(target => dayLabel(target.date));
+      if (dates.length) item.append(el('small', dates.join(' · ')));
+      if (watch.id === id) item.setAttribute('aria-current', 'page');
+      return item;
+    }));
+    navigation.hidden = !data.watches.length;
     $('summary').textContent = watches.length + (watches.length === 1 ? ' restaurant' : ' restaurants') + ' · ' +
       dateCount + (dateCount === 1 ? ' dinner date' : ' dinner dates');
-    $('all').hidden = !id;
     $('notice').textContent = !watches.length ? (id ? 'This watch could not be found.' : 'No dining watches yet.') :
       'All times are Pacific.' + (data.scheduleSyncedAt ? ' Schedules last synced ' + stamp(data.scheduleSyncedAt) + '.' : '');
     $('gate').hidden = true;
@@ -199,6 +209,7 @@
     loadedAt = 0;
     $('dashboard').hidden = $('summary').hidden = $('refresh').hidden = true;
     $('watches').replaceChildren();
+    $('watch-navigation').replaceChildren();
     $('notice').textContent = $('summary').textContent = '';
     $('gate').hidden = false;
     $('message').textContent = message;

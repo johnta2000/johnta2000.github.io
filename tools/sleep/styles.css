@@ -1,16 +1,17 @@
+@import url("/assets/css/site-design.css?v=white-cobalt-1");
 :root {
-  --ink: #243b36;
-  --muted: #6c7976;
-  --paper: #f6f8f7;
+  --ink: var(--site-ink);
+  --muted: var(--site-muted);
+  --paper: var(--site-white);
   --card: #fff;
-  --line: #e5ebe8;
-  --green: #2e715b;
-  --lime: #dcebdd;
+  --line: var(--site-line);
+  --green: var(--site-cobalt);
+  --lime: var(--site-wash);
   --aqua: #8ab9ab;
   --blue: #729b8c;
   --orange: #df9876;
   --shadow: 0 12px 40px #203b3610;
-  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans: var(--site-font);
   --serif: var(--sans);
 }
 * {
@@ -1995,7 +1996,7 @@ footer {
 .standings-rows { margin: 18px 0; }
 .standing-row { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-bottom: 1px solid var(--line, #e4eae5); }
 .standing-row:last-child { border-bottom: 0; }
-.standing-leader { background: #eef4ef; border-radius: 12px; }
+.standing-leader { background: var(--site-panel); border-radius: 12px; }
 .standing-rank { width: 24px; font-size: 20px; font-weight: 700; color: #6d7c75; }
 .standing-leader .standing-rank { color: #397967; }
 .standing-name { flex: 1; font-weight: 600; }
@@ -2041,7 +2042,7 @@ footer {
 .comparison-readout i,.comparison-value i {width:7px;height:7px;border-radius:50%;background:var(--source-color);flex:none}
 .comparison-plot {position:relative;touch-action:pan-y}
 .comparison-plot svg {display:block;width:100%;overflow:visible}
-.comparison-plot svg text {font:11px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#69737d;font-variant-numeric:tabular-nums}
+.comparison-plot svg text {font:11px var(--site-font);fill:#69737d;font-variant-numeric:tabular-nums}
 .comparison-grid {stroke:#e7ebed;stroke-width:1}
 .comparison-guide {stroke:#6a7874;stroke-width:1;stroke-dasharray:3 4}
 .comparison-hit {cursor:crosshair}

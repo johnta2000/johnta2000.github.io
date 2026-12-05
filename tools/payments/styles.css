@@ -1,7 +1,8 @@
-:root { color-scheme: light; --ink:#24332b; --muted:#67746b; --green:#276347; --line:#dde4dc; --paper:#f7f8f5; }
+@import url("/assets/css/site-design.css?v=white-cobalt-1");
+:root { color-scheme: light; --ink:var(--site-ink); --muted:var(--site-muted); --green:var(--site-cobalt); --line:var(--site-line); --paper:var(--site-white); }
 * { box-sizing:border-box; }
 [hidden] { display:none!important; }
-body { margin:0; background:var(--paper); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:16px; line-height:1.5; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--site-font); font-size:16px; line-height:1.5; }
 main { max-width:1360px; margin:auto; padding:20px 32px max(28px,env(safe-area-inset-bottom)); }
 nav { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin-bottom:16px; }
 a { color:var(--muted); text-decoration:none; }
@@ -56,7 +57,7 @@ input[type=checkbox] { accent-color:var(--green); width:19px; height:19px; flex-
 .account .meta { color:var(--muted); font-size:13px; margin:4px 0 0; overflow-wrap:anywhere; }
 .account-actions { display:flex; align-items:center; gap:6px; }
 .quick-paid { display:flex; align-items:center; justify-content:flex-start; gap:8px; color:var(--muted); font-weight:500; min-width:108px; padding:8px 10px; }
-.quick-paid[aria-pressed=true] { background:#e6f0e0; border-color:#d6e6d0; color:#276347; }
+.quick-paid[aria-pressed=true] { background:#e6f0e0; border-color:#d6e6d0; color:var(--site-cobalt); }
 .quick-paid.status-scheduled { background:#fff7e6; border-color:#eeddb9; color:#855f10; }
 .quick-paid .status-badge { font:inherit; margin:0; padding:0; background:transparent; color:inherit; white-space:nowrap; }
 .check-box { display:flex; align-items:center; justify-content:center; width:17px; height:17px; flex-shrink:0; border:1px solid #abb7ab; border-radius:4px; font-size:12px; }
@@ -65,7 +66,7 @@ input[type=checkbox] { accent-color:var(--green); width:19px; height:19px; flex-
 .details-button { width:44px; padding:8px; font-size:21px; }
 .status-badge { font-size:12px; padding:3px 8px; border-radius:5px; background:#f0f1ef; display:inline-block; margin-top:10px; }
 .status-badge.scheduled { background:#fff0d1; color:#855f10; }
-.status-badge.paid,.status-badge.nothing_due { background:#dfeadb; color:#315d3c; }
+.status-badge.paid,.status-badge.nothing_due { background:var(--site-wash); color:var(--site-cobalt); }
 .account-note { grid-column:1/-1; margin:0; font-size:13px; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
 .empty { padding:28px 20px; border:1px dashed var(--line); border-radius:12px; text-align:center; color:var(--muted); }
 .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:24px 0; }

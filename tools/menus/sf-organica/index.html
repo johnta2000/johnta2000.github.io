@@ -4,10 +4,11 @@
   <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="menus-sf-organica"></script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#143d2b" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Search all currently available items at SF Organica in San Francisco." />
     <title>SF Organica Menu — Fast Search</title>
-    <link rel="stylesheet" href="./styles.css?v=5" />
+    <link rel="stylesheet" href="/assets/css/searchable-select.css" />
+    <link rel="stylesheet" href="./styles.css?v=white-cobalt-1" />
   </head>
   <body>
     <header class="topbar">
@@ -45,12 +46,13 @@
             <input id="searchInput" type="search" autocomplete="off" placeholder="Search 4,254 items — try “turkey”, “mango”, or “oat milk”" />
             <kbd>⌘ K</kbd>
           </label>
-          <select id="sortSelect" aria-label="Sort menu items">
+          <label class="menu-picker"><span>Category</span><select id="categorySelect" aria-label="Category"></select></label>
+          <label class="menu-picker"><span>Sort by</span><select id="sortSelect" aria-label="Sort menu items">
             <option value="menu">Menu order</option>
             <option value="az">Name: A–Z</option>
             <option value="price-low">Cheapest first</option>
             <option value="price-high">Most expensive first</option>
-          </select>
+          </select></label>
           <div class="price-filter">
             <button id="priceToggle" class="price-toggle" type="button" aria-expanded="false" aria-controls="pricePopover"><span aria-hidden="true">$</span> Price <b id="priceSummary"></b></button>
             <div id="pricePopover" class="price-popover" hidden>
@@ -67,8 +69,6 @@
             </div>
           </div>
         </div>
-
-        <nav id="categoryNav" class="category-nav" aria-label="Menu sections"></nav>
 
         <div class="results-bar" aria-live="polite">
           <p id="resultCount">Loading menu…</p>
@@ -88,6 +88,7 @@
 
     <footer><a href="../">← All menus</a><span>Independent menu index · Not affiliated with SF Organica or Clover</span></footer>
     <script src="./menu-data.js?v=3"></script>
-    <script src="./app.js?v=5"></script>
+    <script src="/assets/js/searchable-select.js"></script>
+    <script src="./app.js?v=white-cobalt-1"></script>
   </body>
 </html>

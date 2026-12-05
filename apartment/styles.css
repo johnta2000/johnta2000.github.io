@@ -1,19 +1,16 @@
+@import url("/assets/css/site-design.css?v=white-cobalt-1");
 :root {
   color-scheme: light;
-  --paper: #f5f3ee;
+  --paper: var(--site-white);
   --surface: #fff;
-  --ink: #223c34;
-  --muted: #65716b;
-  --line: #dce1d9;
-  --green: #264e40;
-  --soft: #e9eee5;
+  --ink: var(--site-ink);
+  --muted: var(--site-muted);
+  --line: var(--site-line);
+  --green: var(--site-cobalt);
+  --soft: var(--site-wash);
   --red: #a52c29;
   font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+    var(--site-font);
   color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
@@ -431,12 +428,7 @@ a {
 .step.has-code h3 {
   margin: 0;
 }
-.copy.code-copy {
-  background: transparent;
-  gap: 8px;
-  padding: 10px;
-}
-.code-copy code {
+.lockbox-code {
   font:
     600 18px ui-monospace,
     SFMono-Regular,
@@ -506,8 +498,7 @@ a {
 .copy svg {
   opacity: 0.65;
 }
-.copy:hover,
-.copy.code-copy:hover {
+.copy:hover {
   background: var(--soft);
 }
 .copy:hover svg,
