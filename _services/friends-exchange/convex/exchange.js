@@ -126,10 +126,13 @@ export const board = query({
     };
   },
 });
-function listing(d) {
+function listing(d, originalDeadline = "") {
   const type = clean(d.type),
     expires = day(d.expires, true);
-  if (!["offer", "request"].includes(type) || (expires && expires < today()))
+  if (
+    !["offer", "request"].includes(type) ||
+    (expires && expires !== originalDeadline && expires < today())
+  )
     fail("Check the post type and deadline.");
   return {
     type,
@@ -137,7 +140,6 @@ function listing(d) {
     title: clean(d.title, 100),
     terms: clean(d.terms || "", 120, false),
     details: clean(d.details || "", 1000, false),
-    state: "Open",
   };
 }
 async function change(ctx, me, op, d) {
@@ -191,9 +193,21 @@ async function change(ctx, me, op, d) {
     }
     return await ctx.db.insert("posts", {
       ...fields,
+      state: "Open",
       person,
       creator: me._id,
     });
+  }
+  if (op === "editPost") {
+    const p = await record(ctx, "posts", d.post);
+    if (p.plan || (p.person !== me._id && !me.admin))
+      fail("Only the listing owner or organizer can edit this post.");
+    const { type, ...fields } = listing({ ...p, ...d, type: p.type }, p.expires);
+    const changes = Object.fromEntries(
+      Object.entries(fields).filter(([field]) => Object.hasOwn(d, field)),
+    );
+    await ctx.db.patch(p._id, changes);
+    return p._id;
   }
   if (op === "reply" || op === "close") {
     const p = await record(ctx, "posts", d.post);
@@ -247,6 +261,7 @@ export const importGuestSample = internalMutation({
     });
     return await ctx.db.insert("posts", {
       ...listing({ ...d, type: "offer" }),
+      state: "Open",
       person,
       sample: true,
     });

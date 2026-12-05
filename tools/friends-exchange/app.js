@@ -88,7 +88,8 @@
           [p.title, p.terms, p.details, p.seller, p.expires].join(" ").toLowerCase().includes(w),
         ),
     );
-    const html = matches
+    const html =
+      matches
         .map((p) =>
           row(
             "post/" + p._id,
@@ -127,12 +128,22 @@
         ? h("My posts & replies", "Listings you’ve posted or replied to, including past listings.")
         : past
           ? h("Past listings", "Listings that have closed or expired.")
-          : q.closed === "1" ? h("All listings") : '<h1 class="board-title">Exchange board</h1>') +
+          : q.closed === "1"
+            ? h("All listings")
+            : '<h1 class="board-title">Exchange board</h1>') +
       `<section class="board-results" aria-label="Listings"><div class="toolbar board-filters" role="search" aria-label="Filter listings">
         <div><label for="search">Search</label><input id="search" type="search" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div>
         <div><label for="listing-type" id="listing-type-label">Listing type</label><select id="listing-type" aria-labelledby="listing-type-label">
-          ${[["", "All listings"], ["offer", "Offers"], ["request", "Requests"]].map(([value, label]) =>
-            `<option value="${value}"${(q.type || "") === value ? " selected" : ""}>${label}</option>`).join("")}
+          ${[
+            ["", "All listings"],
+            ["offer", "Offers"],
+            ["request", "Requests"],
+          ]
+            .map(
+              ([value, label]) =>
+                `<option value="${value}"${(q.type || "") === value ? " selected" : ""}>${label}</option>`,
+            )
+            .join("")}
         </select></div>
       </div><div class="board-tools">
         <div><span id="listing-count" role="status">${results.count} ${results.count === 1 ? "listing" : "listings"}</span>
@@ -153,14 +164,17 @@
       }
       const results = boardRows(next);
       $("list").innerHTML = results.html;
-      $("listing-count").textContent = results.count + (results.count === 1 ? " listing" : " listings");
+      $("listing-count").textContent =
+        results.count + (results.count === 1 ? " listing" : " listings");
       $("clear-listings").hidden = !next.q && !next.type;
     }
     $("search").oninput = () => {
       applyFilters(searching);
       searching = true;
     };
-    $("search").onblur = () => { searching = false; };
+    $("search").onblur = () => {
+      searching = false;
+    };
     type.onchange = () => applyFilters(false);
     $("clear-listings").onclick = (event) => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -205,7 +219,7 @@
           ["Deadline", p.expires ? date(p.expires) : "Unspecified"],
           ["Contact", p.contact],
         ],
-      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
+      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed ? edit("editPost", { ...q, post: p._id }, "Edit listing") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
     );
   }
@@ -295,6 +309,8 @@
   function editor(op, q) {
     const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
+    const editingPost = op === "editPost";
+    const listingAction = editingPost || op === "reply" || op === "close";
     const fixed = {},
       fields = [];
     let title = "",
@@ -304,12 +320,21 @@
       cta = "Save";
     const field = (name, label, type = "text", value = "", required = true, options = []) =>
       fields.push({ name, label, type, value, required, options });
-    if (op === "post") {
-      fixed.type = q.type === "request" ? "request" : "offer";
-      const offer = fixed.type === "offer";
-      title = offer ? "Offer something" : "Ask for something";
-      cta = offer ? "Post offer" : "Post request";
-      if (data.me.admin)
+    if (listingAction) {
+      if (!listing) return unavailable();
+      const { post: listingId, ...boardQuery } = q;
+      parent = hash("post/" + listingId, boardQuery);
+      target = () => parent;
+      fixed.post = listing._id;
+    }
+    if (op === "post" || editingPost) {
+      if (editingPost && !listing.managed) return unavailable();
+      const existing = editingPost ? listing : {};
+      const offer = (editingPost ? existing.type : q.type) !== "request";
+      if (!editingPost) fixed.type = offer ? "offer" : "request";
+      title = editingPost ? "Edit listing" : offer ? "Offer something" : "Ask for something";
+      cta = editingPost ? "Save changes" : offer ? "Post offer" : "Post request";
+      if (data.me.admin && !editingPost)
         field(
           "person",
           "Listed for",
@@ -318,10 +343,15 @@
           true,
           data.people.map((m) => [m.id, m.name + (m.state === "guest" ? " · guest" : "")]),
         );
-      field("title", offer ? "What are you offering?" : "What do you need?");
-      field("terms", offer ? "Price or terms" : "Budget or terms", "text", "", false);
-      field("expires", offer ? "Expiration date" : "Needed by", "date", "", false);
-      field("details", "Details", "textarea", "", false);
+      field(
+        "title",
+        editingPost ? "Title" : offer ? "What are you offering?" : "What do you need?",
+        "text",
+        existing.title,
+      );
+      field("terms", offer ? "Price or terms" : "Budget or terms", "text", existing.terms, false);
+      field("expires", offer ? "Expiration date" : "Needed by", "date", existing.expires, false);
+      field("details", "Details", "textarea", existing.details, false);
       hint = "Leave the date blank for no deadline. Only invited Exchange members see the listing.";
     } else if (op === "invite" || op === "guest") {
       if (!data.me.admin || (q.person && (!guest || guest.state !== "guest"))) return unavailable();
@@ -354,23 +384,17 @@
       field("name", "Name shown to friends", "text", data.me.name);
     } else if (op === "reply" || op === "close") {
       if (
-        !listing ||
         state(listing) !== "Open" ||
         (op === "close" && !listing.managed) ||
         (op === "reply" && listing.person === data.me.id)
       )
         return unavailable();
-      fixed.post = listing._id;
       title = op === "close" ? "Close listing" : "Reply to " + listing.contact;
       hint = listing.title;
       cta = op === "close" ? "Close listing" : "Send private reply";
       if (op === "reply") field("message", "Your offer or message", "textarea");
-      const { post: listingId, ...boardQuery } = q;
-      parent = hash("post/" + listingId, boardQuery);
-      target = () => parent;
     } else return unavailable();
-    const draftUrl =
-      op === "reply" || op === "close" ? hash("edit/" + op, { post: q.post }) : location.hash;
+    const draftUrl = listingAction ? hash("edit/" + op, { post: q.post }) : location.hash;
     const key = "exchange:draft:" + data.me.id + ":" + draftUrl;
     let draft = mem.get(key);
     if (!draft) {
@@ -379,6 +403,9 @@
       } catch {}
     }
     if (!draft) draft = { key: crypto.randomUUID(), values: {} };
+    if (editingPost && !draft.original) {
+      draft.original = Object.fromEntries(fields.map(({ name, value }) => [name, value]));
+    }
     mem.set(key, draft);
     const inputs = fields
       .map((f) => {
@@ -391,7 +418,7 @@
         else if (f.type === "textarea")
           input = `<textarea ${attrs} maxlength="1000">${esc(value)}</textarea>`;
         else
-          input = `<input ${attrs} type="${f.type}" ${f.name === "expires" ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
+          input = `<input ${attrs} type="${f.type}" ${f.name === "expires" && !editingPost ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
         return `<div><label for="f-${name}">${esc(f.label)}${f.required ? "" : " <small>(optional)</small>"}</label>${input}</div>`;
       })
       .join("");
@@ -428,10 +455,17 @@
       button.textContent = "Saving…";
       let saved = false;
       try {
+        const values = editingPost
+          ? Object.fromEntries(
+              Object.entries(draft.values).filter(
+                ([field, value]) => value !== draft.original[field],
+              ),
+            )
+          : draft.values;
         const result = await rpc(s, "mutation", "save", {
           op,
           key: draft.key,
-          data: { ...draft.values, ...fixed },
+          data: { ...values, ...fixed },
         });
         if (gen !== serial) return;
         saved = true;
@@ -448,7 +482,9 @@
             ? "Posted to the board."
             : op === "invite"
               ? "Invitation authorized. Share this page with your friend."
-              : "Saved.";
+              : editingPost
+                ? "Listing updated."
+                : "Saved.";
         const dest = target(result);
         if (dest === location.hash) draw();
         else location.hash = dest;
