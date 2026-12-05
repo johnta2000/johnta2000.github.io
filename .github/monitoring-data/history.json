@@ -3,6 +3,47 @@
   "maxRuns": 336,
   "runs": [
     {
+      "id": "2026-12-05T10:48:45.499Z",
+      "monitorId": "paze-directory",
+      "timestamp": "2026-12-05T10:48:45.499Z",
+      "status": "success",
+      "changed": false,
+      "initialized": false,
+      "confirmed": true,
+      "durationMs": 1770,
+      "count": 35,
+      "previousCount": 35,
+      "pagination": {
+        "complete": true,
+        "pagesFetched": 3,
+        "pageCounts": [
+          12,
+          12,
+          11
+        ],
+        "finalPage": 2
+      },
+      "diff": {
+        "added": [],
+        "removed": [],
+        "renamed": []
+      },
+      "cache": {
+        "runId": "1796467725499",
+        "requestCount": 3,
+        "crawlIds": [
+          "primary"
+        ],
+        "requestIds": [
+          "1796467725504001",
+          "1796467726084002",
+          "1796467726730003"
+        ]
+      },
+      "summary": "No merchant changes across 3 pages.",
+      "error": null
+    },
+    {
       "id": "2026-12-05T01:51:43.036Z",
       "monitorId": "paze-directory",
       "timestamp": "2026-12-05T01:51:43.036Z",
@@ -13762,47 +13803,6 @@
           "1789458505484001",
           "1789458506176002",
           "1789458506637003"
-        ]
-      },
-      "summary": "No merchant changes across 3 pages.",
-      "error": null
-    },
-    {
-      "id": "2026-09-15T01:31:13.814Z",
-      "monitorId": "paze-directory",
-      "timestamp": "2026-09-15T01:31:13.814Z",
-      "status": "success",
-      "changed": false,
-      "initialized": false,
-      "confirmed": true,
-      "durationMs": 1996,
-      "count": 34,
-      "previousCount": 34,
-      "pagination": {
-        "complete": true,
-        "pagesFetched": 3,
-        "pageCounts": [
-          12,
-          12,
-          10
-        ],
-        "finalPage": 2
-      },
-      "diff": {
-        "added": [],
-        "removed": [],
-        "renamed": []
-      },
-      "cache": {
-        "runId": "1789435873814",
-        "requestCount": 3,
-        "crawlIds": [
-          "primary"
-        ],
-        "requestIds": [
-          "1789435873816001",
-          "1789435874559002",
-          "1789435875212003"
         ]
       },
       "summary": "No merchant changes across 3 pages.",
