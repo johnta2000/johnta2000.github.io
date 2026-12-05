@@ -164,12 +164,17 @@ p {
 .panel {
   padding: 1.1rem;
 }
-.toolbar,
-.padded {
+.toolbar {
   padding: 0.8rem 1rem;
 }
 .toolbar {
   justify-content: space-between;
+}
+.board-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
 }
 .toolbar input {
   max-width: 24rem;

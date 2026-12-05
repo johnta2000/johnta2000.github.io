@@ -66,13 +66,25 @@
   function state(p) {
     return p.state === "Open" && p.expires && p.expires < today() ? "Expired" : p.state;
   }
+  function isMyListing(p) {
+    return (
+      p.person === data.me.id ||
+      p.creator === data.me.id ||
+      p.replies.some((reply) => reply.person === data.me.id)
+    );
+  }
   function boardRows(q) {
     const words = (q.q || "").toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const mine = q.scope === "mine",
+      past = q.scope === "past";
     const matches = data.posts.filter(
       (p) =>
         (!q.type || p.type === q.type) &&
-        (q.scope !== "mine" || p.person === data.me.id || p.replies.length > 0) &&
-        (q.closed === "1" || state(p) === "Open") &&
+        (mine
+          ? isMyListing(p)
+          : past
+            ? state(p) !== "Open"
+            : q.closed === "1" || state(p) === "Open") &&
         words.every((w) =>
           [p.title, p.terms, p.details, p.seller, p.expires].join(" ").toLowerCase().includes(w),
         ),
@@ -96,12 +108,26 @@
           ),
         )
         .join("") ||
-      summary(words.length ? "No listings match your search." : "No listings here yet.")
+      summary(
+        words.length || q.type
+          ? "No listings match these filters."
+          : mine
+            ? "You haven’t posted or replied to a listing yet."
+            : past
+              ? "No closed or expired listings yet."
+              : "No open listings yet.",
+      )
     );
   }
   function board(q) {
+    const mine = q.scope === "mine",
+      past = q.scope === "past";
     main.innerHTML =
-      h("Exchange board") +
+      (mine
+        ? h("My posts & replies", "Listings you’ve posted or replied to, including past listings.")
+        : past
+          ? h("Past listings", "Listings that have closed or expired.")
+          : h(q.closed === "1" ? "All listings" : "Exchange board")) +
       `<section class="sheet"><div class="toolbar">${tabs(
         "board",
         q,
@@ -111,14 +137,17 @@
           ["request", "Requests"],
         ],
         "type",
-      )}<input id="search" type="search" aria-label="Search the board" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div><div class="padded links">${link("board", { ...q, scope: q.scope === "mine" ? "" : "mine" }, q.scope === "mine" ? "Show everyone’s activity" : "My activity")}${link("board", { ...q, closed: q.closed === "1" ? "" : "1" }, q.closed === "1" ? "Show open only" : "Include closed listings")}</div><div id="list">${boardRows(q)}</div></section>`;
+      )}<input id="search" type="search" aria-label="Search listings" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div><div id="list">${boardRows(q)}</div></section>` +
+      (mine
+        ? ""
+        : `<div class="board-footer">${past || q.closed === "1" ? link("board", {}, "Back to open listings", "back") : link("board", { scope: "past" }, "Past listings", "back")}</div>`);
     let searching = false;
     $("search").oninput = (e) => {
       const next = { ...q, q: e.target.value };
       history[searching ? "replaceState" : "pushState"](null, "", hash("board", next));
       searching = true;
       $("list").innerHTML = boardRows(next);
-      main.querySelectorAll(".toolbar a,.padded a").forEach((a) => {
+      main.querySelectorAll(".toolbar a").forEach((a) => {
         const url = new URL(a.href),
           query = new URLSearchParams(url.hash.split("?")[1] || "");
         if (next.q) query.set("q", next.q);
@@ -164,7 +193,7 @@
           ["Deadline", p.expires ? date(p.expires) : "Unspecified"],
           ["Contact", p.contact],
         ],
-      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed && state(p) === "Open" ? edit("close", { post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
+      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
     );
   }
@@ -191,7 +220,7 @@
       ].includes(id) ||
         (id === "post" && q.plan));
     if (view === "activity" || ["plans", "plan", "statement"].includes(view) || pastEditor) {
-      q = view === "activity" ? { scope: "mine", closed: "1" } : {};
+      q = view === "activity" ? { ...q, scope: "mine" } : {};
       view = "board";
       id = undefined;
       history.replaceState(null, "", hash(view, q));
@@ -202,14 +231,21 @@
       dialog.close();
       opened = "";
     }
+    const currentNav =
+      view === "board" || view === "post"
+        ? q.scope === "mine"
+          ? "board?scope=mine"
+          : "board"
+        : [view, id].filter(Boolean).join("/");
     $("nav").innerHTML = [
       ["board", "Board"],
+      ["board?scope=mine", "My posts & replies"],
       ...(data.me.admin ? [["members", "Members"]] : []),
       ["edit/post", "＋ Add to board"],
     ]
       .map(
         ([to, name]) =>
-          `<a href="#${to}"${to === view || to === view + "/" + id ? ' aria-current="page"' : ""}>${name}</a>`,
+          `<a href="#${to}"${to === currentNav ? ' aria-current="page"' : ""}>${esc(name)}</a>`,
       )
       .join("");
     $("nav").hidden = false;
@@ -316,10 +352,13 @@
       hint = listing.title;
       cta = op === "close" ? "Close listing" : "Send private reply";
       if (op === "reply") field("message", "Your offer or message", "textarea");
-      parent = hash("post/" + listing._id);
+      const { post: listingId, ...boardQuery } = q;
+      parent = hash("post/" + listingId, boardQuery);
       target = () => parent;
     } else return unavailable();
-    const key = "exchange:draft:" + data.me.id + ":" + location.hash;
+    const draftUrl =
+      op === "reply" || op === "close" ? hash("edit/" + op, { post: q.post }) : location.hash;
+    const key = "exchange:draft:" + data.me.id + ":" + draftUrl;
     let draft = mem.get(key);
     if (!draft) {
       try {
@@ -575,6 +614,7 @@
       e.shiftKey ||
       e.altKey ||
       !a ||
+      a.getAttribute("aria-haspopup") !== "dialog" ||
       !(a.getAttribute("href") || "").startsWith("#post/") ||
       dialog.contains(a)
     )
