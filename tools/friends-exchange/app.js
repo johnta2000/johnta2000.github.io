@@ -4,6 +4,10 @@
     $ = (id) => document.getElementById(id),
     main = $("content"),
     dialog = $("detail"),
+    auth = $("exchange-auth"),
+    authMode = new URLSearchParams(location.search).get("auth"),
+    isAuthPage = authMode === "sign-in" || authMode === "sign-up",
+    authDestinationKey = "exchange:sign-in-destination",
     esc = (v) =>
       String(v ?? "").replace(
         /[&<>"']/g,
@@ -448,27 +452,53 @@
     main.replaceChildren();
     mem.clear();
   }
+  function authUrl(mode) {
+    return location.pathname + "?auth=" + mode;
+  }
+  function destination() {
+    const current = location.hash;
+    // Clerk uses the fragment for its own verification steps on the auth view.
+    if (!isAuthPage) return current || "#board";
+    try {
+      const saved = sessionStorage.getItem(authDestinationKey);
+      if (saved?.startsWith("#")) return saved;
+    } catch {}
+    return "#board";
+  }
   function showGate(message, signed = false) {
     main.innerHTML =
       h(
         "Friends Exchange",
         "An invite-only board for friends to share offers and ask for deals or referrals.",
       ) +
-      `<section class="panel"><p>${esc(message)}</p><div class="actions">${signed ? "" : '<button id="sign" class="primary">Sign in</button><button id="signup">Create account</button>'}<button id="retry">Try again</button></div></section>`;
+      `<section class="panel"><p>${esc(message)}</p><div class="actions">${signed ? "" : `<a class="button primary" data-auth href="${authUrl("sign-in")}">Sign in</a><a class="button" data-auth href="${authUrl("sign-up")}">Create account</a>`}<button id="retry">Try again</button></div></section>`;
     $("retry").onclick = () => location.reload();
-    for (const [id, method] of [
-      ["sign", "openSignIn"],
-      ["signup", "openSignUp"],
-    ])
-      if ($(id))
-        $(id).onclick = () => {
-          const url = location.href;
-          window.Clerk[method]({
-            forceRedirectUrl: url,
-            signUpForceRedirectUrl: url,
-            signInForceRedirectUrl: url,
-          });
-        };
+    main.querySelectorAll("[data-auth]").forEach((link) => {
+      link.onclick = () => {
+        try {
+          sessionStorage.setItem(authDestinationKey, destination());
+        } catch {}
+      };
+    });
+  }
+  function showAuth() {
+    const signUp = authMode === "sign-up",
+      returnUrl = location.origin + location.pathname + destination(),
+      options = {
+        routing: "hash",
+        signInUrl: authUrl("sign-in"),
+        signUpUrl: authUrl("sign-up"),
+        forceRedirectUrl: returnUrl,
+        signUpForceRedirectUrl: returnUrl,
+        signInForceRedirectUrl: returnUrl,
+      };
+    main.innerHTML =
+      h("Friends Exchange", "Use the email John invited.") +
+      `<a class="back" href="${esc(returnUrl)}">Back to the Exchange</a>`;
+    $("brand").href = returnUrl;
+    auth.hidden = false;
+    if (signUp) window.Clerk.mountSignUp(auth, options);
+    else window.Clerk.mountSignIn(auth, options);
   }
   async function onSession(s) {
     if (ready && s?.id === session?.id) return;
@@ -478,9 +508,17 @@
     reset();
     $("account").hidden = !s;
     if (!s) {
-      showGate("Sign in with the email John invited.");
+      if (isAuthPage) showAuth();
+      else showGate("Sign in with the email John invited.");
       return;
     }
+    if (isAuthPage) {
+      location.replace(location.pathname + destination());
+      return;
+    }
+    try {
+      sessionStorage.removeItem(authDestinationKey);
+    } catch {}
     main.innerHTML = h("Friends Exchange", "Checking your invitation…");
     try {
       await rpc(s, "mutation", "enter", {});
@@ -517,13 +555,16 @@
     const prior = session;
     await onSession(null);
     try {
-      await window.Clerk.signOut();
+      await window.Clerk.signOut({ redirectUrl: location.origin + location.pathname });
     } catch {
       await onSession(prior);
     }
   };
   window.addEventListener("hashchange", draw);
   window.addEventListener("focus", refresh);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && (isAuthPage || !session)) location.reload();
+  });
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a");
     if (
@@ -573,7 +614,11 @@
       for (let i = 0; i < 200 && (!window.Clerk || !window.__internal_ClerkUICtor); i++)
         await new Promise((r) => setTimeout(r, 100));
       if (!window.Clerk || !window.__internal_ClerkUICtor) throw Error();
-      await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+      await window.Clerk.load({
+        ui: { ClerkUI: window.__internal_ClerkUICtor },
+        signInUrl: authUrl("sign-in"),
+        signUpUrl: authUrl("sign-up"),
+      });
       window.Clerk.addListener(({ session: s }) => onSession(s));
       await onSession(window.Clerk.session);
     } catch {
