@@ -72,7 +72,10 @@ for(const browserType of [chromium,webkit])test(`${browserType.name()}: Jevin, l
   await page.reload();await page.locator('.row').first().waitFor();
   assert.equal(await page.locator('#parents-total').textContent(),'$143.21');
   assert.equal(await page.locator('#jevin-total').textContent(),'$0.00');
+  const fills=await page.locator('.summary-card').evaluateAll(cards=>cards.map(card=>getComputedStyle(card).backgroundColor));
+  assert.deepEqual(fills,['rgb(238, 232, 248)','rgb(227, 235, 255)','rgb(228, 242, 242)','rgb(238, 240, 244)','rgb(248, 241, 223)']);
   assert.equal(await page.locator('[data-id="1"] [data-label="parents"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-id="1"] [data-label="parents"]').evaluate(button=>getComputedStyle(button).backgroundColor),fills[0]);
   const buttons=await page.locator('[data-id="1"] .label-button').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,y:n.getBoundingClientRect().y})));
   assert.deepEqual(buttons.map(b=>b.text),['Parents','John','Jevin','Other']);
   assert.ok(buttons.every(b=>b.height>=46&&b.width>=44));
@@ -299,6 +302,8 @@ test('To collect is the default, carries prior shares, deducts payments and keep
   await page.locator('[data-filter="unassigned"]').click();assert.equal(await page.locator('.row').count(),1);assert.equal(await page.locator('.row').getAttribute('data-id'),'prior');
   await page.locator('[data-filter="all"]').click();
   assert.match(await page.locator('#allocation-check').textContent(),/1 item to assign · -\$0\.50 net unassigned/);
+  const attentionFill=await page.locator('#allocation-check').evaluate(note=>getComputedStyle(note).backgroundColor);
+  assert.equal(attentionFill,'rgb(248, 241, 223)');
   await page.locator('#charges-view').click();assert.equal(await page.locator('#john-total').textContent(),'$1,000.00');
   assert.match(page.url(),/totals=charges/);const copied=page.url();await page.reload();await page.locator('.row').first().waitFor();
   assert.equal(await page.locator('#john-total').textContent(),'$1,000.00');

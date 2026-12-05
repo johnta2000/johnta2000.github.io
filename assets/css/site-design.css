@@ -12,6 +12,14 @@
   --site-wash: #eef2fc;
   --site-selected: #e3ebff;
   --site-panel: #f5f7fb;
+  --site-lavender: #eee8f8;
+  --site-teal: #e4f2f2;
+  --site-slate: #eef0f4;
+  --site-amber: #f8f1df;
+  --site-amber-ink: #855f10;
+  --site-amber-line: color-mix(in srgb, var(--site-amber-ink) 29%, var(--site-amber));
+  --site-rose: #faefed;
+  --site-red-ink: #a34130;
   --site-control-radius: 8px;
   --site-control-height: 44px;
 }

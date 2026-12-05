@@ -105,11 +105,20 @@ async function pick(page, id, label) {
   await page.locator(`#${id}-panel`).getByRole('option', { name: label, exact: true }).click();
 }
 
-test('paid buttons and progress use the shared cobalt palette on desktop and phones', async () => {
+test('payments use full-cell matrix fills and the shared status colors on desktop and phones', async () => {
   const browser = await browserType.launch();
   try {
     for (const width of [390, 1280]) {
-      const { page } = await open(browser, width);
+      const { page, db } = await open(browser, width);
+      const chase = page.locator('[data-account="one"]');
+      if (width >= 900) {
+        const header = page.locator('.payment-matrix thead th').first();
+        assert.deepEqual(await header.evaluate(cell => {
+          const style = getComputedStyle(cell);
+          return [style.backgroundColor, style.borderBottomWidth];
+        }), ['rgb(255, 255, 255)', '2px']);
+        assert.equal(await chase.locator('..').evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(245, 247, 251)');
+      }
       await page.locator('.quick-paid:visible').first().click();
       await page.waitForFunction(() => {
         const paid = [...document.querySelectorAll('.quick-paid[aria-pressed="true"]')].find(button => button.getClientRects().length);
@@ -119,6 +128,21 @@ test('paid buttons and progress use the shared cobalt palette on desktop and pho
       });
       const progress = await page.locator('.progress-panel').evaluate(panel => getComputedStyle(panel).backgroundColor);
       assert.equal(progress, 'rgb(245, 247, 251)');
+      if (width >= 900) {
+        assert.equal(await chase.locator('..').evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(227, 235, 255)');
+      }
+      const month = await page.locator('#month').inputValue();
+      db.logs.push({ accountId: 'two', month, status: 'scheduled', version: 1 });
+      await page.reload();
+      const scheduled = page.locator('[data-account="two"] .status-scheduled');
+      await scheduled.waitFor();
+      assert.deepEqual(await scheduled.evaluate(button => {
+        const style = getComputedStyle(button);
+        return [style.backgroundColor, style.color];
+      }), ['rgb(248, 241, 223)', 'rgb(133, 95, 16)']);
+      if (width >= 900) {
+        assert.equal(await scheduled.evaluate(button => getComputedStyle(button.closest('td')).backgroundColor), 'rgb(248, 241, 223)');
+      }
       await page.close();
     }
   } finally {
