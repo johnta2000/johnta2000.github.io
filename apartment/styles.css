@@ -1,4 +1,4 @@
-@import url("/assets/css/site-design.css?v=white-cobalt-1");
+@import url("/assets/css/site-design.css?v=white-cobalt-2");
 :root {
   color-scheme: light;
   --paper: var(--site-white);
@@ -99,7 +99,7 @@ a {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 24px;
-  box-shadow: 0 16px 48px #223c3408;
+  box-shadow: 0 16px 48px rgb(23 33 54 / 0.031);
 }
 .eyebrow {
   display: block;
@@ -130,7 +130,7 @@ a {
 .password-field {
   display: flex;
   align-items: center;
-  border: 1px solid #b8c2b9;
+  border: 1px solid var(--site-control-line);
   border-radius: 10px;
   padding-right: 5px;
 }
@@ -177,7 +177,7 @@ a {
   border-color: var(--green);
 }
 .primary:hover {
-  background: #193d30;
+  background: var(--site-cobalt);
 }
 .gate .primary {
   width: 100%;
@@ -402,7 +402,7 @@ a {
 .photo-note {
   font-size: 13px;
   line-height: 1.6;
-  background: #f0f3ed;
+  background: var(--site-panel);
   padding: 16px 26px;
   border-bottom: 1px solid var(--line);
 }
@@ -518,8 +518,8 @@ a {
 }
 .wifi-card {
   margin-top: 24px;
-  background: #eaf0e6;
-  border-color: #d6dfcf;
+  background: var(--site-panel);
+  border-color: var(--site-line);
 }
 .wifi-card .section-icon {
   background: #fff9;
@@ -556,10 +556,10 @@ a {
 }
 .wifi-footer {
   padding: 15px 26px;
-  border-top: 1px solid #d6dfcf;
+  border-top: 1px solid var(--site-line);
   font-size: 12px;
   line-height: 1.6;
-  color: #4a604f;
+  color: var(--site-ink);
 }
 .map-image {
   display: block;
@@ -835,7 +835,7 @@ a {
   height: 360px;
   max-height: none;
   object-fit: contain;
-  background: #f0f3ed;
+  background: var(--site-panel);
 }
 .arrival-visuals figcaption {
   padding: 14px 16px;
@@ -856,7 +856,7 @@ a {
 }
 
 .address-header { gap: 20px; flex-wrap: wrap; }
-.share-dialog { border: 1px solid #ddd8ce; border-radius: 20px; padding: 24px; max-width: min(460px, calc(100vw - 40px)); color: #272720; background: #faf9f5; }
+.share-dialog { border: 1px solid #ddd8ce; border-radius: 20px; padding: 24px; max-width: min(460px, calc(100vw - 40px)); color: var(--site-ink); background: #faf9f5; }
 .share-dialog::backdrop { background: #0007; }
 .share-dialog p { line-height: 1.6; }
 .share-dialog button { min-height: 44px; margin: 8px 6px 8px 0; }
@@ -884,7 +884,7 @@ a {
   position:fixed; z-index:8; left:50%; bottom:20px; transform:translateX(-50%);
   display:flex; flex-wrap:nowrap; gap:0; width:420px; max-width:calc(100% - 32px);
   margin:0; padding:6px; border:1px solid var(--line); border-radius:16px;
-  background:var(--surface); box-shadow:0 6px 28px #223c3418;
+  background:var(--surface); box-shadow:0 6px 28px rgb(23 33 54 / 0.094);
 }
 .jump-links a {
   flex:1; display:flex; flex-direction:row; justify-content:center; align-items:center;
@@ -903,7 +903,7 @@ a {
     left:0; bottom:0; transform:none; width:100%; max-width:none;
     padding:6px 12px calc(6px + env(safe-area-inset-bottom));
     border:0; border-top:1px solid var(--line); border-radius:0;
-    box-shadow:0 -4px 20px #223c3408;
+    box-shadow:0 -4px 20px rgb(23 33 54 / 0.031);
   }
   .jump-links a { flex-direction:column; gap:4px; min-height:56px; font-size:12px; padding:5px 4px; }
   .toast { bottom:calc(84px + env(safe-area-inset-bottom)); }

@@ -94,7 +94,7 @@
         window.Clerk.mountSignIn($('sign-in'), {
           routing: 'hash', withSignUp: false, forceRedirectUrl: returnUrl,
           appearance: {
-            variables: { colorPrimary: '#365d48', colorBackground: '#ffffff', colorText: '#29372e', borderRadius: '9px', fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' },
+            variables: { colorPrimary: '#2349ce', colorBackground: '#ffffff', colorText: '#202329', borderRadius: '9px', fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' },
             elements: { cardBox: { boxShadow: 'none', maxWidth: '100%' } },
           },
         });

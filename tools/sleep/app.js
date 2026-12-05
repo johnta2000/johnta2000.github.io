@@ -219,11 +219,11 @@ async function initializeClerk() {
       signUpForceRedirectUrl: window.location.href.split("#")[0],
       appearance: {
         variables: {
-          colorPrimary: "#17231e",
-          colorBackground: "#f8faf5",
-          colorText: "#17231e",
+          colorPrimary: "#2349ce",
+          colorBackground: "#ffffff",
+          colorText: "#202329",
           colorInputBackground: "#ffffff",
-          colorInputText: "#17231e",
+          colorInputText: "#202329",
           borderRadius: "4px",
           fontFamily:
             "Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
@@ -867,7 +867,7 @@ function drawTrendChart() {
   const grid = [0, 1, 2, 3, 4]
     .map((i) => {
       const value = (upper * i) / 4;
-      return `<line x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}" stroke="#e8ede7" stroke-dasharray="3 5"/><text x="0" y="${y(value) + 3}" fill="#8b978e" font-size="9">${percent ? Math.round(value) : formatDuration(value)}</text>`;
+      return `<line x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}" stroke="#d6dce6" stroke-dasharray="3 5"/><text x="0" y="${y(value) + 3}" fill="#575f6c" font-size="9">${percent ? Math.round(value) : formatDuration(value)}</text>`;
     })
     .join("");
   const indices =
@@ -883,7 +883,7 @@ function drawTrendChart() {
   const labels = [...new Set(indices.filter(i => i < selectedDays))]
     .map(
       (i) =>
-        `<text x="${x(i)}" y="${h - 7}" text-anchor="${i === 0 ? "start" : i === selectedDays - 1 ? "end" : "middle"}" fill="#8b978e" font-size="9">${formatShortDate(dates[i])}</text>`,
+        `<text x="${x(i)}" y="${h - 7}" text-anchor="${i === 0 ? "start" : i === selectedDays - 1 ? "end" : "middle"}" fill="#575f6c" font-size="9">${formatShortDate(dates[i])}</text>`,
     )
     .join("");
   const lines = pieces
@@ -893,18 +893,18 @@ function drawTrendChart() {
           (point, i) => `${i ? "L" : "M"}${x(point.index)},${y(point.value)}`,
         )
         .join(" ");
-      return `<path d="${path} L${x(piece.at(-1).index)},${y(0)} L${x(piece[0].index)},${y(0)} Z" fill="url(#trendFill)"/><path d="${path}" fill="none" stroke="#72987e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return `<path d="${path} L${x(piece.at(-1).index)},${y(0)} L${x(piece[0].index)},${y(0)} Z" fill="url(#trendFill)"/><path d="${path}" fill="none" stroke="#2349ce" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     })
     .join("");
   const dots = points
     .filter((point) => Number.isFinite(point.value))
     .map((point) => {
       const label = `${formatTableDate(point.date)}: ${percent ? `${Math.round(point.value)}%` : formatDuration(point.value)}`;
-      return `<g tabindex="0" role="button" class="chart-point" aria-label="${escapeHtml(label)}" data-label="${escapeHtml(label)}"><circle class="point-halo" cx="${x(point.index)}" cy="${y(point.value)}" r="10" fill="transparent"/><circle cx="${x(point.index)}" cy="${y(point.value)}" r="${selectedDays > 28 ? 2 : 3.5}" fill="#72987e" stroke="white" stroke-width="2"/><title>${escapeHtml(label)}</title></g>`;
+      return `<g tabindex="0" role="button" class="chart-point" aria-label="${escapeHtml(label)}" data-label="${escapeHtml(label)}"><circle class="point-halo" cx="${x(point.index)}" cy="${y(point.value)}" r="10" fill="transparent"/><circle cx="${x(point.index)}" cy="${y(point.value)}" r="${selectedDays > 28 ? 2 : 3.5}" fill="#2349ce" stroke="white" stroke-width="2"/><title>${escapeHtml(label)}</title></g>`;
     })
     .join("");
   $("#trendPlot").innerHTML =
-    `<svg viewBox="0 0 ${w} ${h}" role="group" aria-label="WHOOP ${percent ? "percentage" : "duration"} history. Missing days are gaps."><defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dce8d9" stop-opacity=".65"/><stop offset="1" stop-color="#f9fcf6" stop-opacity=".1"/></linearGradient></defs>${grid}${labels}${lines}${dots}</svg>`;
+    `<svg viewBox="0 0 ${w} ${h}" role="group" aria-label="WHOOP ${percent ? "percentage" : "duration"} history. Missing days are gaps."><defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3ebff" stop-opacity=".65"/><stop offset="1" stop-color="#f5f7fb" stop-opacity=".1"/></linearGradient></defs>${grid}${labels}${lines}${dots}</svg>`;
   $("#chartDetail").textContent = stats.count
     ? "Select a point to explore a night."
     : "No WHOOP data in this period.";
@@ -1861,11 +1861,11 @@ function drawGroupChart() {
   const y = value => top + (1 - (value - lower) / (upper - lower)) * (h - top - bottom);
   groupGeometry = { w, h, x, y, left, right };
   const ticks = Array.from({length: Math.round((upper - lower) / step) + 1}, (_, i) => lower + i * step);
-  const grid = ticks.map(value => `<line x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}" stroke="${difference && value === 0 ? "#82958a" : "#e4eae5"}" stroke-dasharray="${difference && value === 0 ? "none" : "3 5"}"/><text x="0" y="${y(value) + 4}" fill="#6d7c75" font-size="12">${percent ? `${value}${difference ? "pt" : metric === "score" ? "" : "%"}` : unit === "min" ? Daylight.durationTick(value) : Number(value.toFixed(1))}</text>`).join("");
+  const grid = ticks.map(value => `<line x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}" stroke="${difference && value === 0 ? "#a5afbf" : "#d6dce6"}" stroke-dasharray="${difference && value === 0 ? "none" : "3 5"}"/><text x="0" y="${y(value) + 4}" fill="#575f6c" font-size="12">${percent ? `${value}${difference ? "pt" : metric === "score" ? "" : "%"}` : unit === "min" ? Daylight.durationTick(value) : Number(value.toFixed(1))}</text>`).join("");
   const labelCount = Math.min(selectedDays, selectedDays === 7 && w > 500 ? 7 : w < 400 ? 3 : 5);
-  const labels = Array.from({length: labelCount}, (_, i) => Math.round(i * (selectedDays - 1) / Math.max(1, labelCount - 1))).map(i => `<text x="${x(i)}" y="${h - 5}" text-anchor="${i === 0 ? "start" : i === selectedDays - 1 ? "end" : "middle"}" fill="#6d7c75" font-size="12">${formatShortDate(groupHistory.dates[i])}</text>`).join("");
+  const labels = Array.from({length: labelCount}, (_, i) => Math.round(i * (selectedDays - 1) / Math.max(1, labelCount - 1))).map(i => `<text x="${x(i)}" y="${h - 5}" text-anchor="${i === 0 ? "start" : i === selectedDays - 1 ? "end" : "middle"}" fill="#575f6c" font-size="12">${formatShortDate(groupHistory.dates[i])}</text>`).join("");
   const series = groupHistory.members.map(member => member.segments.map(segment => `<path d="${segment.map((point, i) => `${i ? "L" : "M"}${x(point.index)},${y(point.value)}`).join(" ")}" fill="none" stroke="${member.color}" stroke-width="2.5" stroke-dasharray="${member.dash}" stroke-linecap="round" stroke-linejoin="round"/>${segment.map(point => `<circle cx="${x(point.index)}" cy="${y(point.value)}" r="${selectedDays > 28 ? 1.8 : 3.5}" fill="${member.color}"/>`).join("")}`).join("")).join("");
-  $("#groupPlot").innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${grid}${labels}${series}<line id="groupCursor" y1="${top}" y2="${h - bottom}" stroke="#82958a" stroke-dasharray="3 3"/><g id="groupActivePoints"></g></svg>`;
+  $("#groupPlot").innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${grid}${labels}${series}<line id="groupCursor" y1="${top}" y2="${h - bottom}" stroke="#a5afbf" stroke-dasharray="3 3"/><g id="groupActivePoints"></g></svg>`;
   const plot = $("#groupPlot");
   const explore = event => {
     if (!groupHistory.members.length) return;

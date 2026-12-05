@@ -104,6 +104,27 @@ async function pick(page, id, label) {
   await page.locator(`#${id}-trigger`).click();
   await page.locator(`#${id}-panel`).getByRole('option', { name: label, exact: true }).click();
 }
+
+test('paid buttons and progress use the shared cobalt palette on desktop and phones', async () => {
+  const browser = await browserType.launch();
+  try {
+    for (const width of [390, 1280]) {
+      const { page } = await open(browser, width);
+      await page.locator('.quick-paid:visible').first().click();
+      await page.waitForFunction(() => {
+        const paid = [...document.querySelectorAll('.quick-paid[aria-pressed="true"]')].find(button => button.getClientRects().length);
+        if (!paid) return false;
+        const styles = getComputedStyle(paid);
+        return styles.backgroundColor === 'rgb(227, 235, 255)' && styles.color === 'rgb(35, 73, 206)';
+      });
+      const progress = await page.locator('.progress-panel').evaluate(panel => getComputedStyle(panel).backgroundColor);
+      assert.equal(progress, 'rgb(245, 247, 251)');
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 async function actions(page, id = 'one') {
   const row = page.locator(`[data-account="${id}"]`);
   await row.scrollIntoViewIfNeeded();

@@ -4,7 +4,7 @@ window.RentSheet = function ({ root, save, refreshed, selectMonth, canEdit, cell
   const dollars = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n / 100);
   const exact = n => (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const label = month => new Date(month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  const colors = ['#427860', '#92a66c', '#c5956c', '#818db7'];
+  const colors = ['#2349ce', '#8174c4', '#bc8457', '#647995'];
   const svg = (tag, attrs = {}, text) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text !== undefined) n.textContent = text; return n; };
   const fields = ['rent', 'parking', 'p0', 'p1', 'p2', 'p3'];
   let records = [], payments = [], selected = '', year = new Date().getFullYear(), drafts = new Map(), pending = false, attempt = null, generation = 0, locked = false;
@@ -144,13 +144,13 @@ window.RentSheet = function ({ root, save, refreshed, selectMonth, canEdit, cell
 
     const chart = svg('svg', { viewBox: '0 0 720 205', role: 'group', 'aria-label': `${year} monthly rent coverage. ${dollars(received)} recorded, ${dollars(remaining)} left to collect.` }); chart.append(svg('title', {}, 'Monthly rent coverage')); const defs=svg('defs'), pattern=svg('pattern',{id:'outstanding-hatch',width:8,height:8,patternUnits:'userSpaceOnUse'});pattern.append(svg('rect',{width:8,height:8,fill:'#f7d19a'}),svg('path',{d:'M-2 2L2 -2M0 8L8 0M6 10L10 6',stroke:'#b5782a','stroke-width':1.5}));defs.append(pattern);chart.append(defs);
     const max = Math.max(100, ...rows.map(r => r.calculation.landlordCents));
-    for (let tick = 0; tick <= 2; tick++) { const y = 150 - tick * 62; chart.append(svg('line', { x1: 50, x2: 709, y1: y, y2: y, stroke: '#e6e8e1', 'stroke-dasharray': '3 5' }), svg('text', { x: 40, y: y + 4, 'text-anchor': 'end', fill: '#7d887f', 'font-size': 10 }, dollars(max * tick / 2))); }
+    for (let tick = 0; tick <= 2; tick++) { const y = 150 - tick * 62; chart.append(svg('line', { x1: 50, x2: 709, y1: y, y2: y, stroke: '#d6dce6', 'stroke-dasharray': '3 5' }), svg('text', { x: 40, y: y + 4, 'text-anchor': 'end', fill: '#575f6c', 'font-size': 10 }, dollars(max * tick / 2))); }
     for (let n = 1; n <= 12; n++) {
       const r = rows.find(r => r.n === n), x = 57 + (n - 1) * 54, short = new Date(year, n - 1, 15).toLocaleDateString('en-US', { month: 'short' });
-      chart.append(svg('text', { x: x + 17, y: 178, 'text-anchor': 'middle', fill: '#6c776e', 'font-size': 11 }, short));
+      chart.append(svg('text', { x: x + 17, y: 178, 'text-anchor': 'middle', fill: '#575f6c', 'font-size': 11 }, short));
       const m=`${year}-${String(n).padStart(2,'0')}`,g=svg('g',{class:'rent-month-bar',tabindex:0,role:'button','data-month':m,'aria-label':`${label(m)} rent breakdown`,'aria-expanded':'false','aria-controls':tooltip.id});
-      if(!r)g.append(svg('rect',{x,y:147,width:34,height:3,rx:1.5,fill:'#e9ece5'}));
-      else {const h=r.calculation.landlordCents/max*124,paid=(r.calculation.landlordCents-r.totals.remaining)/max*124;g.append(svg('rect',{x,y:150-h,width:34,height:h,rx:4,fill:'url(#outstanding-hatch)'}));if(paid>0)g.append(svg('rect',{x,y:150-paid,width:34,height:paid,rx:3,fill:'#176b64'}));}
+      if(!r)g.append(svg('rect',{x,y:147,width:34,height:3,rx:1.5,fill:'#eef2fc'}));
+      else {const h=r.calculation.landlordCents/max*124,paid=(r.calculation.landlordCents-r.totals.remaining)/max*124;g.append(svg('rect',{x,y:150-h,width:34,height:h,rx:4,fill:'url(#outstanding-hatch)'}));if(paid>0)g.append(svg('rect',{x,y:150-paid,width:34,height:paid,rx:3,fill:'#2349ce'}));}
       g.append(svg('rect',{x:x-7,y:12,width:48,height:174,rx:5,fill:'transparent',class:'chart-hit-area'}));
       g.onpointerenter=e=>{if(e.pointerType!=='touch'&&!pinned)show(r,m,g);};g.onfocus=()=>{if(!pinned)show(r,m,g);};g.onblur=()=>{if(!pinned)hide();};
       const toggle=()=>{if(pinned&&active===m)hide();else{pinned=true;show(r,m,g);}};g.onclick=toggle;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}if(e.key==='Escape'){e.preventDefault();hide();}};chart.append(g);
@@ -161,9 +161,9 @@ window.RentSheet = function ({ root, save, refreshed, selectMonth, canEdit, cell
     if (!r) { split.append(make('p', 'Your rent split appears after you set up a month.', 'muted')); return; }
     const dueAmounts = [...r.calculation.rows.map(p => p.dueCents), r.calculation.affilCents], names = [...r.config.people.map(p => p.name), 'Affil'];
     const donut = svg('svg', { viewBox: '0 0 180 180', role: 'img', 'aria-label': 'Rent split: ' + names.map((n, i) => `${n} ${dollars(dueAmounts[i])}`).join(', ') });
-    donut.append(svg('circle', { cx: 90, cy: 90, r: 66, fill: 'none', stroke: '#edf0e8', 'stroke-width': 19 })); let offset = 0; const circumference = 2 * Math.PI * 66;
+    donut.append(svg('circle', { cx: 90, cy: 90, r: 66, fill: 'none', stroke: '#eef2fc', 'stroke-width': 19 })); let offset = 0; const circumference = 2 * Math.PI * 66;
     dueAmounts.forEach((value, i) => { const length = r.calculation.landlordCents ? value / r.calculation.landlordCents * circumference : 0; if (length > 0) { const arc = svg('circle', { cx: 90, cy: 90, r: 66, fill: 'none', stroke: colors[i], 'stroke-width': 19, 'stroke-dasharray': `${Math.max(0, length - 3)} ${circumference}`, 'stroke-dashoffset': -offset, transform: 'rotate(-90 90 90)' }); donut.append(arc); } offset += length; });
-    donut.append(svg('text', { x: 90, y: 87, 'text-anchor': 'middle', fill: '#253b32', 'font-size': 22, 'font-weight': 600 }, dollars(r.calculation.landlordCents)), svg('text', { x: 90, y: 107, 'text-anchor': 'middle', fill: '#7d887f', 'font-size': 10 }, label(r.item?.month || selected)));
+    donut.append(svg('text', { x: 90, y: 87, 'text-anchor': 'middle', fill: '#202329', 'font-size': 22, 'font-weight': 600 }, dollars(r.calculation.landlordCents)), svg('text', { x: 90, y: 107, 'text-anchor': 'middle', fill: '#575f6c', 'font-size': 10 }, label(r.item?.month || selected)));
     const legend = make('div', undefined, 'split-legend'); names.forEach((name, i) => { const line = make('div'), dot = make('i'); dot.style.background = colors[i]; line.append(dot, make('span', name), make('strong', dollars(dueAmounts[i]))); legend.append(line); }); split.append(donut, legend);
   }
   async function commit() {

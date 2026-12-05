@@ -10,6 +10,7 @@
   --site-cobalt: #2349ce;
   --site-cobalt-hover: #1838aa;
   --site-wash: #eef2fc;
+  --site-selected: #e3ebff;
   --site-panel: #f5f7fb;
   --site-control-radius: 8px;
   --site-control-height: 44px;
@@ -42,3 +43,16 @@
 :root .search-select-option:is(.is-active,:hover) { background: var(--site-panel); }
 :root .search-select-option[aria-selected="true"] { background: var(--site-wash); color: var(--site-cobalt); }
 :root .search-select-check { color: var(--site-cobalt); }
+:root .search-select-chevron { border-color: var(--site-muted); }
+:root .search-select-search { border-color: var(--site-line); }
+:root .search-select-search::before { border-color: var(--site-muted); }
+:root .search-select-search::after { background: var(--site-muted); }
+:root .search-select-input::placeholder,
+:root .search-select-empty { color: var(--site-muted); }
+:root :is([data-clerk-mount], #exchange-auth) .cl-formButtonPrimary {
+  background: var(--site-cobalt);
+  color: var(--site-white);
+}
+:root :is([data-clerk-mount], #exchange-auth) .cl-formButtonPrimary:hover:not(:disabled) {
+  background: var(--site-cobalt-hover);
+}

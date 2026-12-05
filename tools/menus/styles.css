@@ -1,5 +1,5 @@
-@import url("/assets/css/site-design.css?v=white-cobalt-1");
-:root{--ink:var(--site-ink);--muted:var(--site-muted);--paper:var(--site-white);--card:var(--site-white);--line:var(--site-line);--green:var(--site-cobalt);--lime:var(--site-wash);--shadow:0 20px 55px rgba(38,43,35,.08)}
+@import url("/assets/css/site-design.css?v=white-cobalt-2");
+:root{--ink:var(--site-ink);--muted:var(--site-muted);--paper:var(--site-white);--card:var(--site-white);--line:var(--site-line);--green:var(--site-cobalt);--lime:var(--site-wash);--shadow:0 20px 55px rgb(23 33 54 / 0.08)}
 *{box-sizing:border-box}
 html{background:var(--paper);color:var(--ink);font-family:var(--site-font)}
 body{margin:0;min-height:100vh}
@@ -19,11 +19,11 @@ h1{grid-column:1;margin:0;font-family:var(--site-font);font-size:clamp(4rem,9.5v
 .section-heading>p{margin:0;color:var(--muted);font-size:.72rem}
 .restaurant-list{display:grid;gap:12px}
 .restaurant-card{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:24px;align-items:center;padding:26px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);text-decoration:none;transition:transform .18s,border-color .18s}
-.restaurant-card:hover{transform:translateY(-3px);border-color:#a6aa9f}
+.restaurant-card:hover{transform:translateY(-3px);border-color:var(--site-cobalt)}
 .restaurant-mark{display:grid;width:88px;height:88px;place-items:center;border-radius:15px;background:var(--green);color:var(--lime);font-family:Georgia,serif;font-size:1.8rem}
 .hem-card .restaurant-mark{background:#50271f;color:#f3cf80;font-size:1.15rem;letter-spacing:.04em}
 .status{display:flex;align-items:center;gap:7px;color:var(--green);font-size:.59rem;font-weight:850;text-transform:uppercase;letter-spacing:.09em}
-.status i{width:7px;height:7px;border-radius:50%;background:#38a46b;box-shadow:0 0 0 4px #dff2e7}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--site-cobalt);box-shadow:0 0 0 4px rgb(23 33 54 / 0.13)}
 .restaurant-copy h3{margin:8px 0 5px;font-size:1.55rem;letter-spacing:-.04em}
 .restaurant-copy p{max-width:620px;margin:0;color:var(--muted);font-size:.78rem;line-height:1.5}
 .address{display:block;margin-top:10px;font-size:.65rem;font-weight:750}

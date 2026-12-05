@@ -1,4 +1,4 @@
-@import url("/assets/css/site-design.css?v=white-cobalt-1");
+@import url("/assets/css/site-design.css?v=white-cobalt-2");
 :root {
   font:
     16px/1.5 var(--site-font);
@@ -90,8 +90,9 @@ nav,
 .bar { min-height: 56px; }
 .brand {
   margin-right: auto;
+  color: var(--site-ink);
   text-decoration: none;
-  font-weight: 730;
+  font-weight: 600;
   font-size: clamp(1.28rem, 4vw, 1.7rem);
   letter-spacing: -0.035em;
 }
@@ -110,11 +111,20 @@ nav a,
   min-height: 44px;
   text-decoration: none;
 }
+nav a { color: var(--site-muted); font-weight: 500; }
+nav a:hover, nav a[aria-current="page"] { color: var(--site-cobalt); }
 nav a[aria-current],
 .pills a[aria-current] {
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: inset 0 -2px var(--green);
 }
+#viewer > a, #account {
+  color: var(--site-muted);
+  font-size: .88rem;
+  font-weight: 500;
+}
+#account { border-color: transparent; }
+#viewer > a:hover, #account:hover { color: var(--site-cobalt); }
 main {
   padding-block: 1rem 3rem;
 }
@@ -310,7 +320,7 @@ dialog {
   color: inherit;
 }
 dialog::backdrop {
-  background: #10251c70;
+  background: rgb(23 33 54 / 0.439);
 }
 body:has(dialog[open]) {
   overflow: hidden;
@@ -348,7 +358,7 @@ dd {
   overflow-wrap: anywhere;
 }
 :focus-visible {
-  outline: 3px solid #438f69;
+  outline: 3px solid var(--site-cobalt);
   outline-offset: 2px;
 }
 @media (max-width: 540px) {

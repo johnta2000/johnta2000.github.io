@@ -1,4 +1,4 @@
-@import url("/assets/css/site-design.css?v=white-cobalt-1");
+@import url("/assets/css/site-design.css?v=white-cobalt-2");
 :root { color-scheme:light; --ink:var(--site-ink); --muted:var(--site-muted); --line:var(--site-line); --bg:var(--site-white); --green:var(--site-wash); }
 * { box-sizing:border-box; }
 body { margin:0; color:var(--ink); background:var(--bg); font:14px/1.4 var(--site-font); }
@@ -18,7 +18,7 @@ header>a { font-size:12px; min-height:44px; display:flex; align-items:center; co
 #search-form { position:relative; margin:0; min-width:0; }
 .search-icon { position:absolute; left:13px; top:13px; width:18px; height:18px; fill:none; stroke:var(--muted); stroke-width:1.6; pointer-events:none; }
 #search { display:block; width:100%; height:44px; padding:10px 40px; border:1px solid var(--site-control-line); border-radius:9px; background:white; color:var(--ink); font-size:16px; }
-#search::placeholder { color:#7b837c; }
+#search::placeholder { color:var(--site-muted); }
 #search::-webkit-search-cancel-button { display:none; }
 #clear-search { position:absolute; right:0; top:0; width:40px; height:44px; border:0; background:none; font-size:22px; color:var(--muted); }
 .filter-field { min-width:0; }
@@ -42,7 +42,7 @@ thead .price a { justify-content:flex-end; }
 .cafe-col { width:13%; }
 .size-col { width:9%; }
 .price { width:14%; text-align:right; white-space:nowrap; }
-.difference { width:13%; color:#58734d; }
+.difference { width:13%; color:var(--site-muted); }
 tbody th,tbody td { border-bottom:1px solid var(--line); padding:11px 12px; font-size:13px; line-height:1.35; }
 tbody th { text-align:left; font-weight:500; overflow-wrap:anywhere; }
 tbody tr:last-child>* { border-bottom:0; }

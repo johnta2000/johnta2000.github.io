@@ -173,11 +173,11 @@
         forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl,
         appearance: {
           variables: {
-            colorPrimary: '#242424', colorBackground: '#ffffff', colorText: '#242424',
+            colorPrimary: '#2349ce', colorBackground: '#ffffff', colorText: '#202329',
             borderRadius: '4px', fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
           },
           elements: {
-            cardBox: { boxShadow: 'none', border: '1px solid #ededed' },
+            cardBox: { boxShadow: 'none', border: '1px solid #d6dce6' },
             card: { boxShadow: 'none' },
             headerTitle: { fontSize: '18px', fontWeight: '500' },
             formButtonPrimary: { backgroundImage: 'none', boxShadow: 'none', textTransform: 'none' },

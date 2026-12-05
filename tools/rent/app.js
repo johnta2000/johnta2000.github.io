@@ -192,7 +192,7 @@
   async function sessionChanged(state){
     if(state.session===undefined||(state.session?.id||null)===sessionId)return;
     session=state.session;sessionId=session?.id||null;const generation=++epoch;clearPrivate();$('gate').hidden=false;$('sign-out').hidden=!session;$('retry').hidden=true;
-    if(!session){$('gate-message').textContent='Sign in with an approved email to open the shared rent tracker.';$('sign-in').hidden=false;if(!mounted){window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:location.origin+location.pathname+location.search,appearance:{variables:{colorPrimary:'#315e46'}}});mounted=true;}return;}
+    if(!session){$('gate-message').textContent='Sign in with an approved email to open the shared rent tracker.';$('sign-in').hidden=false;if(!mounted){window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:location.origin+location.pathname+location.search,appearance:{variables:{colorPrimary:'#2349ce'}}});mounted=true;}return;}
     if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Checking access…';
     try{const identity=await call('query','verify');if(generation!==epoch)return;await workspace.load(identity.email);if(generation!==epoch)return;capture.restore();sheet.restore();records.restore();$('gate').hidden=true;$('app').hidden=false;await refresh(true);await applyRoute();}catch(e){if(generation!==epoch)return;$('gate-message').textContent=/not authorized/.test(e.message)?'This account doesn’t have access to Rent. Sign out and use an approved email.':'The rent workspace couldn’t load. Try again.';$('retry').hidden=false;}
   }

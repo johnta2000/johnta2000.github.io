@@ -586,7 +586,7 @@
       if (!mounted) {
         const returnUrl = location.origin + location.pathname + location.search;
         window.Clerk.mountSignIn($('sign-in'), { routing: 'hash', withSignUp: false, forceRedirectUrl: returnUrl,
-          appearance: { variables: { colorPrimary: '#276347', borderRadius: '10px' }, elements: { cardBox: { boxShadow: 'none', maxWidth: '100%' } } },
+          appearance: { variables: { colorPrimary: '#2349ce', borderRadius: '10px' }, elements: { cardBox: { boxShadow: 'none', maxWidth: '100%' } } },
         }); mounted = true;
       }
       return;
