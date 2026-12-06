@@ -89,12 +89,18 @@ nav,
 }
 .bar { min-height: 56px; }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin-right: auto;
   color: var(--site-ink);
   text-decoration: none;
   font-weight: 600;
   font-size: clamp(1.28rem, 4vw, 1.7rem);
   letter-spacing: -0.035em;
+}
+.brand img {
+  flex: none;
 }
 .bar span,
 small,
