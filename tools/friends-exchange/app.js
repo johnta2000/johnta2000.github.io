@@ -205,7 +205,8 @@
     if (!data.me.admin) return unavailable();
     main.innerHTML =
       h("Exchange members", "Managed by John Ta") +
-      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
+      `<div class="actions">${link("edit/invite", {}, "Invite a friend", "button primary")}</div>` +
+      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
   }
   function modal(title, body, parent) {
     dialogParent = parent;
@@ -379,7 +380,9 @@
       hint =
         op === "guest"
           ? "John handles inquiries for this seller until they join."
-          : "Authorize this email, then share the Exchange page with your friend. If you link a guest to an existing member, that member takes over the guest’s listings and replies.";
+          : q.person
+            ? "Invite this guest with the email they use to sign in. Their listings and replies will follow their account."
+            : "Authorize your friend’s email, then send them the Exchange link. They can sign in or create an account with that same email.";
       if (q.person) fixed.person = q.person;
       field("name", "Display name", "text", guest?.name || "");
       field("label", "Your private label", "text", guest?.label || "", false);
