@@ -24,6 +24,38 @@
   "seededFrom": "Reconstructed source-thread CSV; legacy rows predate the durable monitor and may lack fields that were not recorded.",
   "runs": [
     {
+      "id": "2026-12-06T17:05:27.670Z",
+      "checkedAt": "2026-12-06T17:05:27.670Z",
+      "checkedUrl": "https://www.hertz.com/us/en/book/vehicles?pid=LAST11&pdate=2027-05-20T19%3A00%3A00&did=LAST11&ddate=2027-05-24T17%3A00%3A00&CDP=2278478&travelType=LEISURE&ownershipType=CORPORATE&age=25",
+      "itinerary": {
+        "pickupLocation": "Las Vegas - Harry Reid International Airport (LAS)",
+        "pickupAt": "2027-05-20T19:00:00-07:00",
+        "returnLocation": "Las Vegas - Harry Reid International Airport (LAS)",
+        "returnAt": "2027-05-24T17:00:00-07:00",
+        "timezone": "America/Los_Angeles",
+        "rateContext": "CDP 2278478 · leisure · corporate ownership · age 25"
+      },
+      "lowestVisibleDailyRateUsd": null,
+      "vehicle": null,
+      "estimatedTotalUsd": null,
+      "taxesFeesVisibility": "not_visible",
+      "rawEvidenceExcerpt": "Hertz rendered only its footer and cookie notice with zero vehicle cards. After more than 60 seconds, one normal reload timed out and the browser evaluator became inaccessible (CDP focus command timeout). A fresh local Chrome navigation also timed out. No vehicle prices could be verified; browser snapshot variable was lost when the browser kernel reset.",
+      "status": "no_visible_rate",
+      "error": "No visible rendered vehicle-card price matching $N/day was found.",
+      "source": "regular_browser",
+      "durationMs": 6,
+      "pageTitle": "Browser collection failed",
+      "httpStatus": null,
+      "diagnostics": {
+        "transport": "regular_browser",
+        "resultCount": null
+      },
+      "validVehicleCardCount": 0,
+      "eligibleVehicleCardCount": 0,
+      "visiblePricedVehicleCardCount": 0,
+      "criteriaVersion": 2
+    },
+    {
       "id": "2026-12-05T17:00:44.813Z",
       "checkedAt": "2026-12-05T17:00:44.813Z",
       "checkedUrl": "https://www.hertz.com/us/en/book/vehicles?CDP=2278478&age=25&ddate=2027-05-24T17%3A00%3A00&did=LAST11&ownershipType=CORPORATE&pdate=2027-05-20T19%3A00%3A00&pid=LAST11&travelType=LEISURE",
