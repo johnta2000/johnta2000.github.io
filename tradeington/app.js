@@ -204,7 +204,7 @@
   function directory() {
     if (!data.me.admin) return unavailable();
     main.innerHTML =
-      h("Exchange members", "Managed by John Ta") +
+      h("Tradeington City members", "Managed by John Ta") +
       `<div class="actions">${link("edit/invite", {}, "Invite a friend", "button primary")}</div>` +
       `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${p.state === "invited" && p.inviteEmailSent ? "<small>Email sent</small>" : p.state === "invited" && data.inviteEmailReady ? edit("emailInvite", { person: p.id }, "Send invite email") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
   }
@@ -316,7 +316,7 @@
     document.title =
       (dialog.open
         ? $("detail-title").textContent
-        : main.querySelector("h1")?.textContent || "Board") + " · Friends Exchange";
+        : main.querySelector("h1")?.textContent || "Board") + " · Tradeington City";
     if (previous && !dialog.open && oldTarget) {
       const a = [...main.querySelectorAll("a")].find((x) => x.hash === oldTarget);
       (a || main).focus({ preventScroll: true });
@@ -388,8 +388,8 @@
           : q.person
             ? "Invite this guest with the email they use to sign in. Their listings and replies will follow their account."
             : data.inviteEmailReady
-              ? "Your friend will get an email with the Exchange link. They can sign in or create an account with this email address."
-              : "Authorize your friend’s email, then send them the Exchange link. They can sign in or create an account with that same email.";
+              ? "Your friend will get an email with the Tradeington City link. They can sign in or create an account with this email address."
+              : "Authorize your friend’s email, then send them the Tradeington City link. They can sign in or create an account with that same email.";
       if (q.person) fixed.person = q.person;
       field("name", "Display name", "text", guest?.name || "");
       field("label", "Your private label", "text", guest?.label || "", false);
@@ -405,7 +405,7 @@
       )
         return unavailable();
       title = "Send invite email";
-      hint = "Send the Exchange link to " + guest.email + ".";
+      hint = "Send the Tradeington City link to " + guest.email + ".";
       cta = "Send invite email";
       parent = "#members";
       target = () => parent;
@@ -541,7 +541,7 @@
         try {
           sessionStorage.removeItem(key);
         } catch {}
-        let inviteMessage = "Invitation authorized. Share the Exchange link with your friend.";
+        let inviteMessage = "Invitation authorized. Share the Tradeington City link with your friend.";
         if (op === "invite" && data.inviteEmailReady) {
           try {
             const status = await rpc(s, "action", "sendInviteEmail", { person: result });
@@ -612,7 +612,7 @@
         typeof json.errorData === "string"
           ? json.errorData
           : json.errorMessage?.match(/ConvexError: ([^\n]+)/)?.[1] ||
-              "The Exchange could not complete this request. Please retry.",
+              "Tradeington City could not complete this request. Please retry.",
       );
     return json.value;
   }
@@ -644,7 +644,7 @@
   function showGate(message, signed = false) {
     main.innerHTML =
       h(
-        "Friends Exchange",
+        "Tradeington City",
         "An invite-only board for friends to share offers and ask for deals or referrals.",
       ) +
       `<section class="panel"><p>${esc(message)}</p><div class="actions">${signed ? "" : `<a class="button primary" data-auth href="${authUrl("sign-in")}">Sign in</a><a class="button" data-auth href="${authUrl("sign-up")}">Create account</a>`}<button id="retry">Try again</button></div></section>`;
@@ -669,8 +669,8 @@
         signInForceRedirectUrl: returnUrl,
       };
     main.innerHTML =
-      h("Friends Exchange", "Use the email John invited.") +
-      `<a class="back" href="${esc(returnUrl)}">Back to the Exchange</a>`;
+      h("Tradeington City", "Use the email John invited.") +
+      `<a class="back" href="${esc(returnUrl)}">Back to Tradeington City</a>`;
     $("brand").href = returnUrl;
     auth.hidden = false;
     if (signUp) window.Clerk.mountSignUp(auth, options);
@@ -695,7 +695,7 @@
     try {
       sessionStorage.removeItem(authDestinationKey);
     } catch {}
-    main.innerHTML = h("Friends Exchange", "Checking your invitation…");
+    main.innerHTML = h("Tradeington City", "Checking your invitation…");
     try {
       await rpc(s, "mutation", "enter", {});
       const next = await rpc(s, "query", "board", {});

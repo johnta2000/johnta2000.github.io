@@ -133,7 +133,7 @@
       if (values.paymentQuestions) addApp('Payment questions', '../tools/payment/questions/', 'Notes and screenshots for charges and reimbursements.');
       if (values.costco) addApp('Costco archive', '../tools/costco/', 'Search orders, items, and private receipt images.');
       if (values.packing) addApp('Packing', '../tools/packing/', 'A fresh packing checklist for every trip.');
-      if (values.exchange) addApp('Friends Exchange', '../tools/friends-exchange/', 'Share offers, request deals, and reply privately.');
+      if (values.exchange) addApp('Tradeington City', '../tradeington/', 'Share offers, request deals, and reply privately.');
       if (values.andrew) addApp('Andrew Mission Control', '../tools/andrew/', 'Article progress, updates, and social account performance.');
       if (values.nextcardLaunches) addApp('NextCard Launches', '../tools/launches/', 'Plan a launch, choose channels, and track distribution.');
       if (values.rent) {

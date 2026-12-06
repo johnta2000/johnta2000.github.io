@@ -175,11 +175,23 @@
     "title": "Dining watch · John Ta"
   },
   {
-    "app": "friends-exchange",
+    "app": "tradeington",
+    "path": "/tradeington/",
+    "file": "tradeington/index.html",
+    "analytics": false,
+    "title": "Tradeington City · John Ta"
+  },
+  {
+    "path": "/friends-exchange/",
+    "file": "friends-exchange/index.html",
+    "analytics": false,
+    "title": "Tradeington City · John Ta"
+  },
+  {
     "path": "/tools/friends-exchange/",
     "file": "tools/friends-exchange/index.html",
     "analytics": false,
-    "title": "Friends Exchange · John Ta"
+    "title": "Tradeington City · John Ta"
   },
   {
     "path": "/tools/jobs/",
