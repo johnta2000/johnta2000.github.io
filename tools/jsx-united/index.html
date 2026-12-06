@@ -27,7 +27,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
   <link rel="preload" href="./nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./searchable-select.css">
-  <link rel="stylesheet" href="./styles.css?v=20261116-1">
+  <link rel="stylesheet" href="./styles.css?v=20261205-1">
   <script defer src="./searchable-select.js"></script>
   <script defer src="./fares.js?v=20261205-1"></script>
   <script defer src="./map-data.js?v=20261116-1"></script>
@@ -87,7 +87,25 @@
       </div>
       <p id="status" class="sr-only" role="status" aria-live="polite"></p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable fare table"><table aria-label="JSX fares"><thead><tr><th scope="col">Route</th><th scope="col">Trip</th><th scope="col" id="dates-heading" aria-sort="none"><button type="button" id="sort-dates" data-analytics-control="sort_dates">Dates <span aria-hidden="true">↕</span></button></th><th scope="col" id="price-heading" aria-sort="ascending"><button type="button" id="sort-price" data-analytics-control="sort_price">Fare (USD) <span aria-hidden="true">↑</span></button></th><th scope="col">View</th></tr></thead><tbody id="fares"></tbody></table><div id="empty" hidden><strong>No matching fares</strong><p>Try another airport, a wider date range, or a higher budget.</p><button type="button" id="empty-reset" data-analytics-control="empty_reset">Clear filters</button></div></div>
-      <nav class="pagination" aria-label="Fare pages"><div class="result-count"><p id="total"></p><a href="#route-map" data-analytics-control="map_jump" data-analytics-placement="fare_table">View on map ↓</a></div><div id="page-controls" class="page-controls"><div class="page-size"><label for="per-page">Per page</label><select id="per-page" aria-label="Items per page"><option value="25">25</option><option value="50">50</option><option value="100" selected>100</option></select></div><span id="page"></span><div class="page-buttons"><button type="button" id="first" data-analytics-control="first" aria-label="Go to first page">«</button><button type="button" id="prev" data-analytics-control="prev" aria-label="Go to previous page">‹</button><button type="button" id="next" data-analytics-control="next" aria-label="Go to next page">›</button><button type="button" id="last" data-analytics-control="last" aria-label="Go to last page">»</button></div></div></nav>
+      <nav class="pagination" aria-label="Fare pages">
+        <div class="result-count">
+          <p id="total"></p>
+          <a href="#route-map" data-analytics-control="map_jump" data-analytics-placement="fare_table">View route map <span aria-hidden="true">↓</span></a>
+        </div>
+        <div id="page-controls" class="page-controls" hidden>
+          <div class="page-size">
+            <label for="per-page">Per page</label>
+            <select id="per-page" aria-label="Items per page"><option value="25">25</option><option value="50">50</option><option value="100" selected>100</option></select>
+          </div>
+          <div class="page-buttons">
+            <button type="button" id="first" data-analytics-control="first" aria-label="Go to first page">«</button>
+            <button type="button" id="prev" data-analytics-control="prev" aria-label="Go to previous page">‹</button>
+            <span id="page"></span>
+            <button type="button" id="next" data-analytics-control="next" aria-label="Go to next page">›</button>
+            <button type="button" id="last" data-analytics-control="last" aria-label="Go to last page">»</button>
+          </div>
+        </div>
+      </nav>
       <section id="route-map" class="route-map" aria-labelledby="map-title">
         <div class="map-heading"><div><h2 id="map-title" tabindex="-1">JSX route map</h2><p>Choose a route here or in the table to narrow both views. Blue dashed lines show announced routes without sampled fares.</p></div><a class="map-edit-filters" href="#fare-toolbar">Edit fare filters ↑</a></div>
         <p id="map-summary" class="map-summary" role="status" aria-live="polite"></p>
