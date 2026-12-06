@@ -5,8 +5,6 @@
     main = $("content"),
     dialog = $("detail"),
     auth = $("exchange-auth"),
-    authMode = new URLSearchParams(location.search).get("auth"),
-    isAuthPage = authMode === "sign-in" || authMode === "sign-up",
     authDestinationKey = "exchange:sign-in-destination",
     esc = (v) =>
       String(v ?? "").replace(
@@ -19,6 +17,7 @@
     notice = "",
     originControl = null,
     boardPicker = null,
+    mountedAuth = "",
     dialogParent = "",
     opened = "",
     ready = false,
@@ -541,7 +540,8 @@
         try {
           sessionStorage.removeItem(key);
         } catch {}
-        let inviteMessage = "Invitation authorized. Share the Tradeington City link with your friend.";
+        let inviteMessage =
+          "Invitation authorized. Share the Tradeington City link with your friend.";
         if (op === "invite" && data.inviteEmailReady) {
           try {
             const status = await rpc(s, "action", "sendInviteEmail", { person: result });
@@ -589,16 +589,24 @@
       }
     };
   }
-  async function rpc(s, type, operation, args) {
-    let token = await s.getToken();
+  function hasBoardAudience(token) {
+    if (!token) return false;
     try {
       const jwt = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-      if (jwt.aud !== "convex" && !(Array.isArray(jwt.aud) && jwt.aud.includes("convex")))
-        token = await s.getToken({ template: "convex" });
+      return jwt.aud === "convex" || (Array.isArray(jwt.aud) && jwt.aud.includes("convex"));
     } catch {
-      token = await s.getToken({ template: "convex" });
+      return false;
     }
-    if (!token) throw Error("Sign in again to continue.");
+  }
+  async function rpc(s, type, operation, args) {
+    let token = await s.getToken().catch(() => null);
+    if (!hasBoardAudience(token)) token = await s.getToken({ skipCache: true }).catch(() => null);
+    if (!hasBoardAudience(token))
+      token = await s.getToken({ template: "convex" }).catch(() => null);
+    if (!hasBoardAudience(token))
+      throw Error(
+        "Couldn’t connect your sign-in to Tradeington City. Try again or sign out and back in.",
+      );
     const res = await fetch(API + "/api/" + type, {
       method: "POST",
       cache: "no-store",
@@ -628,13 +636,17 @@
     main.replaceChildren();
     mem.clear();
   }
+  function currentAuthMode() {
+    const mode = new URLSearchParams(location.search).get("auth");
+    return mode === "sign-in" || mode === "sign-up" ? mode : "";
+  }
   function authUrl(mode) {
     return location.pathname + "?auth=" + mode;
   }
   function destination() {
     const current = location.hash;
     // Clerk uses the fragment for its own verification steps on the auth view.
-    if (!isAuthPage) return current || "#board";
+    if (!currentAuthMode()) return current || "#board";
     try {
       const saved = sessionStorage.getItem(authDestinationKey);
       if (saved?.startsWith("#")) return saved;
@@ -657,8 +669,8 @@
       };
     });
   }
-  function showAuth() {
-    const signUp = authMode === "sign-up",
+  function showAuth(mode) {
+    const signUp = mode === "sign-up",
       returnUrl = location.origin + location.pathname + destination(),
       options = {
         routing: "hash",
@@ -673,37 +685,53 @@
       `<a class="back" href="${esc(returnUrl)}">Back to Tradeington City</a>`;
     $("brand").href = returnUrl;
     auth.hidden = false;
+    mountedAuth = mode;
     if (signUp) window.Clerk.mountSignUp(auth, options);
     else window.Clerk.mountSignIn(auth, options);
+  }
+  function hideAuth() {
+    if (mountedAuth === "sign-in") window.Clerk.unmountSignIn(auth);
+    if (mountedAuth === "sign-up") window.Clerk.unmountSignUp(auth);
+    mountedAuth = "";
+    auth.hidden = true;
+    $("brand").href = location.pathname + "#board";
   }
   async function onSession(s) {
     if (ready && s?.id === session?.id) return;
     ready = true;
     const generation = ++serial;
+    const mode = currentAuthMode();
+    const nextHash = mode ? destination() : "";
     session = s;
     reset();
     $("account").hidden = !s;
     if (!s) {
-      if (isAuthPage) showAuth();
-      else showGate("Sign in with the email John invited.");
+      if (mode) showAuth(mode);
+      else {
+        hideAuth();
+        showGate("Sign in with the email John invited.");
+      }
       return;
     }
-    if (isAuthPage) {
-      location.replace(location.pathname + destination());
-      return;
-    }
-    try {
-      sessionStorage.removeItem(authDestinationKey);
-    } catch {}
+    auth.hidden = true;
     main.innerHTML = h("Tradeington City", "Checking your invitation…");
     try {
       await rpc(s, "mutation", "enter", {});
       const next = await rpc(s, "query", "board", {});
       if (generation !== serial) return;
+      // Complete the invitation using this session before leaving the sign-in view.
+      if (currentAuthMode()) history.replaceState(null, "", location.pathname + nextHash);
+      hideAuth();
+      try {
+        sessionStorage.removeItem(authDestinationKey);
+      } catch {}
       data = next;
       draw();
     } catch (e) {
-      if (generation === serial) showGate(e.message, true);
+      if (generation === serial) {
+        hideAuth();
+        showGate(e.message, true);
+      }
     }
   }
   async function refresh() {
@@ -739,7 +767,7 @@
   window.addEventListener("hashchange", draw);
   window.addEventListener("focus", refresh);
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted && (isAuthPage || !session)) location.reload();
+    if (event.persisted && (currentAuthMode() || !session)) location.reload();
   });
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a");
