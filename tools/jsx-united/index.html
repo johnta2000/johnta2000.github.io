@@ -27,13 +27,13 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
   <link rel="preload" href="./nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./searchable-select.css">
-  <link rel="stylesheet" href="./styles.css?v=20261205-1">
+  <link rel="stylesheet" href="./styles.css?v=20261205-2">
   <script defer src="./searchable-select.js"></script>
   <script defer src="./fares.js?v=20261205-1"></script>
   <script defer src="./map-data.js?v=20261116-1"></script>
   <script defer src="./route-map.js?v=20261116-1"></script>
   <script defer src="/assets/js/analytics.js?v=20261108-1" data-app="jsx-united"></script>
-  <script defer src="./app.js?v=20261204-1"></script>
+  <script defer src="./app.js?v=20261205-1"></script>
 </head>
 <body>
   <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -90,7 +90,7 @@
       <nav class="pagination" aria-label="Fare pages">
         <div class="result-count">
           <p id="total"></p>
-          <a href="#route-map" data-analytics-control="map_jump" data-analytics-placement="fare_table">View route map <span aria-hidden="true">↓</span></a>
+          <a href="#route-map" data-analytics-control="map_jump" data-analytics-placement="fare_table" aria-label="View route map"><span class="map-link-label">View route map</span><span class="map-link-short">Map</span> <span aria-hidden="true">↓</span></a>
         </div>
         <div id="page-controls" class="page-controls" hidden>
           <div class="page-size">
@@ -101,6 +101,7 @@
             <button type="button" id="first" data-analytics-control="first" aria-label="Go to first page">«</button>
             <button type="button" id="prev" data-analytics-control="prev" aria-label="Go to previous page">‹</button>
             <span id="page"></span>
+            <span id="page-compact" aria-hidden="true"></span>
             <button type="button" id="next" data-analytics-control="next" aria-label="Go to next page">›</button>
             <button type="button" id="last" data-analytics-control="last" aria-label="Go to last page">»</button>
           </div>

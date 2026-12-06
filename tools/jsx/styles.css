@@ -190,23 +190,18 @@
 .page-buttons button{display:grid;place-items:center;width:34px;min-height:34px;padding:0;border:0;border-radius:7px;color:var(--ink);font-size:19px;line-height:1}
 .page-buttons button:hover:not(:disabled){background:var(--surface)}
 #page{padding:0 9px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#page-compact,.map-link-short{display:none}
 @media(max-width:640px){
-  .pagination{display:block;padding:0 12px}
-  .result-count{justify-content:space-between;min-height:44px}
-  .result-count>a{min-height:44px}
-  .page-controls{justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border)}
-  .page-size{gap:6px}
-  .page-size .search-select-trigger{min-height:44px}
+  .pagination{gap:6px;padding:6px;font-size:11px}
+  .result-count,.page-controls{gap:5px}
+  .result-count>a{gap:3px;justify-content:center;min-width:44px;min-height:44px}
+  .map-link-label,#first,#last{display:none}
+  .map-link-short,#page-compact{display:inline}
+  .page-size label,#page{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .page-size .search-select{width:54px}
+  .page-size .search-select-trigger{min-height:44px;gap:4px;padding-inline:7px;font-size:11px}
   .page-buttons button{width:44px;min-height:44px}
-  #page{padding:0 6px}
-  #first,#last{display:none}
-}
-@media(max-width:360px){
-  .pagination{padding-inline:8px}
-  .page-size label,#page{font-size:11px}
-  .page-size .search-select{width:60px}
-  .page-size .search-select-trigger{gap:6px;padding-inline:7px}
-  #page{padding-inline:3px}
+  #page-compact{padding-inline:3px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 }
 
 /* One dismissal hides repeated credit offers, with an unobtrusive way back. */

@@ -272,6 +272,7 @@
     $('empty').querySelector('p').textContent = emptyMessage;
     $('total').dataset.resultCount = fares.length;
     $('total').textContent=`${fares.length.toLocaleString()} ${fares.length===1?'fare':'fares'}`; $('page').textContent=`Page ${page} of ${pages}`;
+    $('page-compact').textContent = `${page} / ${pages}`;
     $('page-controls').hidden=pages===1;
     if(pages===1) pickers['per-page'].close();
     ['first','prev'].forEach(id=>$(id).disabled=page===1); ['next','last'].forEach(id=>$(id).disabled=page===pages);
