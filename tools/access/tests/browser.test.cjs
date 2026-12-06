@@ -5,6 +5,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
 const source = fs.readFile(path.join(root, 'tools/access/app.js'), 'utf8');
+const usage = { startsAt:1700000000000, endsAt:1700604800000, checkedAt:1700086400000, unpricedCalls:0,
+  rows:[{ id:'sample', name:'Sample job', runCount:3, creditCents:3825 }] };
 const synthetic = {
   viewer: { email: 'owner@example.com' }, loadedAt: Date.UTC(2026, 9, 9, 1), policyReviewedAt: '2026-10-08',
   tools: [
@@ -32,6 +34,10 @@ async function open(browser, { signedIn = true, denied = false, pending, viewpor
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.hostname === 'clerk.john-ta.com') return route.fulfill({ body: '', contentType: 'text/javascript' });
+    if (url.hostname === 'brilliant-ibex-653.convex.cloud') {
+      requests.push({ body:request.postDataJSON(), headers:request.headers() });
+      return route.fulfill({ json:{ status:'success', value:usage } });
+    }
     if (url.hostname === 'rapid-shark-565.convex.cloud') {
       requests.push({ body: request.postDataJSON(), headers: request.headers() });
       if (pending) await pending;
@@ -66,6 +72,9 @@ test('owner can search, filter, expand with the keyboard, and sees escaped polic
   try {
     const { page, errors, requests } = await open(browser); await page.locator('#overview').waitFor();
     assert.equal(requests[0].body.path, 'accessOverview:overview'); assert.match(requests[0].headers.authorization, /^Bearer test/);
+    await page.getByText('38.25 estimated credits · 3 recorded runs').waitFor();
+    assert.equal(requests[1].body.path, 'jobs:usage'); assert.match(requests[1].headers.authorization, /^Bearer test/);
+    assert.equal(await page.getByRole('link', {name:/View credits by job/}).getAttribute('href'), '../jobs/?sort=credits-desc#usage');
     assert.equal(await page.locator('#tools details').count(), 4); assert.equal(await page.locator('#tools img').count(), 0);
     assert.equal(await page.locator('#tool-public a').count(), 0);
     await page.locator('#search').fill('friend@example.com'); assert.equal(await page.locator('#tools details').count(), 1);
@@ -81,9 +90,10 @@ test('account changes clear all private content; delayed owner responses cannot 
   const browser = await chromium.launch({ headless: true }); let release;
   const pending = new Promise(resolve => { release = resolve; });
   try {
-    const first = await open(browser); await first.page.locator('#overview').waitFor();
+    const first = await open(browser); await first.page.locator('#jobs-usage-total').waitFor();
     await first.page.evaluate(() => window.changeAccessSession({ session: null }));
     assert.equal(await first.page.locator('#tools').textContent(), ''); assert.equal(await first.page.locator('#findings').textContent(), '');
+    assert.equal(await first.page.locator('#jobs-usage-total').textContent(), '');
     assert.equal(await first.page.locator('#limitations').textContent(), ''); assert.equal(await first.page.locator('#overview').isVisible(), false); await first.page.close();
     const slow = await open(browser, { pending });
     await slow.page.waitForFunction(() => typeof window.changeAccessSession === 'function');

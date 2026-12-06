@@ -7,11 +7,12 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Recurring jobs · John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=status-1">
+  <link rel="stylesheet" href="styles.css?v=usage-1">
   <link rel="stylesheet" href="../access/auth.css">
   <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
   <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script defer src="app.js?v=status-1"></script>
+  <script defer src="usage-summary.js?v=1"></script>
+  <script defer src="app.js?v=usage-1"></script>
 </head>
 <body>
 <main>
@@ -22,6 +23,13 @@
     <div id="signin" data-clerk-mount></div><button id="retry" hidden>Try again</button>
   </section>
   <section id="inventory" hidden aria-label="Job inventory">
+    <section class="usage-summary" id="usage" aria-labelledby="usage-title">
+      <div><h2 id="usage-title">Scheduled job usage</h2><p id="usage-period"></p></div>
+      <div class="usage-figures" id="usage-figures" hidden>
+        <div><strong id="usage-credits"></strong><span>Estimated credits</span></div>
+        <div><strong id="usage-runs"></strong><span>Recorded runs</span></div>
+      </div>
+    </section>
     <div class="toolbar">
       <div class="status-filters" role="group" aria-label="Filter by status">
         <a data-status="" href="./">All jobs</a>
@@ -36,6 +44,8 @@
         <thead><tr>
           <th scope="col" class="name-heading"><a data-sort="name" href="?sort=name-asc">Job name <span aria-hidden="true"></span></a></th>
           <th scope="col" class="status-heading"><a data-sort="status" href="?sort=status-desc">Status <span aria-hidden="true"></span></a></th>
+          <th scope="col" class="credits-heading"><a data-sort="credits" href="?sort=credits-desc">Est. credits <span aria-hidden="true"></span></a></th>
+          <th scope="col" class="runs-heading"><a data-sort="runs" href="?sort=runs-desc">Runs <span aria-hidden="true"></span></a></th>
           <th scope="col" class="model-heading"><a data-sort="model" href="?sort=model-asc">Model <span aria-hidden="true"></span></a></th>
           <th scope="col" class="frequency-heading"><a data-sort="frequency" href="?sort=frequency-asc">Frequency <span aria-hidden="true"></span></a></th>
           <th scope="col" class="time-heading"><a data-sort="time" href="?sort=time-asc">Pacific time <span aria-hidden="true"></span></a></th>
@@ -45,6 +55,7 @@
       </table>
     </div>
     <p id="empty" role="status" hidden></p>
+    <p class="model-note" id="usage-note" hidden>Estimates use <a href="https://help.openai.com/en/articles/11481834-chatgpt-rate-card-business-enterpriseedu-credit-based-pricing">OpenAI’s Standard credit rates</a> and local Codex logs. Past jobs appear under All jobs.</p>
     <p class="model-note">Jobs tied to a chat show its last recorded model and effort when the job has no setting of its own.</p>
     <footer class="meta"><p id="updated"></p><button id="refresh">Refresh</button></footer>
   </section>

@@ -13,6 +13,13 @@ button { background:transparent; border:0; cursor:pointer }
 a:hover,button:hover { text-decoration:underline }
 :focus-visible { outline:2px solid #11784b; outline-offset:2px }
 h1 { font-size:clamp(1.8rem,3vw,2.5rem); line-height:1.15; margin:26px 0 22px; font-weight:660; letter-spacing:-.045em }
+.usage-summary { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 24px; padding:13px 15px; margin-bottom:13px; border:1px solid #bfcfc3; background:#eef5ef }
+.usage-summary h2 { margin:0; font-size:.95rem; font-weight:680 }
+.usage-summary p { margin:3px 0 0; color:#465b4d; font-size:.8rem }
+.usage-figures { display:flex; flex-wrap:wrap; gap:8px 22px }
+.usage-figures>div { display:grid; gap:2px }
+.usage-figures strong { font-size:1.25rem; font-variant-numeric:tabular-nums; line-height:1.05 }
+.usage-figures span { color:#465b4d; font-size:.8rem }
 #gate { border:1px solid #d3dbd1; background:white; border-radius:12px }
 .toolbar { margin-bottom:12px; font-size:.875rem }
 .status-filters { display:flex; flex:none; gap:2px; padding:2px; border:1px solid #cbd6ce; border-radius:7px; background:#f0f4f1 }
@@ -22,7 +29,7 @@ h1 { font-size:clamp(1.8rem,3vw,2.5rem); line-height:1.15; margin:26px 0 22px; f
 input { width:min(290px,100%); min-width:0; font:inherit; padding:8px 11px; border:1px solid #b9c5be; border-radius:5px; background:white }
 #count { margin-left:auto; color:#506258; white-space:nowrap; font-variant-numeric:tabular-nums }
 .sheet { max-height:75vh; overflow:auto; border:1px solid #b8c8bd; background:white }
-table { width:100%; min-width:910px; border-spacing:0; table-layout:fixed; text-align:left; font-size:.88rem; line-height:1.35 }
+table { width:100%; min-width:1100px; border-spacing:0; table-layout:fixed; text-align:left; font-size:.88rem; line-height:1.35 }
 th,td { padding:7px 12px; border-right:1px solid #dae2dc; border-bottom:1px solid #dce4de; vertical-align:middle; overflow-wrap:anywhere }
 th:last-child,td:last-child { border-right:none } tbody tr:last-child>* { border-bottom:none }
 thead th { position:sticky; top:0; z-index:2; background:#e2eae4; color:#263e30; font-size:.82rem; height:36px; font-weight:650; border-bottom-color:#aebfb2 }
@@ -31,7 +38,10 @@ thead a { padding:9px 12px; display:flex; align-items:center; justify-content:sp
 thead a:hover { background:#d6e3d9; text-decoration:none }
 thead a:focus-visible { outline-offset:-3px }
 thead span { color:#73897a; font-weight:400 } thead [aria-sort] span { color:#125f39; font-weight:700 }
-.name-heading { width:26% }.status-heading { width:10% }.model-heading { width:15% }.frequency-heading { width:15% }.time-heading { width:18% }.actions-heading { width:16% }
+.name-heading { width:23% }.status-heading { width:9% }.credits-heading { width:10% }.runs-heading { width:6% }
+.model-heading { width:13% }.frequency-heading { width:13% }.time-heading { width:13% }.actions-heading { width:13% }
+.credits,.runs { font-variant-numeric:tabular-nums; text-align:right }
+.credits { font-weight:630 }
 tbody tr { background:#fff } tbody tr:nth-child(even) { background:#f6f8f6 } tbody tr:hover,tbody tr:focus-within { background:#ebf4ee }
 tbody tr.inactive-job { background:#ebedeb; color:#4c5550 }
 tbody tr.inactive-job:hover,tbody tr.inactive-job:focus-within { background:#e2e6e2 }
@@ -51,8 +61,8 @@ tbody tr.inactive-job:hover,tbody tr.inactive-job:focus-within { background:#e2e
   main { padding-inline:12px } h1 { margin-block:20px 16px }
   input { font-size:16px } thead a,.actions a,nav a,button,.status-filters a { min-height:44px }
   .sheet { max-height:72vh }
-  .name-heading { width:18% }.status-heading { width:11% }.model-heading { width:15% }.frequency-heading { width:17% }
-  .time-heading { width:19% }.actions-heading { width:20% }
+  .name-heading { width:15% }.status-heading { width:9% }.credits-heading { width:10% }.runs-heading { width:7% }
+  .model-heading { width:14% }.frequency-heading { width:14% }.time-heading { width:15% }.actions-heading { width:16% }
   .job-name { position:sticky; left:0; z-index:1; background:inherit }
   .name-heading { left:0; z-index:3 }
   tbody th,td { padding:5px 10px }

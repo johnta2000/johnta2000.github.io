@@ -8,11 +8,12 @@
   <meta name="theme-color" content="#f7f8fa">
   <title>Site access — John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261009-2">
+  <link rel="stylesheet" href="styles.css?v=jobs-usage-1">
   <link rel="stylesheet" href="auth.css?v=20261011-otp1">
   <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
   <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script defer src="app.js?v=20261010-board-gap"></script>
+  <script defer src="../jobs/usage-summary.js?v=1"></script>
+  <script defer src="app.js?v=jobs-usage-1"></script>
 </head>
 <body>
   <main>
@@ -31,6 +32,11 @@
         <div><span id="shared-count" class="stat-value">—</span><span>Public, link, or password access</span></div>
         <div><span id="attention-count" class="stat-value">—</span><span>Items to review</span></div>
       </div>
+      <section class="jobs-usage" id="job-usage" aria-labelledby="jobs-usage-title">
+        <div><h2 id="jobs-usage-title">Scheduled job usage</h2><p id="jobs-usage-status" role="status"></p></div>
+        <p class="jobs-usage-total" id="jobs-usage-total" hidden></p>
+        <a href="../jobs/?sort=credits-desc#usage">View credits by job ↗</a>
+      </section>
       <section class="how" aria-labelledby="how-title"><h2 id="how-title">One sign-in. A separate guest list for each tool.</h2><ol><li><span class="step">1</span><div><strong>Sign in once</strong><p>Signing in tells the site who you are.</p></div></li><li><span class="step">2</span><div><strong>Get approved for a tool</strong><p>Its own guest list or invitation decides whether you can get in.</p></div></li><li><span class="step">3</span><div><strong>Access stays in that tool</strong><p>Being invited to one tool doesn't approve you for another.</p></div></li></ol><p class="how-note"><strong>For example:</strong> a Sleep invitation gives someone access to Sleep. Standups requires separate approval. Shared links, passwords, and public pages are explicit exceptions shown below. This is the intended rule; known gaps appear in the review items.</p></section>
       <section class="attention" aria-labelledby="attention-title"><div class="section-heading"><h2 id="attention-title">Access items to review</h2><span>Known gaps and access decisions</span></div><div id="findings"></div></section>
       <section class="inventory" aria-labelledby="inventory-title">

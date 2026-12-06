@@ -10,6 +10,11 @@ export const job = v.object({
   reasoningEffort: v.optional(v.string()),
 });
 
+export const usageCycle = v.object({
+  startsAt: v.number(), endsAt: v.number(), checkedAt: v.number(), unpricedCalls: v.number(),
+  rows: v.array(v.object({ id: v.string(), name: v.string(), runCount: v.number(), creditCents: v.number() })),
+});
+
 export const diningOutcome = v.union(v.literal("available"), v.literal("unavailable"), v.literal("not_released"));
 const diningTarget = v.object({
   date: v.string(), // A month (YYYY-MM) tracks the first verified release.
@@ -20,7 +25,7 @@ const diningTarget = v.object({
 });
 
 export default defineSchema({
-  inventory: defineTable({ jobs: v.array(job), checkedAt: v.number() }),
+  inventory: defineTable({ jobs: v.array(job), checkedAt: v.number(), usage: v.optional(usageCycle) }),
   diningWatches: defineTable({
     jobId: v.string(), restaurant: v.string(), restRef: v.string(), partySize: v.number(),
     preferredTime: v.optional(v.string()), targets: v.array(diningTarget),

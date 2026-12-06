@@ -8,11 +8,11 @@ http.route({ path: "/inventory", method: "POST", handler: httpAction(async (ctx,
   }
   const input = await req.text();
   if (input.length > 500000) return new Response(null, { status: 413 });
-  const { jobs, checkedAt } = JSON.parse(input);
+  const { jobs, checkedAt, usage } = JSON.parse(input);
   if (!Number.isSafeInteger(checkedAt) || checkedAt > Date.now() + 60000 || !Array.isArray(jobs)) {
     return new Response(null, { status: 400 });
   }
-  await ctx.runMutation(makeFunctionReference("jobs:replace"), { jobs, checkedAt });
+  await ctx.runMutation(makeFunctionReference("jobs:replace"), usage === undefined ? { jobs, checkedAt } : { jobs, checkedAt, usage });
   return new Response(null, { status: 204 });
 }) });
 

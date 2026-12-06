@@ -45,6 +45,7 @@
     $('inventory').hidden = true;
     $('rows').replaceChildren();
     $('count').textContent = '';
+    renderUsage(null);
     $('updated').textContent = $('empty').textContent = $('search').value = '';
     $('gate').hidden = false;
     $('message').textContent = message;
@@ -53,7 +54,7 @@
 
   function route() {
     const url = new URL(location.href);
-    const sort = /^(name|status|model|frequency|time)-(asc|desc)$/.exec(url.searchParams.get('sort'));
+    const sort = /^(name|status|credits|runs|model|frequency|time)-(asc|desc)$/.exec(url.searchParams.get('sort'));
     const status = url.searchParams.get('status');
     return {
       status: ['paused', 'active'].includes(status) ? status : '',
@@ -77,12 +78,13 @@
   const collator = new Intl.Collator('en', { numeric:true, sensitivity:'base' });
   const effortLabels = new Map([['xhigh', 'Extra high']]);
   function tableJob(job) {
-    const [cadence, ...details] = job.schedule.split(' · ');
+    const [cadence, ...details] = (job.schedule || "—").split(' · ');
     const clock = details.find(part => /^\d{1,2}:\d{2} [AP]M.* PT$/.test(part));
     const times = Array.from((clock || '').matchAll(/(\d+):(\d+) (AM|PM)/g),
       ([,hour,minute,period]) => (+hour % 12 + (period === 'PM' ? 12 : 0)) * 60 + Number(minute));
     const effort = job.reasoningEffort || '';
-    return { ...job, statusText:job.status === 'ACTIVE' ? 'Active' : 'Inactive',
+    const statusText = { ACTIVE:'Active', PAUSED:'Inactive', PAST:'Past job', UNKNOWN:'Unattributed' }[job.status];
+    return { ...job, statusText,
       effortLabel:effortLabels.get(effort) || effort.charAt(0).toUpperCase() + effort.slice(1),
       cadence, details:details.filter(part => part !== clock), timeText:clock?.slice(0, -3) || '—',
       firstTime:times.length ? Math.min(...times) : null };
@@ -93,6 +95,9 @@
       // Interval-only jobs have no clock time and belong at the end in either direction.
       if ((a.firstTime === null) !== (b.firstTime === null)) return a.firstTime === null ? 1 : -1;
       order = (a.firstTime ?? 0) - (b.firstTime ?? 0);
+    } else if (column === 'credits' || column === 'runs') {
+      const field = column === 'credits' ? 'creditCents' : 'runCount';
+      order = (a[field] ?? 0) - (b[field] ?? 0);
     } else if (column === 'model') {
       if (Boolean(a.model) !== Boolean(b.model)) return a.model ? -1 : 1;
       order = collator.compare(a.model || '', b.model || '');
@@ -109,8 +114,10 @@
     name.scope = 'row';
     const status = element('td', '', 'status');
     status.append(element('span', job.statusText, active ? 'active' : 'inactive'));
+    const credits = element('td', job.creditCents === undefined ? '—' : JobsUsage.credits(job.creditCents), 'credits');
+    const runs = element('td', job.runCount === undefined ? '—' : JobsUsage.runs(job.runCount), 'runs');
     const model = element('td', '', 'model');
-    model.append(element('span', job.model || 'Unknown'));
+    model.append(element('span', job.model || (job.historical ? '—' : 'Unknown')));
     if (job.effortLabel) {
       const intensive = job.reasoningEffort === 'max' || job.reasoningEffort === 'ultra';
       model.append(element('small', job.effortLabel, intensive ? 'intensive' : ''));
@@ -122,10 +129,12 @@
     if (job.firstTime === null) time.setAttribute('aria-label', 'No fixed time listed');
     const links = element('td', '', 'link-cell');
     const actions = element('div', '', 'actions');
-    const manage = element('a', 'Manage ↗');
-    manage.href = 'codex://automations/' + encodeURIComponent(job.id) + '?automationSource=local&edit=true';
-    manage.setAttribute('aria-label', 'Manage ' + job.name + ' in Codex');
-    actions.append(manage);
+    if (!job.historical) {
+      const manage = element('a', 'Manage ↗');
+      manage.href = 'codex://automations/' + encodeURIComponent(job.id) + '?automationSource=local&edit=true';
+      manage.setAttribute('aria-label', 'Manage ' + job.name + ' in Codex');
+      actions.append(manage);
+    }
     if (job.thread) {
       const chat = element('a', 'Open chat ↗');
       chat.href = 'codex://threads/' + encodeURIComponent(job.thread);
@@ -133,16 +142,47 @@
       actions.append(chat);
     }
     links.append(actions);
-    row.append(name, status, model, frequency, time, links);
+    row.append(name, status, credits, runs, model, frequency, time, links);
     return row;
   }
+  function inventoryJobs(jobs, usage) {
+    if (!usage) return jobs;
+    const byId = new Map(usage.rows.map(row => [row.id, row]));
+    const result = jobs.map(job => {
+      const entry = byId.get(job.id);
+      byId.delete(job.id);
+      return { ...job, runCount:entry?.runCount ?? 0, creditCents:entry?.creditCents ?? 0 };
+    });
+    for (const entry of byId.values()) {
+      result.push({ ...entry, historical:true, status:entry.id === '_unattributed' ? 'UNKNOWN' : 'PAST' });
+    }
+    return result;
+  }
+
+  function renderUsage(usage) {
+    $('usage-figures').hidden = $('usage-note').hidden = !usage;
+    if (!usage) {
+      $('usage-period').textContent = 'Waiting for usage estimates from your Mac.';
+      $('usage-credits').textContent = $('usage-runs').textContent = '';
+      return;
+    }
+    const totals = JobsUsage.totals(usage);
+    const missing = usage.unpricedCalls ? ' · missing rates for ' + JobsUsage.runs(usage.unpricedCalls) + ' model calls' : '';
+    $('usage-period').textContent = JobsUsage.period(usage) + missing;
+    $('usage-credits').textContent = JobsUsage.credits(totals.credits);
+    $('usage-runs').textContent = JobsUsage.runs(totals.runs);
+  }
+
   function render() {
     if (!snapshot) return;
+    renderUsage(snapshot.usage);
+    const jobs = inventoryJobs(snapshot.jobs, snapshot.usage);
     const state = route();
     const { status, search, column, direction } = state;
     for (const link of document.querySelectorAll('[data-sort]')) {
       const current = link.dataset.sort === column;
-      const next = current && direction === 'asc' ? 'desc' : 'asc';
+      const defaultDirection = ['credits', 'runs'].includes(link.dataset.sort) ? 'desc' : 'asc';
+      const next = current ? (direction === 'asc' ? 'desc' : 'asc') : defaultDirection;
       link.href = urlFor({ ...state, column:link.dataset.sort, direction:next });
       if (current) link.parentElement.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
       else link.parentElement.removeAttribute('aria-sort');
@@ -156,7 +196,7 @@
     }
     if ($('search').value !== search) $('search').value = search;
     const query = search.trim().toLowerCase();
-    const matches = snapshot.jobs.map(tableJob).filter(job => {
+    const matches = jobs.map(tableJob).filter(job => {
       if (status && job.status.toLowerCase() !== status) return false;
       if (query === 'active' || query === 'inactive') return job.statusText.toLowerCase() === query;
       return [job.name, job.schedule, job.statusText, job.status, job.model, job.reasoningEffort, job.effortLabel]
@@ -164,7 +204,7 @@
     });
     matches.sort((a, b) => compareJobs(a, b, state));
     $('rows').replaceChildren(...matches.map(jobRow));
-    const total = snapshot.jobs.length;
+    const total = jobs.length;
     $('count').textContent = (status || query ? matches.length + ' of ' + total : total) + (total === 1 ? ' job' : ' jobs');
     $('empty').hidden = matches.length > 0;
     $('empty').textContent = query || status ? 'No matching jobs.' : 'No recurring jobs.';
@@ -196,6 +236,7 @@
       if (!response.ok || result.status !== 'success') throw Error();
       snapshot = result.value ?? { jobs:[], checkedAt:0 };
       render();
+      if (location.hash === '#usage') $('usage').scrollIntoView();
     } catch {
       if (!valid()) return;
       reset('Couldn’t load your jobs. Check your connection and try again.');

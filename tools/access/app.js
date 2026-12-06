@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const API = 'https://rapid-shark-565.convex.cloud';
+  const JOBS_API = 'https://brilliant-ibex-653.convex.cloud';
   const $ = id => document.getElementById(id);
   const scopes = { owner: 'Only you', allowlist: 'Tool guest list', membership: 'Invited members', share: 'Shared by link', password: 'Shared password', device: 'Approved device', public: 'Public / legacy' };
   const accountScopes = new Set(['owner', 'allowlist', 'membership']);
@@ -19,6 +20,9 @@
     snapshot = null;
     $('overview').hidden = true;
     $('tools').replaceChildren(); $('findings').replaceChildren();
+    $('jobs-usage-status').textContent = '';
+    $('jobs-usage-total').hidden = true;
+    $('jobs-usage-total').textContent = '';
     for (const id of ['updated', 'limitations', 'result-count', 'connection']) $(id).textContent = '';
     for (const id of ['tool-count', 'private-count', 'shared-count', 'attention-count']) $(id).textContent = '—';
     $('search').value = '';
@@ -102,6 +106,32 @@
     $('retry-auth').hidden = true;
     if (mounted) { window.Clerk.unmountSignIn($('sign-in')); mounted = false; }
   }
+  async function loadJobsUsage(token, signal) {
+    $('jobs-usage-status').textContent = 'Loading estimates…';
+    try {
+      const response = await fetch(JOBS_API + '/api/query', {
+        method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token },
+        body:JSON.stringify({ path:'jobs:usage', args:{}, format:'json' }),
+        signal:AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache:'no-store',
+      });
+      const result = await response.json();
+      if (signal.aborted) return;
+      if (!response.ok || result.status !== 'success') throw Error('Unavailable');
+      const usage = result.value;
+      if (!usage) {
+        $('jobs-usage-status').textContent = 'Waiting for usage estimates from your Mac.';
+        return;
+      }
+      const { credits, runs } = JobsUsage.totals(usage);
+      $('jobs-usage-status').textContent = JobsUsage.period(usage);
+      $('jobs-usage-total').textContent = JobsUsage.credits(credits) + ' estimated credits · ' +
+        JobsUsage.runs(runs) + ' recorded runs';
+      $('jobs-usage-total').hidden = false;
+    } catch {
+      if (!signal.aborted) $('jobs-usage-status').textContent = 'Usage estimates are unavailable.';
+    }
+  }
+
   async function loadOverview() {
     if (!session) return;
     const currentEpoch = epoch, currentSession = session;
@@ -130,6 +160,8 @@
       }
       if (!response.ok || result.status !== 'success' || !Array.isArray(result.value?.tools) || !Array.isArray(result.value?.findings)) throw Error('Unavailable');
       render(result.value);
+      if (location.hash === '#job-usage') $('job-usage').scrollIntoView();
+      void loadJobsUsage(token, signal);
     } catch {
       if (currentEpoch !== epoch || currentRequest !== requestId) return;
       $('gate-message').textContent = 'Couldn’t load the access overview. Check your connection and try again.';
@@ -150,7 +182,7 @@
     if (session) { void loadOverview(); return; }
     $('gate-message').textContent = 'Sign in to see your private access overview.';
     if (!mounted) {
-      const returnUrl = location.origin + location.pathname;
+      const returnUrl = location.hash === '#job-usage' ? location.href : location.origin + location.pathname;
       window.Clerk.mountSignIn($('sign-in'), { routing: 'hash', withSignUp: false, forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl });
       mounted = true;
     }

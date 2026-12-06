@@ -12,10 +12,16 @@ const jobs = [
     model:'gpt-6.1-sol', reasoningEffort:'low' },
 ];
 
+const cycle = {
+  startsAt:1700000000000, endsAt:1700604800000, checkedAt:1700086400000, unpricedCalls:0,
+  rows:[{id:'one',name:'Weekly sample',creditCents:1245,runCount:2}],
+};
+
 for (const width of [390, 1280]) test('Private inventory and URL navigation at width ' + width, async () => {
   const browser = await chromium.launch({channel:'chrome'});
   try {
     const ctx = await browser.newContext({ viewport:{ width, height:820 } });
+    let usage = cycle;
     await ctx.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) {
@@ -24,7 +30,7 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
       }
       if (url.pathname === '/api/query') {
         const allowed = route.request().headers().authorization === 'Bearer owner';
-        return route.fulfill({ json:allowed ? {status:'success',value:{jobs,checkedAt:1700000000000}} :
+        return route.fulfill({ json:allowed ? {status:'success',value:{jobs,checkedAt:1700000000000,usage}} :
           {status:'error',errorData:'Owner access required'} });
       }
       return route.fulfill({body:''});
@@ -54,6 +60,10 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     const sort = key => page.locator('[data-sort="' + key + '"]').click();
     assert.deepEqual(await rows.locator('.status').allTextContents(), ['Active','Active','Inactive']);
     assert.equal(await page.locator('#count').innerText(), '3 jobs');
+    assert.equal(await page.locator('#usage-credits').innerText(), '12.45');
+    assert.equal(await page.locator('#usage-runs').innerText(), '2');
+    assert.equal(await row.locator('.credits').innerText(), '12.45');
+    assert.equal(await rows.nth(1).locator('.credits').innerText(), '0');
     const filters = page.getByRole('group', {name:'Filter by status'});
     const active = filters.getByRole('link', {name:'Active', exact:true});
     const inactive = filters.getByRole('link', {name:'Inactive', exact:true});
@@ -163,8 +173,25 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     assert.equal(await fresh.locator('#search').inputValue(),'inactive');
     await fresh.locator('#search').fill('missing');
     await fresh.getByText('No matching jobs.').waitFor();
+    usage = { ...cycle, rows:[...cycle.rows, {id:'past',name:'Removed sample',creditCents:2520,runCount:3}] };
+    await fresh.goto(origin + '/tools/jobs/?sort=credits-desc#usage');
+    await fresh.getByText('Removed sample', {exact:true}).waitFor();
+    const past = fresh.locator('#rows tr').first();
+    assert.equal(await past.locator('.job-name').innerText(), 'Removed sample');
+    assert.equal(await past.locator('.status').innerText(), 'Past job');
+    assert.equal(await past.locator('.credits').innerText(), '25.2');
+    assert.equal(await past.locator('a').count(), 0);
+    assert.equal(await fresh.locator('#usage-credits').innerText(), '37.65');
+    await fresh.reload();
+    await fresh.getByText('Removed sample', {exact:true}).waitFor();
+    await fresh.getByRole('link', {name:'Active', exact:true}).click();
+    assert.equal(await fresh.getByText('Removed sample', {exact:true}).count(), 0);
+    assert.equal(await fresh.locator('#usage-credits').innerText(), '37.65');
+    await fresh.goBack();
+    await fresh.getByText('Removed sample', {exact:true}).waitFor();
     await fresh.locator('#signout').click();
     assert.equal(await fresh.locator('#rows tr').count(),0);
     assert.ok(await fresh.locator('#inventory').isHidden());
+    assert.equal(await fresh.locator('#usage-credits').textContent(), '');
   } finally { await browser.close(); }
 });

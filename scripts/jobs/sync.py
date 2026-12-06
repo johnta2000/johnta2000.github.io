@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-import sqlite3
 import sys
 import time
 import tomllib
@@ -11,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+
+from usage import collect_usage, read_db, state_database, write_json
 
 ENDPOINT = "https://brilliant-ibex-653.convex.site/inventory"
 STATE = Path.home() / "Library/Application Support/John Ta Jobs"
@@ -52,12 +53,10 @@ def schedule(rule):
 def thread_settings(codex_home, thread_ids):
     if not thread_ids:
         return {}
-    paths = Path(os.environ.get("CODEX_SQLITE_HOME", codex_home)).glob("state_*.sqlite")
-    databases = {int(path.stem[6:]): path for path in paths if path.stem[6:].isdecimal()}
-    if not databases:
+    database = state_database(codex_home)
+    if database is None:
         return {}
-    database = databases[max(databases)]
-    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(read_db(database)) as db:
         parameters = ",".join("?" for _ in thread_ids)
         return {
             thread: (model, effort) for thread, model, effort in db.execute(
@@ -95,21 +94,29 @@ def collect(root):
 
 def main(force=False):
     now = int(time.time() * 1000)
-    jobs = collect(Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "automations")
-    digest = hashlib.sha256(json.dumps(jobs, sort_keys=True).encode()).hexdigest()
+    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    jobs = collect(codex_home / "automations")
+    snapshot = {"jobs": jobs}
+    try:
+        if usage := collect_usage(codex_home, STATE, jobs, now):
+            snapshot["usage"] = usage
+    except Exception as error:
+        print(f"Jobs usage could not be estimated ({type(error).__name__}). Will retry.", file=sys.stderr)
+    digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
     cache = STATE / "last-sync.json"
     previous = json.loads(cache.read_text()) if cache.exists() else {}
     if not force and previous.get("digest") == digest and now - previous["checkedAt"] < 3600000:
         return
-    payload = json.dumps({"jobs": jobs, "checkedAt": now}).encode()
+    snapshot["checkedAt"] = now
+    if "usage" in snapshot:
+        snapshot["usage"]["checkedAt"] = now
+    payload = json.dumps(snapshot).encode()
     request = Request(ENDPOINT, payload, headers={"Content-Type": "application/json",
                       "Authorization": "Bearer " + (STATE / "upload-key").read_text().strip()})
     with urlopen(request, timeout=20) as response:
         if response.status != 204:
             raise RuntimeError("Upload failed")
-    temp = cache.with_suffix(".tmp")
-    temp.write_text(json.dumps({"digest": digest, "checkedAt": now, "count": len(jobs)}))
-    temp.replace(cache)
+    write_json(cache, {"digest": digest, "checkedAt": now, "count": len(jobs)})
     print(f"Synced {len(jobs)} jobs")
 
 
