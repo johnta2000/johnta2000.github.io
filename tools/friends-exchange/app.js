@@ -57,8 +57,23 @@
   const facts = (pairs) =>
     `<dl>${pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
   const summary = (text) => `<p class="info">${esc(text)}</p>`;
-  const row = (to, q, title, subtitle, right = "") =>
-    `<a class="row" href="${esc(hash(to, q))}"${to.startsWith("post/") ? ' aria-haspopup="dialog"' : ""}><span><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></span><span class="right">${esc(right)}</span></a>`;
+  const listingAmounts = (p) =>
+    (p.type === "offer"
+      ? [
+          ["Value", p.value],
+          ["Asking price", p.askingPrice],
+        ]
+      : [["Max budget", p.maxBudget]]
+    ).filter(([, value]) => value);
+  const listingNotes = (p) => [p.terms, p.details].filter(Boolean).join("\n\n");
+  const row = (p, q, subtitle) => {
+    const amounts = listingAmounts(p);
+    return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle)}</small></span>${
+      amounts.length
+        ? `<span class="listing-amounts">${amounts.map(([label, value]) => `<span><small>${esc(label)}</small><span>${esc(value)}</span></span>`).join("")}</span>`
+        : ""
+    }</a>`;
+  };
   const back = (path, q, label) => link(path, q, label, "back");
   const person = (id) => data.people.find((p) => p.id === id);
   const post = (id) => data.posts.find((p) => p._id === id);
@@ -85,25 +100,26 @@
             ? state(p) !== "Open"
             : q.closed === "1" || state(p) === "Open") &&
         words.every((w) =>
-          [p.title, p.terms, p.details, p.seller, p.expires].join(" ").toLowerCase().includes(w),
+          [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget]
+            .join(" ")
+            .toLowerCase()
+            .includes(w),
         ),
     );
     const html =
       matches
         .map((p) =>
           row(
-            "post/" + p._id,
+            p,
             q,
-            p.title,
             [
               p.seller,
-              p.type === "offer" ? "Offer" : "Request",
+              p.type === "offer" ? "Selling" : "Looking for",
               p.expires ? (p.type === "request" ? "Needed by " : "Expires ") + date(p.expires) : "",
               state(p) === "Open" ? "" : state(p),
             ]
               .filter(Boolean)
               .join(" · "),
-            p.terms || "Discuss terms",
           ),
         )
         .join("") ||
@@ -136,8 +152,8 @@
         <div><label for="listing-type" id="listing-type-label">Listing type</label><select id="listing-type" aria-labelledby="listing-type-label">
           ${[
             ["", "All listings"],
-            ["offer", "Offers"],
-            ["request", "Requests"],
+            ["offer", "Selling"],
+            ["request", "Looking for"],
           ]
             .map(
               ([value, label]) =>
@@ -210,16 +226,17 @@
   }
   function listing(p, q) {
     const mayReply = state(p) === "Open" && p.person !== data.me.id;
+    const notes = listingNotes(p);
     modal(
       p.title,
       `<p>${esc(p.type === "offer" ? "Offered by" : "Requested by")} <strong>${esc(p.seller)}</strong>${p.sample ? " · Sample listing" : ""}</p>${facts(
         [
-          ["Terms", p.terms || "Discuss terms"],
+          ...listingAmounts(p),
           ["Availability", state(p)],
           ["Deadline", p.expires ? date(p.expires) : "Unspecified"],
           ["Contact", p.contact],
         ],
-      )}<p class="detail-text">${esc(p.details)}</p><div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed ? edit("editPost", { ...q, post: p._id }, "Edit listing") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
+      )}${notes ? `<section class="listing-notes"><h3>Notes</h3><p class="detail-text">${esc(notes)}</p></section>` : ""}<div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed ? edit("editPost", { ...q, post: p._id }, "Edit listing") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
     );
   }
@@ -332,8 +349,8 @@
       const existing = editingPost ? listing : {};
       const offer = (editingPost ? existing.type : q.type) !== "request";
       if (!editingPost) fixed.type = offer ? "offer" : "request";
-      title = editingPost ? "Edit listing" : offer ? "Offer something" : "Ask for something";
-      cta = editingPost ? "Save changes" : offer ? "Post offer" : "Post request";
+      title = editingPost ? "Edit listing" : "New listing";
+      cta = editingPost ? "Save changes" : "Post listing";
       if (data.me.admin && !editingPost)
         field(
           "person",
@@ -345,14 +362,16 @@
         );
       field(
         "title",
-        editingPost ? "Title" : offer ? "What are you offering?" : "What do you need?",
+        editingPost ? "Title" : offer ? "What are you selling?" : "What are you looking for?",
         "text",
         existing.title,
       );
-      field("terms", offer ? "Price or terms" : "Budget or terms", "text", existing.terms, false);
+      if (offer) {
+        field("value", "Value", "amount", existing.value, false);
+        field("askingPrice", "Asking price", "amount", existing.askingPrice, false);
+      } else field("maxBudget", "Max budget", "amount", existing.maxBudget, false);
       field("expires", offer ? "Expiration date" : "Needed by", "date", existing.expires, false);
-      field("details", "Details", "textarea", existing.details, false);
-      hint = "Leave the date blank for no deadline. Only invited Exchange members see the listing.";
+      field("details", "Notes", "textarea", listingNotes(existing), false);
     } else if (op === "invite" || op === "guest") {
       if (!data.me.admin || (q.person && (!guest || guest.state !== "guest"))) return unavailable();
       title = op === "guest" ? "Add a guest seller" : "Invite a friend";
@@ -403,8 +422,20 @@
       } catch {}
     }
     if (!draft) draft = { key: crypto.randomUUID(), values: {} };
-    if (editingPost && !draft.original) {
-      draft.original = Object.fromEntries(fields.map(({ name, value }) => [name, value]));
+    if (op === "post" || editingPost) {
+      // Earlier drafts stored general terms in a separate field.
+      for (const values of [draft.values, draft.original]) {
+        if (!values || !Object.hasOwn(values, "terms")) continue;
+        values.details = listingNotes(values);
+        delete values.terms;
+      }
+    }
+    if (editingPost) {
+      // Fill fields missing from an older draft without changing its original values.
+      draft.original = {
+        ...Object.fromEntries(fields.map(({ name, value }) => [name, value])),
+        ...draft.original,
+      };
     }
     mem.set(key, draft);
     const inputs = fields
@@ -416,7 +447,9 @@
         if (f.type === "select")
           input = `<select ${attrs} aria-label="${esc(f.label)}"><option value="">Choose…</option>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
         else if (f.type === "textarea")
-          input = `<textarea ${attrs} maxlength="1000">${esc(value)}</textarea>`;
+          input = `<textarea ${attrs} maxlength="${f.name === "details" ? 1200 : 1000}">${esc(value)}</textarea>`;
+        else if (f.type === "amount")
+          input = `<input ${attrs} type="text" maxlength="32" placeholder="${f.name === "maxBudget" ? "$200" : "$50 or up to $50"}" value="${esc(value)}">`;
         else
           input = `<input ${attrs} type="${f.type}" ${f.name === "expires" && !editingPost ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
         return `<div><label for="f-${name}">${esc(f.label)}${f.required ? "" : " <small>(optional)</small>"}</label>${input}</div>`;
@@ -426,7 +459,15 @@
       `<a class="back" href="${esc(parent)}">Back</a>` +
       h(title) +
       (op === "post"
-        ? `<div class="actions">${link("edit/post", { type: "offer" }, "Offer something", "button")}${link("edit/post", { type: "request" }, "Ask for something", "button")}</div>`
+        ? `<nav class="listing-types" aria-label="Choose listing type">${[
+            ["offer", "Selling"],
+            ["request", "Looking for"],
+          ]
+            .map(
+              ([type, label]) =>
+                `<a class="button" href="${esc(hash("edit/post", { type }))}"${type === fixed.type ? ' aria-current="page"' : ""}>${label}</a>`,
+            )
+            .join("")}</nav>`
         : "") +
       `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>`;
     const form = $("editor");
@@ -462,6 +503,7 @@
               ),
             )
           : draft.values;
+        if (editingPost && listing.terms && Object.hasOwn(values, "details")) values.terms = "";
         const result = await rpc(s, "mutation", "save", {
           op,
           key: draft.key,

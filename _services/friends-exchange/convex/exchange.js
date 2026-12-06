@@ -126,6 +126,21 @@ export const board = query({
     };
   },
 });
+function amount(raw, label, showUpTo = true) {
+  const value = clean(raw ?? "", 32, false);
+  if (!value) return "";
+  if (value.toLowerCase() === "free") return "$0";
+  const match = /^(up to\s+)?\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/i.exec(value);
+  const dollars = match?.[2].replaceAll(",", "");
+  if (!dollars || dollars.length > 9) fail("Enter a dollar amount for " + label + ".");
+  const price = Number(dollars + (match[3] || ""));
+  const formatted = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: price % 1 ? 2 : 0,
+  }).format(price);
+  return (match[1] && showUpTo ? "Up to " : "") + formatted;
+}
 function listing(d, originalDeadline = "") {
   const type = clean(d.type),
     expires = day(d.expires, true);
@@ -139,7 +154,10 @@ function listing(d, originalDeadline = "") {
     expires,
     title: clean(d.title, 100),
     terms: clean(d.terms || "", 120, false),
-    details: clean(d.details || "", 1000, false),
+    details: clean(d.details || "", 1200, false),
+    ...(type === "offer"
+      ? { value: amount(d.value, "Value"), askingPrice: amount(d.askingPrice, "Asking price") }
+      : { maxBudget: amount(d.maxBudget, "Max budget", false) }),
   };
 }
 async function change(ctx, me, op, d) {
