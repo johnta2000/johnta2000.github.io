@@ -11,6 +11,9 @@ export default defineSchema({
     label: str,
     email: v.optional(str),
     subject: v.optional(str),
+    inviteEmailKey: v.optional(str),
+    inviteEmailLeaseUntil: v.optional(num),
+    inviteEmailSentAt: v.optional(num),
     state: str,
   })
     .index("email", ["email"])

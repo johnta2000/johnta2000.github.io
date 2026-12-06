@@ -206,7 +206,7 @@
     main.innerHTML =
       h("Exchange members", "Managed by John Ta") +
       `<div class="actions">${link("edit/invite", {}, "Invite a friend", "button primary")}</div>` +
-      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
+      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${p.state === "invited" && p.inviteEmailSent ? "<small>Email sent</small>" : p.state === "invited" && data.inviteEmailReady ? edit("emailInvite", { person: p.id }, "Send invite email") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
   }
   function modal(title, body, parent) {
     dialogParent = parent;
@@ -376,17 +376,37 @@
     } else if (op === "invite" || op === "guest") {
       if (!data.me.admin || (q.person && (!guest || guest.state !== "guest"))) return unavailable();
       title = op === "guest" ? "Add a guest seller" : "Invite a friend";
-      cta = op === "guest" ? "Add guest" : "Authorize invitation";
+      cta =
+        op === "guest"
+          ? "Add guest"
+          : data.inviteEmailReady
+            ? "Send invitation"
+            : "Authorize invitation";
       hint =
         op === "guest"
           ? "John handles inquiries for this seller until they join."
           : q.person
             ? "Invite this guest with the email they use to sign in. Their listings and replies will follow their account."
-            : "Authorize your friend’s email, then send them the Exchange link. They can sign in or create an account with that same email.";
+            : data.inviteEmailReady
+              ? "Your friend will get an email with the Exchange link. They can sign in or create an account with this email address."
+              : "Authorize your friend’s email, then send them the Exchange link. They can sign in or create an account with that same email.";
       if (q.person) fixed.person = q.person;
       field("name", "Display name", "text", guest?.name || "");
       field("label", "Your private label", "text", guest?.label || "", false);
       if (op === "invite") field("email", "Invited email", "email");
+      parent = "#members";
+      target = () => parent;
+    } else if (op === "emailInvite") {
+      if (
+        !data.me.admin ||
+        !data.inviteEmailReady ||
+        guest?.state !== "invited" ||
+        guest.inviteEmailSent
+      )
+        return unavailable();
+      title = "Send invite email";
+      hint = "Send the Exchange link to " + guest.email + ".";
+      cta = "Send invite email";
       parent = "#members";
       target = () => parent;
     } else if (op === "revoke" || op === "label") {
@@ -507,17 +527,34 @@
             )
           : draft.values;
         if (editingPost && listing.terms && Object.hasOwn(values, "details")) values.terms = "";
-        const result = await rpc(s, "mutation", "save", {
-          op,
-          key: draft.key,
-          data: { ...values, ...fixed },
-        });
+        const result =
+          op === "emailInvite"
+            ? await rpc(s, "action", "sendInviteEmail", { person: guest.id })
+            : await rpc(s, "mutation", "save", {
+                op,
+                key: draft.key,
+                data: { ...values, ...fixed },
+              });
         if (gen !== serial) return;
         saved = true;
         mem.delete(key);
         try {
           sessionStorage.removeItem(key);
         } catch {}
+        let inviteMessage = "Invitation authorized. Share the Exchange link with your friend.";
+        if (op === "invite" && data.inviteEmailReady) {
+          try {
+            const status = await rpc(s, "action", "sendInviteEmail", { person: result });
+            inviteMessage =
+              status === "joined"
+                ? "This friend already has Exchange access."
+                : "Invitation email sent.";
+          } catch {
+            inviteMessage =
+              "Access saved. The invitation email couldn’t be sent. You can retry from Members.";
+          }
+          if (gen !== serial) return;
+        }
         const refreshed = await rpc(s, "query", "board", {});
         if (gen !== serial) return;
         data = refreshed;
@@ -526,10 +563,14 @@
           op === "post"
             ? "Posted to the board."
             : op === "invite"
-              ? "Invitation authorized. Share this page with your friend."
-              : editingPost
-                ? "Listing updated."
-                : "Saved.";
+              ? inviteMessage
+              : op === "emailInvite"
+                ? result === "joined"
+                  ? "This friend already has Exchange access."
+                  : "Invitation email sent."
+                : editingPost
+                  ? "Listing updated."
+                  : "Saved.";
         const dest = target(result);
         if (dest === location.hash) draw();
         else location.hash = dest;

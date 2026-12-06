@@ -1,6 +1,8 @@
 import {
   queryGeneric as query,
   mutationGeneric as mutation,
+  actionGeneric as action,
+  makeFunctionReference,
   internalMutationGeneric as internalMutation,
 } from "convex/server";
 import { v, ConvexError } from "convex/values";
@@ -14,6 +16,7 @@ const clean = (x, max = 180, required = true) => {
   return x.trim();
 };
 const ownerEmail = "johnta2018@gmail.com";
+const inviteEmailTemplate = "cmxbg5fg30xhr0k1320ufgn7i";
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Los_Angeles",
@@ -100,11 +103,19 @@ export const board = query({
       replies = await ctx.db.query("replies").collect();
     return {
       me: { id: me._id, name: me.name, admin: me.admin },
+      inviteEmailReady: me.admin && Boolean(process.env.LOOPS_API_KEY),
       people: people
         .filter((p) => me.admin || p.state === "active")
         .map((p) =>
           me.admin
-            ? { id: p._id, name: p.name, label: p.label, email: p.email || "", state: p.state }
+            ? {
+                id: p._id,
+                name: p.name,
+                label: p.label,
+                email: p.email || "",
+                state: p.state,
+                inviteEmailSent: Boolean(p.inviteEmailSentAt),
+              }
             : { id: p._id, name: p.name },
         ),
       plans: [], // Older clients expect this field when opening the board.
@@ -265,6 +276,78 @@ export const save = mutation({
     return result;
   },
 });
+export const startInviteEmail = internalMutation({
+  args: { person: v.id("people") },
+  handler: async (ctx, { person }) => {
+    const me = await user(ctx);
+    if (!me.admin) fail("Only John can send Exchange invitations.");
+    const member = await record(ctx, "people", person);
+    if (member.state === "active") return { status: "joined" };
+    if (member.state !== "invited" || !member.email) fail("This invitation is unavailable.");
+    if (member.inviteEmailSentAt) return { status: "sent" };
+    if (!process.env.LOOPS_API_KEY)
+      fail("Invitation email is unavailable. Share the Exchange link directly.");
+    const now = Date.now();
+    if ((member.inviteEmailLeaseUntil || 0) > now)
+      fail("This invitation email is already being sent.");
+    const key = member.inviteEmailKey || "friends-exchange-" + crypto.randomUUID();
+    const leaseUntil = now + 60000;
+    await ctx.db.patch(person, { inviteEmailKey: key, inviteEmailLeaseUntil: leaseUntil });
+    return { status: "send", email: member.email, key, leaseUntil };
+  },
+});
+
+export const finishInviteEmail = internalMutation({
+  args: { person: v.id("people"), leaseUntil: v.number(), sent: v.boolean() },
+  handler: async (ctx, { person, leaseUntil, sent }) => {
+    const member = await ctx.db.get(person);
+    if (!member || member.inviteEmailLeaseUntil !== leaseUntil) return;
+    await ctx.db.patch(person, {
+      inviteEmailLeaseUntil: undefined,
+      ...(sent ? { inviteEmailSentAt: Date.now() } : {}),
+    });
+  },
+});
+
+export const sendInviteEmail = action({
+  args: { person: v.id("people") },
+  handler: async (ctx, { person }) => {
+    const delivery = await ctx.runMutation(makeFunctionReference("exchange:startInviteEmail"), {
+      person,
+    });
+    if (delivery.status !== "send") return delivery.status;
+    let sent = false;
+    try {
+      const response = await fetch("https://app.loops.so/api/v1/transactional", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + process.env.LOOPS_API_KEY,
+          "Content-Type": "application/json",
+          "Idempotency-Key": delivery.key,
+        },
+        body: JSON.stringify({
+          transactionalId: inviteEmailTemplate,
+          email: delivery.email,
+          addToAudience: false,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      // Retries use the same key and payload. A duplicate means Loops already accepted it.
+      sent = response.status === 409 || (response.ok && (await response.json()).success === true);
+    } catch {
+      // Keep the same idempotency key for retries after an ambiguous response.
+    } finally {
+      await ctx.runMutation(makeFunctionReference("exchange:finishInviteEmail"), {
+        person,
+        leaseUntil: delivery.leaseUntil,
+        sent,
+      });
+    }
+    if (!sent) fail("The email couldn’t be sent. Try again or share the Exchange link directly.");
+    return "sent";
+  },
+});
+
 export const importGuestSample = internalMutation({
   args: { name: v.string(), title: v.string(), details: v.string(), terms: v.string() },
   handler: async (ctx, d) => {
