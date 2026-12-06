@@ -15,6 +15,10 @@ a:hover,button:hover { text-decoration:underline }
 h1 { font-size:clamp(1.8rem,3vw,2.5rem); line-height:1.15; margin:26px 0 22px; font-weight:660; letter-spacing:-.045em }
 #gate { border:1px solid #d3dbd1; background:white; border-radius:12px }
 .toolbar { margin-bottom:12px; font-size:.875rem }
+.status-filters { display:flex; flex:none; gap:2px; padding:2px; border:1px solid #cbd6ce; border-radius:7px; background:#f0f4f1 }
+.status-filters a { display:inline-flex; align-items:center; min-height:34px; padding-inline:11px; border-radius:4px; color:#3d5347; text-decoration:none; white-space:nowrap }
+.status-filters a:hover { background:#e4ece6 }
+.status-filters a[aria-current] { background:#d7e7db; color:#16412c; font-weight:650 }
 input { width:min(290px,100%); min-width:0; font:inherit; padding:8px 11px; border:1px solid #b9c5be; border-radius:5px; background:white }
 #count { margin-left:auto; color:#506258; white-space:nowrap; font-variant-numeric:tabular-nums }
 .sheet { max-height:75vh; overflow:auto; border:1px solid #b8c8bd; background:white }
@@ -29,6 +33,9 @@ thead a:focus-visible { outline-offset:-3px }
 thead span { color:#73897a; font-weight:400 } thead [aria-sort] span { color:#125f39; font-weight:700 }
 .name-heading { width:26% }.status-heading { width:10% }.model-heading { width:15% }.frequency-heading { width:15% }.time-heading { width:18% }.actions-heading { width:16% }
 tbody tr { background:#fff } tbody tr:nth-child(even) { background:#f6f8f6 } tbody tr:hover,tbody tr:focus-within { background:#ebf4ee }
+tbody tr.inactive-job { background:#ebedeb; color:#4c5550 }
+tbody tr.inactive-job:hover,tbody tr.inactive-job:focus-within { background:#e2e6e2 }
+.inactive-job .actions a,.inactive-job .frequency small,.inactive-job .model small { color:#4c5550 }
 .job-name { font-weight:580 } .time { font-variant-numeric:tabular-nums }
 .status span { display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
 .status span::before { content:""; width:7px; height:7px; border-radius:50%; background:#15824f }
@@ -42,11 +49,16 @@ tbody tr { background:#fff } tbody tr:nth-child(even) { background:#f6f8f6 } tbo
 .meta p { margin:8px 0 }
 @media(max-width:760px) {
   main { padding-inline:12px } h1 { margin-block:20px 16px }
-  input { font-size:16px } thead a,.actions a,nav a,button { min-height:44px }
+  input { font-size:16px } thead a,.actions a,nav a,button,.status-filters a { min-height:44px }
   .sheet { max-height:72vh }
   .name-heading { width:18% }.status-heading { width:11% }.model-heading { width:15% }.frequency-heading { width:17% }
   .time-heading { width:19% }.actions-heading { width:20% }
   .job-name { position:sticky; left:0; z-index:1; background:inherit }
   .name-heading { left:0; z-index:3 }
   tbody th,td { padding:5px 10px }
+}
+@media(max-width:560px) {
+  .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px }
+  .status-filters { grid-column:1/-1; justify-self:start }
+  .toolbar input { width:100% }
 }

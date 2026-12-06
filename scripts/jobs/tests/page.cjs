@@ -54,6 +54,25 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     const sort = key => page.locator('[data-sort="' + key + '"]').click();
     assert.deepEqual(await rows.locator('.status').allTextContents(), ['Active','Active','Inactive']);
     assert.equal(await page.locator('#count').innerText(), '3 jobs');
+    const filters = page.getByRole('group', {name:'Filter by status'});
+    const active = filters.getByRole('link', {name:'Active', exact:true});
+    const inactive = filters.getByRole('link', {name:'Inactive', exact:true});
+    const all = filters.getByRole('link', {name:'All jobs'});
+    const inactiveRow = rows.filter({hasText:'Monthly sample'});
+    assert.equal(await all.getAttribute('aria-current'), 'page');
+    assert.deepEqual(await page.locator('#rows .inactive-job .job-name').allTextContents(), ['Monthly sample']);
+    const background = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
+    const inactiveBackground = await background(inactiveRow);
+    assert.notEqual(inactiveBackground, await background(row));
+    assert.notEqual(inactiveBackground, await background(rows.nth(1)));
+    await inactiveRow.getByRole('link', {name:/Manage/}).focus();
+    assert.notEqual(await background(inactiveRow), await background(row));
+    await page.locator('#search').focus();
+    if (width < 760) {
+      const box = await inactive.boundingBox();
+      assert.ok(box.height >= 44 && box.x + box.width <= width);
+      assert.equal(await background(inactiveRow.locator('.job-name')), inactiveBackground);
+    }
     const sheet = page.locator('.sheet');
     assert.equal(await sheet.evaluate(el => el.scrollWidth > el.clientWidth), width < 760);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -83,6 +102,24 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     assert.deepEqual(await names(), ['Weekly sample']);
     await page.locator('#search').fill('');
 
+    await active.click();
+    assert.equal(await active.getAttribute('aria-current'), 'page');
+    assert.equal(new URL(page.url()).searchParams.get('status'), 'active');
+    assert.deepEqual(await names(), ['Weekly sample','Yearly inventory review']);
+    await inactive.click();
+    assert.equal(await inactive.getAttribute('aria-current'), 'page');
+    assert.equal(new URL(page.url()).searchParams.get('sort'), 'model-desc');
+    assert.deepEqual(await names(), ['Monthly sample']);
+    await page.goBack();
+    assert.equal(await active.getAttribute('aria-current'), 'page');
+    await page.goForward();
+    assert.deepEqual(await names(), ['Monthly sample']);
+    await page.reload(); await rows.first().waitFor();
+    assert.equal(await inactive.getAttribute('aria-current'), 'page');
+    await all.click();
+    assert.equal(new URL(page.url()).searchParams.has('status'), false);
+    assert.equal(await rows.count(), 3);
+
     await sort('name');
     assert.deepEqual(await names(), ['Monthly sample','Weekly sample','Yearly inventory review']);
     await sort('name');
@@ -111,7 +148,8 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     await fresh.goto(origin + '/tools/jobs/?status=paused');
     await fresh.locator('#rows tr').waitFor();
     assert.equal(await fresh.locator('#rows tr').count(),1);
-    await fresh.getByRole('link',{name:'Show all jobs'}).click();
+    assert.equal(await fresh.getByRole('link',{name:'Inactive', exact:true}).getAttribute('aria-current'), 'page');
+    await fresh.getByRole('link',{name:'All jobs'}).click();
     assert.equal(await fresh.locator('#rows tr').count(),3);
     await fresh.goto(copied); await fresh.locator('#rows tr').waitFor();
     assert.match(await fresh.locator('#rows tr').innerText(), /Monthly sample/);

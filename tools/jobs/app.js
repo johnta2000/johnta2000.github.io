@@ -56,7 +56,6 @@
     const sort = /^(name|status|model|frequency|time)-(asc|desc)$/.exec(url.searchParams.get('sort'));
     const status = url.searchParams.get('status');
     return {
-      // Explicit status links from the former two-tab layout remain usable.
       status: ['paused', 'active'].includes(status) ? status : '',
       column: sort?.[1] || 'status', direction: sort?.[2] || 'asc',
       search: new URLSearchParams(url.hash.slice(1)).get('q') || ''
@@ -104,11 +103,12 @@
     return (direction === 'desc' ? -order : order) || collator.compare(a.name, b.name) || collator.compare(a.id, b.id);
   }
   function jobRow(job) {
-    const row = element('tr');
+    const active = job.status === 'ACTIVE';
+    const row = element('tr', '', active ? '' : 'inactive-job');
     const name = element('th', job.name, 'job-name');
     name.scope = 'row';
     const status = element('td', '', 'status');
-    status.append(element('span', job.statusText, job.status === 'ACTIVE' ? 'active' : 'inactive'));
+    status.append(element('span', job.statusText, active ? 'active' : 'inactive'));
     const model = element('td', '', 'model');
     model.append(element('span', job.model || 'Unknown'));
     if (job.effortLabel) {
@@ -148,8 +148,12 @@
       else link.parentElement.removeAttribute('aria-sort');
       link.querySelector('span').textContent = current ? (direction === 'asc' ? '↑' : '↓') : '↕';
     }
-    $('show-all').hidden = !status;
-    $('show-all').href = urlFor({ ...state, status:'' });
+    for (const link of document.querySelectorAll('[data-status]')) {
+      const selected = link.dataset.status;
+      link.href = urlFor({ ...state, status:selected });
+      if (selected === status) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
     if ($('search').value !== search) $('search').value = search;
     const query = search.trim().toLowerCase();
     const matches = snapshot.jobs.map(tableJob).filter(job => {
@@ -211,10 +215,11 @@
       mounted = true;
     }
   }
-  for (const link of document.querySelectorAll('[data-sort], #show-all')) {
+  for (const link of document.querySelectorAll('[data-sort], [data-status]')) {
     link.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      if (link.href === location.href) return;
       history.pushState(null, '', link.href);
       searchStarted = false;
       render();
