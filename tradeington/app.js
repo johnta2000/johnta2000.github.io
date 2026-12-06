@@ -212,7 +212,7 @@
     dialogParent = parent;
     opened = location.hash;
     dialog.innerHTML =
-      `<div class="spread"><h2 id="detail-title">${esc(title)}</h2><button type="button" id="dismiss" aria-label="Close">×</button></div>` +
+      `<div class="dialog-heading"><h2 id="detail-title">${esc(title)}</h2><button type="button" id="dismiss" aria-label="Close">×</button></div>` +
       body;
     if (!dialog.open) dialog.showModal();
     $("dismiss").onclick = closeModal;
