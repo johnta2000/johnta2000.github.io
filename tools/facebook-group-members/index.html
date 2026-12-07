@@ -10,13 +10,14 @@
   <style>
     :root {
       color-scheme: light;
-      --page: #f5f4ef;
-      --paper: #fffefa;
-      --ink: #172c29;
-      --muted: #50635d;
-      --line: #dde3dc;
-      --plot: #267260;
-      --highlight: #e8f1eb;
+      --page: #f5f8fd;
+      --paper: #ffffff;
+      --ink: #000000;
+      --muted: #45505b;
+      --line: #dce8f8;
+      --plot: #4996e3;
+      --highlight: #eef5ff;
+      --link: #145681;
     }
     * { box-sizing: border-box; }
     body {
@@ -33,31 +34,26 @@
     #date, .meta, .empty { color: var(--muted); margin-top: 7px; }
     section { border: 1px solid var(--line); background: var(--paper); border-radius: 16px; padding: 22px; }
     section + section { margin-top: 18px; }
-    a { color: inherit; text-underline-offset: 3px; }
+    a { color: var(--link); text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid var(--plot); outline-offset: 3px; }
-    .group-list { padding: 0; margin: 16px 0 0; list-style: none; }
-    .group-list li {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
-      align-items: center;
-      gap: 8px 16px;
-      border-top: 1px solid var(--line);
-      padding: 12px 0;
-    }
-    .group-name { grid-column: 1; }
-    .count {
-      grid-column: 2;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      font-weight: 650;
-    }
-    .unavailable { color: var(--muted); font-weight: normal; font-size: .88rem; }
+    .group-table { table-layout: auto; }
+    .group-table th, .group-table td { padding: 8px 12px; text-align: center; }
+    .group-table thead { background: var(--page); }
+    .group-table th:first-child, .group-table td:first-child { text-align: left; }
+    .group-table th:nth-child(2), .group-table td:nth-child(2) { text-align: right; }
+    .group-name { overflow-wrap: anywhere; font-weight: 550; }
+    .count { font-variant-numeric: tabular-nums; font-weight: 650; }
+    .unavailable, .empty-cell { color: var(--muted); font-weight: 400; }
     .open-group {
-      grid-column: 3;
-      font-weight: 650;
-      white-space: nowrap;
+      display: inline-grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
     }
-    .history-link { grid-column: 4; white-space: nowrap; }
+    .open-group:hover { background: var(--highlight); }
+    .open-group svg { width: 19px; height: 19px; }
+    .history-link { display: inline-block; padding: 10px 0; white-space: nowrap; }
     .group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
     #access-status { color: var(--muted); }
     #back { margin-bottom: 12px; }
@@ -72,23 +68,27 @@
     @media (max-width: 510px) {
       main { margin: 22px auto; }
       section { padding: 15px; }
-      .group-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
-      .group-name { grid-column: 1 / 3; }
-      .count { grid-column: 3; grid-row: 1; }
-      .open-group { grid-column: 1; grid-row: 2; }
-      .history-link { grid-column: 2 / 4; grid-row: 2; justify-self: end; }
+      .group-table th, .group-table td { padding-inline: 3px; }
+      .group-table { font-size: .875rem; }
+      .group-table th { overflow-wrap: normal; }
       canvas { height: 220px; }
     }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="chain-icon" viewBox="0 0 24 24">
+      <path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7l-2.3 2.3m2 5a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7l2.3-2.3"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
   <main>
     <header>
       <a id="back" href="./" data-history hidden>All groups</a>
       <h1 id="title">Facebook group member counts</h1>
       <p class="meta" id="date" hidden></p>
       <div class="group-actions meta">
-        <a id="sign-in" href="https://accounts.john-ta.com/sign-in?redirect_url=https%3A%2F%2Fwww.john-ta.com%2Ftools%2Ffacebook-group-members%2F">Sign in for counts</a>
+        <a id="sign-in" hidden href="https://accounts.john-ta.com/sign-in?redirect_url=https%3A%2F%2Fwww.john-ta.com%2Ftools%2Ffacebook-group-members%2F">Sign in for counts</a>
         <span id="access-status" role="status"></span>
         <button id="sign-out" type="button" hidden>Switch account</button>
       </div>
@@ -96,83 +96,86 @@
     <section id="overview" aria-labelledby="overview-heading">
       <h2 id="overview-heading">Facebook groups</h2>
       <p class="meta" id="coverage" hidden></p>
-      <ul class="group-list" id="group-list">
-        <li data-group="nextcardhq">
-          <span class="group-name">Maximize Card Benefits &amp; Rewards with nextcard</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/nextcardhq/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Maximize Card Benefits &amp; Rewards with nextcard on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=nextcardhq" data-history hidden
-            aria-label="View Maximize Card Benefits &amp; Rewards with nextcard member history">History</a>
-        </li>
-        <li data-group="atmossummit">
-          <span class="group-name">Alaska Airlines Atmos Summit Fan Club (&amp; Ascent)</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/atmossummit/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Alaska Airlines Atmos Summit Fan Club (&amp; Ascent) on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=atmossummit" data-history hidden
-            aria-label="View Alaska Airlines Atmos Summit Fan Club (&amp; Ascent) member history">History</a>
-        </li>
-        <li data-group="alaskaairlines">
-          <span class="group-name">Alaska Airlines Atmos Points: Tips &amp; Tricks</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/alaskaairlines/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Alaska Airlines Atmos Points: Tips &amp; Tricks on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=alaskaairlines" data-history hidden
-            aria-label="View Alaska Airlines Atmos Points: Tips &amp; Tricks member history">History</a>
-        </li>
-        <li data-group="pazecheckout">
-          <span class="group-name">Paze Tips &amp; Tricks</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/pazecheckout/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Paze Tips &amp; Tricks on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=pazecheckout" data-history hidden
-            aria-label="View Paze Tips &amp; Tricks member history">History</a>
-        </li>
-        <li data-group="chasecards">
-          <span class="group-name">Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/chasecards/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=chasecards" data-history hidden
-            aria-label="View Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club member history">History</a>
-        </li>
-        <li data-group="venturex">
-          <span class="group-name">Capital One Venture Cardholders</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/venturex/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Capital One Venture Cardholders on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=venturex" data-history hidden
-            aria-label="View Capital One Venture Cardholders member history">History</a>
-        </li>
-        <li data-group="biltcard">
-          <span class="group-name">Bilt 2.0 Cardholders</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/biltcard/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Bilt 2.0 Cardholders on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=biltcard" data-history hidden
-            aria-label="View Bilt 2.0 Cardholders member history">History</a>
-        </li>
-        <li data-group="leadinghotels">
-          <span class="group-name">Leading Hotels of the World: Leaders Club Points Maxxers</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/leadinghotels/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open Leading Hotels of the World: Leaders Club Points Maxxers on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=leadinghotels" data-history hidden
-            aria-label="View Leading Hotels of the World: Leaders Club Points Maxxers member history">History</a>
-        </li>
-        <li data-group="inkindapp">
-          <span class="group-name">inKind fan club</span>
-          <span class="count" hidden></span>
-          <a class="open-group" href="https://www.facebook.com/groups/inkindapp/" target="_blank" rel="noopener noreferrer"
-            aria-label="Open inKind fan club on Facebook">Open Facebook</a>
-          <a class="history-link" href="?group=inkindapp" data-history hidden
-            aria-label="View inKind fan club member history">History</a>
-        </li>
-      </ul>
+      <table class="group-table" aria-labelledby="overview-heading">
+        <thead><tr><th scope="col">Group</th><th scope="col">Members</th><th scope="col">Facebook</th><th scope="col">History</th></tr></thead>
+        <tbody id="group-list">
+          <tr data-group="nextcardhq">
+            <th scope="row" class="group-name">Maximize Card Benefits &amp; Rewards with nextcard</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/nextcardhq/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Maximize Card Benefits &amp; Rewards with nextcard on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=nextcardhq" data-history hidden
+              aria-label="View Maximize Card Benefits &amp; Rewards with nextcard member history">View</a></td>
+          </tr>
+          <tr data-group="atmossummit">
+            <th scope="row" class="group-name">Alaska Airlines Atmos Summit Fan Club (&amp; Ascent)</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/atmossummit/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Alaska Airlines Atmos Summit Fan Club (&amp; Ascent) on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=atmossummit" data-history hidden
+              aria-label="View Alaska Airlines Atmos Summit Fan Club (&amp; Ascent) member history">View</a></td>
+          </tr>
+          <tr data-group="alaskaairlines">
+            <th scope="row" class="group-name">Alaska Airlines Atmos Points: Tips &amp; Tricks</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/alaskaairlines/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Alaska Airlines Atmos Points: Tips &amp; Tricks on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=alaskaairlines" data-history hidden
+              aria-label="View Alaska Airlines Atmos Points: Tips &amp; Tricks member history">View</a></td>
+          </tr>
+          <tr data-group="pazecheckout">
+            <th scope="row" class="group-name">Paze Tips &amp; Tricks</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/pazecheckout/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Paze Tips &amp; Tricks on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=pazecheckout" data-history hidden
+              aria-label="View Paze Tips &amp; Tricks member history">View</a></td>
+          </tr>
+          <tr data-group="chasecards">
+            <th scope="row" class="group-name">Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/chasecards/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=chasecards" data-history hidden
+              aria-label="View Chase Sapphire Reserve &amp; Chase Sapphire Preferred Fan Club member history">View</a></td>
+          </tr>
+          <tr data-group="venturex">
+            <th scope="row" class="group-name">Capital One Venture Cardholders</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/venturex/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Capital One Venture Cardholders on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=venturex" data-history hidden
+              aria-label="View Capital One Venture Cardholders member history">View</a></td>
+          </tr>
+          <tr data-group="biltcard">
+            <th scope="row" class="group-name">Bilt 2.0 Cardholders</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/biltcard/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Bilt 2.0 Cardholders on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=biltcard" data-history hidden
+              aria-label="View Bilt 2.0 Cardholders member history">View</a></td>
+          </tr>
+          <tr data-group="leadinghotels">
+            <th scope="row" class="group-name">Leading Hotels of the World: Leaders Club Points Maxxers</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/leadinghotels/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open Leading Hotels of the World: Leaders Club Points Maxxers on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=leadinghotels" data-history hidden
+              aria-label="View Leading Hotels of the World: Leaders Club Points Maxxers member history">View</a></td>
+          </tr>
+          <tr data-group="inkindapp">
+            <th scope="row" class="group-name">inKind fan club</th>
+            <td class="count empty-cell">—</td>
+            <td><a class="open-group" href="https://www.facebook.com/groups/inkindapp/" target="_blank" rel="noopener noreferrer"
+              aria-label="Open inKind fan club on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></td>
+            <td><span class="empty-cell">—</span><a class="history-link" href="?group=inkindapp" data-history hidden
+              aria-label="View inKind fan club member history">View</a></td>
+          </tr>
+        </tbody>
+      </table>
     </section>
     <div id="detail" hidden>
-      <p class="group-actions"><a class="open-group" id="detail-facebook" target="_blank" rel="noopener noreferrer">Open on Facebook</a></p>
+      <p class="group-actions"><a class="open-group" id="detail-facebook" target="_blank" rel="noopener noreferrer" aria-label="Open group on Facebook"><svg aria-hidden="true"><use href="#chain-icon"/></svg></a></p>
       <section aria-labelledby="trend-heading">
         <h2 id="trend-heading">Member count over time</h2>
         <p id="trend-note" class="empty"></p>
@@ -187,8 +190,6 @@
       </section>
     </div>
   </main>
-  <script defer data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k"
-    src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

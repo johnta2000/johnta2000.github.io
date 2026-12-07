@@ -36,9 +36,11 @@ function renderTracker(snapshots) {
     const group = latest.groups.find((entry) => slug(entry.url) === row.dataset.group);
     const count = row.querySelector(".count");
     count.textContent = countLabel(group);
+    count.classList.remove("empty-cell");
     count.classList.toggle("unavailable", !hasCount(group) && !hasLabel(group));
-    count.hidden = false;
-    row.querySelector(".history-link").hidden = false;
+    const link = row.querySelector(".history-link");
+    link.previousElementSibling.hidden = true;
+    link.hidden = false;
   }
 
   function drawTrend(canvas, history) {
@@ -116,7 +118,9 @@ function renderTracker(snapshots) {
     get("detail").hidden = false;
     get("back").hidden = false;
     get("title").textContent = group.name;
-    get("detail-facebook").href = group.url;
+    const facebookLink = get("detail-facebook");
+    facebookLink.href = group.url;
+    facebookLink.setAttribute("aria-label", `Open ${group.name} on Facebook`);
     document.title = group.name + " · Member counts";
     const total = history.filter((item) => item.reading).length;
     const note = total === 1 ? "1 count so far" : `${total} counts`;
@@ -177,37 +181,56 @@ function acceptsConvex(token) {
   }
 }
 
+function loadClerk() {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js";
+    script.dataset.clerkPublishableKey = "pk_live_Y2xlcmsuam9obi10YS5jb20k";
+    script.onload = () => window.Clerk ? resolve(window.Clerk) : reject(new Error("Secure sign-in is unavailable."));
+    script.onerror = () => reject(new Error("Secure sign-in is unavailable."));
+    document.head.append(script);
+  });
+}
+
 async function openTracker() {
   const status = document.getElementById("access-status");
   const signIn = document.getElementById("sign-in");
-  const returnUrl = new URL(location.pathname, location.origin);
+  const returnUrl = new URL("https://www.john-ta.com/tools/facebook-group-members/");
   const selected = new URLSearchParams(location.search).get("group");
   if ([...document.getElementById("group-list").children].some((row) => row.dataset.group === selected)) {
     returnUrl.searchParams.set("group", selected);
+  }
+  if (location.origin !== returnUrl.origin) {
+    signIn.href = returnUrl.href;
+    signIn.textContent = "Open live tracker for counts";
+    signIn.hidden = false;
+    return;
   }
   const signInUrl = new URL(signIn.href);
   signInUrl.searchParams.set("redirect_url", returnUrl.href);
   signIn.href = signInUrl.href;
   const switchAccount = document.getElementById("sign-out");
   try {
-    const clerk = window.Clerk;
-    if (!clerk) throw new Error("Secure sign-in is unavailable.");
+    const clerk = await loadClerk();
     await clerk.load({ runtimeEnvironment: "headless" });
-    if (!clerk.session) return;
+    if (!clerk.session) {
+      signIn.hidden = false;
+      return;
+    }
 
-    status.textContent = "Loading member counts…";
-    switchAccount.hidden = false;
     switchAccount.addEventListener("click", async () => {
       try {
-        await clerk.signOut({ redirectUrl: window.location.href });
+        await clerk.signOut({ redirectUrl: returnUrl.href });
       } catch {
         status.textContent = "Sign-out failed. Please try again.";
       }
     });
-    const sessionToken = await clerk.session.getToken();
-    const token = acceptsConvex(sessionToken) ? sessionToken :
-      await clerk.session.getToken({ template: "convex" }).catch(() => null) || sessionToken;
-    if (!token) throw new Error("Your sign-in session expired.");
+    const token = await clerk.session.getToken({ template: "convex" }).catch(() => null) ||
+      await clerk.session.getToken();
+    if (!acceptsConvex(token)) {
+      switchAccount.hidden = false;
+      throw new Error("Your session could not load member counts. Try switching accounts.");
+    }
     const response = await fetch("https://merry-zebra-914.convex.cloud/api/query", {
       method: "POST",
       cache: "no-store",
@@ -217,6 +240,7 @@ async function openTracker() {
     const result = await response.json();
     if (!response.ok || result.status !== "success") {
       const denied = typeof result.errorData === "string" && result.errorData.includes("approved email");
+      switchAccount.hidden = !denied;
       throw new Error(denied
         ? "This account does not have access to the tracker."
         : "The tracker could not load. Refresh to try again.");
@@ -231,6 +255,7 @@ async function openTracker() {
     switchAccount.hidden = true;
   } catch (error) {
     status.textContent = error.message;
+    signIn.hidden = !switchAccount.hidden;
   }
 }
 
