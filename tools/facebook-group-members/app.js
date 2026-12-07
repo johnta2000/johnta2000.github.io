@@ -195,7 +195,7 @@ async function openTracker() {
     });
     const result = await response.json();
     if (!response.ok || result.status !== "success") {
-      const denied = /approved email/.test(result.errorMessage ?? "");
+      const denied = typeof result.errorData === "string" && result.errorData.includes("approved email");
       throw new Error(denied
         ? "This account does not have access to the tracker."
         : "The tracker could not load. Refresh to try again.");
