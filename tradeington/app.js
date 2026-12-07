@@ -669,21 +669,114 @@
       };
     });
   }
+  function usesBoardSignIn() {
+    const query = new URLSearchParams(location.search);
+    return currentAuthMode() === "sign-in" && query.get("flow") !== "clerk";
+  }
+  function showEmailSignIn() {
+    const clerk = window.Clerk;
+    const attempt = clerk.client.signIn;
+    const wantsCode = location.hash === "#sign-in-code";
+    const enteringCode =
+      wantsCode &&
+      attempt.status === "needs_first_factor" &&
+      attempt.firstFactorVerification?.strategy === "email_code";
+    if (wantsCode && !enteringCode) history.replaceState(null, "", authUrl("sign-in"));
+    main.innerHTML =
+      h(
+        enteringCode ? "Enter your sign-in code" : "Sign in to Tradeington City",
+        enteringCode ? "Check your email for the code." : "Use the email John invited.",
+      ) +
+      `<a class="back" href="${esc(location.pathname + destination())}">Back to Tradeington City</a>` +
+      `<form id="email-sign-in" class="panel">
+        ${enteringCode ? '<label for="sign-in-code">Verification code</label><input id="sign-in-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required />' : '<label for="sign-in-email">Email address</label><input id="sign-in-email" name="email" type="email" autocomplete="email" required />'}
+        <p class="form-error error" role="alert"></p>
+        <div class="actions">
+          <button class="primary" type="submit">${enteringCode ? "Sign in" : "Send sign-in code"}</button>
+          ${enteringCode ? linkToAuth("sign-in", "Use another email or request a new code") : linkToAuth("sign-up", "Create account")}
+        </div>
+      </form>`;
+    const form = $("email-sign-in");
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      if (button.disabled) return;
+      button.disabled = true;
+      const status = form.querySelector(".form-error");
+      status.textContent = "";
+      const values = new FormData(form);
+      try {
+        if (!enteringCode) {
+          const started = await clerk.client.signIn.create({
+            identifier: values.get("email").trim(),
+          });
+          if (!form.isConnected) return;
+          const factor = started.supportedFirstFactors?.find(
+            (item) => item.strategy === "email_code",
+          );
+          if (!factor) {
+            showProviderSignIn();
+            return;
+          }
+          await started.prepareFirstFactor({
+            strategy: "email_code",
+            emailAddressId: factor.emailAddressId,
+          });
+          if (form.isConnected) location.hash = "sign-in-code";
+          return;
+        }
+
+        const result = await attempt.attemptFirstFactor({
+          strategy: "email_code",
+          code: values.get("code").trim(),
+        });
+        if (!form.isConnected) return;
+        if (result.status !== "complete" || !result.createdSessionId) {
+          showProviderSignIn();
+          return;
+        }
+        // Tradeington controls the return after it checks the invitation.
+        await clerk.setActive({ session: result.createdSessionId, navigate: async () => {} });
+        await onSession(clerk.session);
+      } catch (error) {
+        if (form.isConnected) {
+          const problem = error.errors?.[0];
+          status.textContent =
+            problem?.code === "form_identifier_not_found"
+              ? "This email doesn’t have a site account yet. Choose Create account to get started."
+              : problem?.longMessage ||
+                problem?.message ||
+                "Couldn’t complete sign-in. Please try again.";
+        }
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  const linkToAuth = (mode, text) => `<a href="${esc(authUrl(mode))}">${esc(text)}</a>`;
+  function showProviderSignIn() {
+    history.replaceState(null, "", authUrl("sign-in") + "&flow=clerk");
+    showAuth("sign-in");
+  }
   function showAuth(mode) {
     const signUp = mode === "sign-up",
       returnUrl = location.origin + location.pathname + destination(),
       options = {
         routing: "hash",
-        signInUrl: authUrl("sign-in"),
+        signInUrl: signUp ? authUrl("sign-in") : authUrl("sign-in") + "&flow=clerk",
         signUpUrl: authUrl("sign-up"),
         forceRedirectUrl: returnUrl,
         signUpForceRedirectUrl: returnUrl,
         signInForceRedirectUrl: returnUrl,
       };
+    $("brand").href = returnUrl;
+    if (usesBoardSignIn()) {
+      showEmailSignIn();
+      return;
+    }
     main.innerHTML =
       h("Tradeington City", "Use the email John invited.") +
       `<a class="back" href="${esc(returnUrl)}">Back to Tradeington City</a>`;
-    $("brand").href = returnUrl;
     auth.hidden = false;
     mountedAuth = mode;
     if (signUp) window.Clerk.mountSignUp(auth, options);
@@ -764,7 +857,10 @@
       await onSession(prior);
     }
   };
-  window.addEventListener("hashchange", draw);
+  window.addEventListener("hashchange", () => {
+    if (!session && usesBoardSignIn() && window.Clerk?.client) showEmailSignIn();
+    else draw();
+  });
   window.addEventListener("focus", refresh);
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && (currentAuthMode() || !session)) location.reload();
