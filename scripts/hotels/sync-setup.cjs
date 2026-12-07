@@ -8,14 +8,14 @@ const output = path.resolve(__dirname, '../../hotels/setup.json');
 const clients = { claude: 'claude', chatgpt: 'chatgpt', other: 'custom' };
 
 async function capture(page, app) {
-  const toggle = page.locator('[aria-describedby="mcp-client-' + clients[app] + '"]');
-  await toggle.click();
+  await page.goto(`${source}?app=${app}`, {waitUntil: 'domcontentloaded', timeout: 45000});
   await page.waitForFunction(id => document.querySelector(
     '[aria-describedby="mcp-client-' + id + '"]'
   )?.getAttribute('aria-pressed') === 'true', clients[app]);
 
   return page.evaluate(() => {
-    const heading = [...document.querySelectorAll('h2')].find(h => h.textContent.trim() === 'Set up nextcard');
+    const heading = [...document.querySelectorAll('h2')].find(h => /^Set up nextcard(?: in chat)?$/.test(h.textContent.trim()));
+    if (!heading) throw new Error('Could not find the nextcard setup heading');
     const chooser = document.getElementById('mcp-setup-heading').closest('section');
     const guide = document.getElementById('mcp-guide-heading').closest('section');
     const questions = document.getElementById('ask').closest('section');
@@ -76,13 +76,11 @@ async function main() {
   const browser = await chromium.launch({channel: 'chrome', headless: true});
   try {
     const page = await browser.newPage();
-    await page.goto(source, {waitUntil: 'domcontentloaded', timeout: 45000});
-    await page.locator('#mcp-setup-heading').waitFor();
+    const views = {};
+    for (const client of Object.keys(clients)) views[client] = await capture(page, client);
     const styles = await page.locator('link[rel="stylesheet"]').evaluateAll(links => links.map(link => link.href));
     if (!styles.length || styles.some(url => !url.startsWith('https://www.nextcard.com/_next/static/'))) throw new Error('Unexpected stylesheets');
     const fontClass = await page.locator('html').getAttribute('class');
-    const views = {};
-    for (const client of Object.keys(clients)) views[client] = await capture(page, client);
     const result = {styles, fontClass, views};
     await fs.writeFile(output + '.tmp', JSON.stringify(result) + '\n');
     await fs.rename(output + '.tmp', output);
