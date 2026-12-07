@@ -29,36 +29,16 @@ function renderTracker(snapshots) {
     return "Unavailable";
   };
 
-  function showOverview() {
-    const coverage = latest.groups.filter((group) => hasCount(group) || hasLabel(group)).length;
-    get("coverage").textContent = `${coverage} of ${latest.groups.length} counts available`;
-    const largest = Math.max(1, ...latest.groups.map((group) => plottedCount(group)?.value || 0));
-    for (const group of latest.groups) {
-      const row = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = "?group=" + encodeURIComponent(slug(group.url));
-      const name = document.createElement("span");
-      name.className = "group-name";
-      name.textContent = group.name;
-      const reading = plottedCount(group);
-      const track = document.createElement("span");
-      track.className = "track";
-      track.hidden = !reading;
-      track.setAttribute("aria-hidden", "true");
-      const bar = document.createElement("span");
-      bar.className = "bar";
-      if (reading) {
-        bar.style.width = `${reading.value / largest * 100}%`;
-        bar.hidden = reading.value === 0;
-      }
-      track.append(bar);
-      const count = document.createElement("span");
-      count.className = hasCount(group) || hasLabel(group) ? "count" : "count unavailable";
-      count.textContent = countLabel(group);
-      link.append(name, track, count);
-      row.append(link);
-      get("group-list").append(row);
-    }
+  const available = latest.groups.filter((group) => hasCount(group) || hasLabel(group)).length;
+  get("coverage").textContent = `${available} of ${latest.groups.length} counts available`;
+  get("coverage").hidden = false;
+  for (const row of get("group-list").children) {
+    const group = latest.groups.find((entry) => slug(entry.url) === row.dataset.group);
+    const count = row.querySelector(".count");
+    count.textContent = countLabel(group);
+    count.classList.toggle("unavailable", !hasCount(group) && !hasLabel(group));
+    count.hidden = false;
+    row.querySelector(".history-link").hidden = false;
   }
 
   function drawTrend(canvas, history) {
@@ -136,6 +116,7 @@ function renderTracker(snapshots) {
     get("detail").hidden = false;
     get("back").hidden = false;
     get("title").textContent = group.name;
+    get("detail-facebook").href = group.url;
     document.title = group.name + " · Member counts";
     const total = history.filter((item) => item.reading).length;
     const note = total === 1 ? "1 count so far" : `${total} counts`;
@@ -144,7 +125,8 @@ function renderTracker(snapshots) {
     canvas.hidden = total === 0;
     if (total) {
       canvas.setAttribute("aria-label", `Daily member count for ${group.name}`);
-      new ResizeObserver(() => drawTrend(canvas, history)).observe(canvas);
+      observer = new ResizeObserver(() => drawTrend(canvas, history));
+      observer.observe(canvas);
     }
     for (const item of history.slice().reverse()) {
       const row = get("history").insertRow();
@@ -154,28 +136,66 @@ function renderTracker(snapshots) {
   }
 
   get("date").textContent = fullDate.format(asTime(latest.date)) + " · Pacific time";
-  const selected = new URLSearchParams(location.search).get("group");
-  const group = latest.groups.find((entry) => slug(entry.url) === selected);
-  if (group) showGroup(group);
-  else showOverview();
+  get("date").hidden = false;
+  const pageTitle = document.title;
+  let observer;
+  function showCurrentView() {
+    observer?.disconnect();
+    get("history").replaceChildren();
+    const selected = new URLSearchParams(location.search).get("group");
+    const group = latest.groups.find((entry) => slug(entry.url) === selected);
+    if (group) {
+      showGroup(group);
+      return;
+    }
+    get("overview").hidden = false;
+    get("detail").hidden = true;
+    get("back").hidden = true;
+    get("title").textContent = pageTitle;
+    document.title = pageTitle;
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-history]");
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.href === location.href) return;
+    history.pushState(null, "", link.href);
+    showCurrentView();
+  });
+  window.addEventListener("popstate", showCurrentView);
+  showCurrentView();
+}
+
+function acceptsConvex(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { aud } = JSON.parse(atob(payload));
+    return aud === "convex" || (Array.isArray(aud) && aud.includes("convex"));
+  } catch {
+    return false;
+  }
 }
 
 async function openTracker() {
   const status = document.getElementById("access-status");
+  const signIn = document.getElementById("sign-in");
+  const returnUrl = new URL(location.pathname, location.origin);
+  const selected = new URLSearchParams(location.search).get("group");
+  if ([...document.getElementById("group-list").children].some((row) => row.dataset.group === selected)) {
+    returnUrl.searchParams.set("group", selected);
+  }
+  const signInUrl = new URL(signIn.href);
+  signInUrl.searchParams.set("redirect_url", returnUrl.href);
+  signIn.href = signInUrl.href;
   const switchAccount = document.getElementById("sign-out");
   try {
     const clerk = window.Clerk;
     if (!clerk) throw new Error("Secure sign-in is unavailable.");
-    await clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-    if (!clerk.session) {
-      status.textContent = "Sign in with an approved email to see the tracker.";
-      clerk.mountSignIn(document.getElementById("clerk-sign-in"), {
-        fallbackRedirectUrl: window.location.href,
-        signUpFallbackRedirectUrl: window.location.href,
-      });
-      return;
-    }
+    await clerk.load({ runtimeEnvironment: "headless" });
+    if (!clerk.session) return;
 
+    status.textContent = "Loading member counts…";
     switchAccount.hidden = false;
     switchAccount.addEventListener("click", async () => {
       try {
@@ -184,8 +204,9 @@ async function openTracker() {
         status.textContent = "Sign-out failed. Please try again.";
       }
     });
-    const token = await clerk.session.getToken({ template: "convex" }).catch(() => null) ||
-      await clerk.session.getToken();
+    const sessionToken = await clerk.session.getToken();
+    const token = acceptsConvex(sessionToken) ? sessionToken :
+      await clerk.session.getToken({ template: "convex" }).catch(() => null) || sessionToken;
     if (!token) throw new Error("Your sign-in session expired.");
     const response = await fetch("https://merry-zebra-914.convex.cloud/api/query", {
       method: "POST",
@@ -205,8 +226,9 @@ async function openTracker() {
       return;
     }
     renderTracker(result.value);
-    document.getElementById("sign-in").hidden = true;
-    document.getElementById("tracker").hidden = false;
+    status.textContent = "";
+    signIn.hidden = true;
+    switchAccount.hidden = true;
   } catch (error) {
     status.textContent = error.message;
   }
