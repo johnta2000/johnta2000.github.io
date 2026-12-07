@@ -188,6 +188,12 @@
     "title": "Tradeington City · John Ta"
   },
   {
+    "path": "/tools/facebook-group-members/",
+    "file": "tools/facebook-group-members/index.html",
+    "analytics": false,
+    "title": "Facebook group member counts"
+  },
+  {
     "path": "/tools/friends-exchange/",
     "file": "tools/friends-exchange/index.html",
     "analytics": false,
