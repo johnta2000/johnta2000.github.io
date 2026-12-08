@@ -240,8 +240,48 @@ p {
 }
 .listing-types .button:last-child { margin-left: 0; }
 .listing-notes { margin-top: 0.75rem; }
+.member-stats dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0;
+}
+.member-stats dl > div {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--site-panel);
+}
+.member-stats dd {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
 .member-list { display: grid; margin-top: 14px; gap: 8px; }
 .member-list .row { border: 1px solid var(--line); border-radius: 9px; background: var(--site-panel); }
+.member-list .links { flex: none; gap: 0.5rem; }
+.member-identity { min-width: 0; overflow-wrap: anywhere; }
+.member-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+.member-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: #e7ebf1;
+  color: #3e485b;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.member-status[data-state="active"] { background: #d9f4e3; color: #175237; }
+.member-status[data-state="invited"] { background: #ffedc2; color: #6f4100; }
+.member-status[data-state="blocked"] { background: #ffe0e4; color: #8d2341; }
+@media (max-width: 600px) {
+  .member-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .member-list .row { display: grid; gap: 0.55rem; }
+}
 @media (max-width: 480px) {
   nav { gap: 0 1rem; }
   nav a { font-size: .94rem; }

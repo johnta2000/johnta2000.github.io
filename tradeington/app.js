@@ -203,10 +203,38 @@
   }
   function directory() {
     if (!data.me.admin) return unavailable();
+    const statuses = new Map([
+      ["active", "Active"],
+      ["invited", "Invited"],
+      ["guest", "Guest"],
+      ["blocked", "Revoked"],
+    ]);
+    const stats = [
+      ["Active members", data.people.filter((p) => p.state === "active").length],
+      ["Pending invites", data.people.filter((p) => p.state === "invited").length],
+      ["Open listings", data.posts.filter((p) => state(p) === "Open").length],
+      ["Total listings", data.posts.length],
+    ];
     main.innerHTML =
       h("Tradeington City members", "Managed by John Ta") +
+      `<section class="member-stats" aria-label="Tradeington City overview">${facts(stats)}</section>` +
       `<div class="actions">${link("edit/invite", {}, "Invite a friend", "button primary")}</div>` +
-      `<section class="member-list">${data.people.map((p) => `<div class="row"><span><strong>${esc(p.name)}</strong><small>${esc([p.state, p.label, p.email].filter(Boolean).join(" · "))}</small></span><div class="links">${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}${p.state === "invited" && p.inviteEmailSent ? "<small>Email sent</small>" : p.state === "invited" && data.inviteEmailReady ? edit("emailInvite", { person: p.id }, "Send invite email") : ""}${edit("label", { person: p.id }, "Edit label")}${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}</div></div>`).join("")}</section>`;
+      `<section class="member-list" aria-label="Member directory">${data.people.map((p) => {
+        const status = statuses.get(p.state);
+        const details = [p.label, p.email].filter(Boolean).join(" · ");
+        return `<div class="row">
+          <div class="member-identity">
+            <div class="member-name"><strong>${esc(p.name)}</strong><span class="member-status" data-state="${status ? esc(p.state) : ""}">${status || "Unknown"}</span></div>
+            ${details ? `<small>${esc(details)}</small>` : ""}
+          </div>
+          <div class="links">
+            ${p.state === "guest" ? edit("invite", { person: p.id }, "Invite this guest") : ""}
+            ${p.state === "invited" && p.inviteEmailSent ? "<small>Email sent</small>" : p.state === "invited" && data.inviteEmailReady ? edit("emailInvite", { person: p.id }, "Send invite email") : ""}
+            ${edit("label", { person: p.id }, "Edit label")}
+            ${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}
+          </div>
+        </div>`;
+      }).join("")}</section>`;
   }
   function modal(title, body, parent) {
     dialogParent = parent;
