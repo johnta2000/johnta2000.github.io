@@ -24,7 +24,7 @@
       src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
     ></script>
     <script defer src="../assets/js/searchable-select.js"></script>
-    <script defer src="app.js?v=board-email-sign-in"></script>
+    <script defer src="app.js?v=quiet-board"></script>
   </head>
   <body>
     <header>
@@ -38,9 +38,8 @@
       </div>
       <nav id="nav" hidden aria-label="Tradeington City"></nav>
     </header>
-    <main id="content" tabindex="-1">
-      <h1>Tradeington City</h1>
-      <p>Checking your invitation…</p>
+    <main id="content" tabindex="-1" aria-busy="true">
+      <h1 class="board-title">Tradeington City</h1>
     </main>
     <div id="exchange-auth" hidden></div>
     <dialog id="detail" aria-labelledby="detail-title"></dialog>

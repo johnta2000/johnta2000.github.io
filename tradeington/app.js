@@ -6,6 +6,7 @@
     dialog = $("detail"),
     auth = $("exchange-auth"),
     authDestinationKey = "exchange:sign-in-destination",
+    openedBoardKey = "exchange:opened-board",
     esc = (v) =>
       String(v ?? "").replace(
         /[&<>"']/g,
@@ -624,6 +625,31 @@
       );
     return json.value;
   }
+  function hasOpenedBoard() {
+    try {
+      return sessionStorage.getItem(openedBoardKey) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function rememberBoard(opened) {
+    try {
+      if (opened) sessionStorage.setItem(openedBoardKey, "1");
+      else sessionStorage.removeItem(openedBoardKey);
+    } catch {}
+  }
+  async function openBoard(s, returning) {
+    if (returning) {
+      try {
+        return await rpc(s, "query", "board", {});
+      } catch (error) {
+        // Another account may have signed in within this tab. Let it claim its invitation.
+        if (error.message !== "An invitation from John is required.") throw error;
+      }
+    }
+    await rpc(s, "mutation", "enter", {});
+    return rpc(s, "query", "board", {});
+  }
   function reset() {
     boardPicker?.destroy();
     boardPicker = null;
@@ -654,6 +680,7 @@
     return "#board";
   }
   function showGate(message, signed = false) {
+    main.removeAttribute("aria-busy");
     main.innerHTML =
       h(
         "Tradeington City",
@@ -759,6 +786,7 @@
     showAuth("sign-in");
   }
   function showAuth(mode) {
+    main.removeAttribute("aria-busy");
     const signUp = mode === "sign-up",
       returnUrl = location.origin + location.pathname + destination(),
       options = {
@@ -799,6 +827,7 @@
     reset();
     $("account").hidden = !s;
     if (!s) {
+      rememberBoard(false);
       if (mode) showAuth(mode);
       else {
         hideAuth();
@@ -807,10 +836,16 @@
       return;
     }
     auth.hidden = true;
-    main.innerHTML = h("Tradeington City", "Checking your invitation…");
+    main.setAttribute("aria-busy", "true");
+    const returning = hasOpenedBoard();
+    const slowNotice = setTimeout(
+      () => {
+        if (generation === serial) main.innerHTML = '<p class="muted">Loading the board…</p>';
+      },
+      returning ? 3500 : 850,
+    );
     try {
-      await rpc(s, "mutation", "enter", {});
-      const next = await rpc(s, "query", "board", {});
+      const next = await openBoard(s, returning);
       if (generation !== serial) return;
       // Complete the invitation using this session before leaving the sign-in view.
       if (currentAuthMode()) history.replaceState(null, "", location.pathname + nextHash);
@@ -818,13 +853,18 @@
       try {
         sessionStorage.removeItem(authDestinationKey);
       } catch {}
+      rememberBoard(true);
       data = next;
       draw();
     } catch (e) {
       if (generation === serial) {
+        rememberBoard(false);
         hideAuth();
         showGate(e.message, true);
       }
+    } finally {
+      clearTimeout(slowNotice);
+      if (generation === serial) main.removeAttribute("aria-busy");
     }
   }
   async function refresh() {
@@ -841,6 +881,7 @@
       }
     } catch (e) {
       if (gen === serial) {
+        rememberBoard(false);
         reset();
         showGate(e.message, true);
       }
