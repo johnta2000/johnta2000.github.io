@@ -24,6 +24,371 @@
   "seededFrom": "Reconstructed source-thread CSV; legacy rows predate the durable monitor and may lack fields that were not recorded.",
   "runs": [
     {
+      "id": "2026-12-08T16:57:52.913Z",
+      "checkedAt": "2026-12-08T16:57:52.913Z",
+      "checkedUrl": "https://www.hertz.com/us/en/book/vehicles?CDP=2278478&age=25&ddate=2027-05-24T17%3A00%3A00&did=LAST11&ownershipType=CORPORATE&pdate=2027-05-20T19%3A00%3A00&pid=LAST11&travelType=LEISURE",
+      "itinerary": {
+        "pickupLocation": "Las Vegas - Harry Reid International Airport (LAS)",
+        "pickupAt": "2027-05-20T19:00:00-07:00",
+        "returnLocation": "Las Vegas - Harry Reid International Airport (LAS)",
+        "returnAt": "2027-05-24T17:00:00-07:00",
+        "timezone": "America/Los_Angeles",
+        "rateContext": "CDP 2278478 · leisure · corporate ownership · age 25"
+      },
+      "lowestVisibleDailyRateUsd": 92,
+      "vehicle": "Minivan — Chrysler Pacifica or similar",
+      "estimatedTotalUsd": 520,
+      "passengerCapacity": 7,
+      "vehicleClass": "Minivan",
+      "taxesFeesVisibility": "not_visible",
+      "rawEvidenceExcerpt": "Minivan Chrysler Pacifica or similar 7 5 Auto 2WD Gasoline UNLIMITED mi Pay now and save $92 /day $520 est. total Unlock member rates",
+      "status": "success",
+      "error": null,
+      "source": "regular_browser",
+      "renderedSnapshot": {
+        "capturedAt": "2026-12-08T16:57:52.913Z",
+        "cards": [
+          {
+            "featureText": "7\n6\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "PFAR",
+            "pricingText": "$111\n\n/day\n\n$619\n \nest. total",
+            "text": "Extra Large 2WD SUV\nChevrolet Suburban or similar\n7\n6\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$111\n\n/day\n\n$619\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Extra Large 2WD SUV"
+          },
+          {
+            "featureText": "7\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "FFDR",
+            "pricingText": "$113\n\n/day\n\n$632\n \nest. total",
+            "text": "4WD/ AWD Large SUV\nCHEVROLET TAHOE or similar\n7\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$113\n\n/day\n\n$632\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "4WD/ AWD Large SUV"
+          },
+          {
+            "featureText": "7\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "LFAR",
+            "pricingText": "$125\n\n/day\n\n$693\n \nest. total",
+            "text": "Large Elite SUV\nJeep Grand Wagoneer or similar\n7\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$125\n\n/day\n\n$693\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Large Elite SUV"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "LCAR",
+            "pricingText": "$102\n\n/day\n\n$571\n \nest. total",
+            "text": "Large Luxury Sedan\nGenesis G70 or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$102\n\n/day\n\n$571\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Large Luxury Sedan"
+          },
+          {
+            "featureText": "4\n1\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "EXAR",
+            "pricingText": "$64\n\n/day\n\n$370\n \nest. total",
+            "text": "Vehicle determined upon pick-up\nManagers Special or similar\n4\n1\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$64\n\n/day\n\n$370\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Vehicle determined upon pick-up"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "FCAR",
+            "pricingText": "$84\n\n/day\n\n$476\n \nest. total",
+            "text": "Large Sedan\nNissan Altima or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$84\n\n/day\n\n$476\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Large Sedan"
+          },
+          {
+            "featureText": "7\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "FRAR",
+            "pricingText": "$103\n\n/day\n\n$578\n \nest. total",
+            "text": "7 Passenger Std 2WD SUV\nNissan Pathfinder or similar\n7\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$103\n\n/day\n\n$578\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "7 Passenger Std 2WD SUV"
+          },
+          {
+            "featureText": "8\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "SVAR",
+            "pricingText": "$101\n\n/day\n\n$569\n \nest. total",
+            "text": "Standard 8 Passenger Van\nKia Carnival or similar\n8\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$101\n\n/day\n\n$569\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Standard 8 Passenger Van"
+          },
+          {
+            "featureText": "5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "SCAR",
+            "pricingText": "$80\n\n/day\n\n$454\n \nest. total",
+            "text": "Standard 2/4 Door\nKia K5 or similar\n5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$80\n\n/day\n\n$454\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Standard 2/4 Door"
+          },
+          {
+            "featureText": "5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "CFAR",
+            "pricingText": "$78\n\n/day\n\n$446\n \nest. total",
+            "text": "Small SUV 2WD\nChevrolet Trax or similar\n5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$78\n\n/day\n\n$446\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Small SUV 2WD"
+          },
+          {
+            "featureText": "7\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "FFAR",
+            "pricingText": "$110\n\n/day\n\n$614\n \nest. total",
+            "text": "Large 2WD SUV\nFord Expedition or similar\n7\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$110\n\n/day\n\n$614\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Large 2WD SUV"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "RCAR",
+            "pricingText": "$93\n\n/day\n\n$525\n \nest. total",
+            "text": "Medium Elite Sedan\nCadillac CT4/CT5 - PRESTIGE or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$93\n\n/day\n\n$525\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Medium Elite Sedan"
+          },
+          {
+            "featureText": "7\n2\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "FRDR",
+            "pricingText": "$106\n\n/day\n\n$593\n \nest. total",
+            "text": "7 Pass Std 4WD/ AWD SUV\nHyundai Santa Fe or similar\n7\n2\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$106\n\n/day\n\n$593\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "7 Pass Std 4WD/ AWD SUV"
+          },
+          {
+            "featureText": "7\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "RGDR",
+            "pricingText": "$110\n\n/day\n\n$614\n \nest. total",
+            "text": "Luxury 7 Passenger SUV\nVOLVO XC90 or similar\n7\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$110\n\n/day\n\n$614\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Luxury 7 Passenger SUV"
+          },
+          {
+            "featureText": "5\n2\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "CFDR",
+            "pricingText": "$81\n\n/day\n\n$459\n \nest. total",
+            "text": "Small SUV AWD\nNISSAN KICKS or similar\n5\n2\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$81\n\n/day\n\n$459\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Small SUV AWD"
+          },
+          {
+            "featureText": "5\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "IFDR",
+            "pricingText": "$85\n\n/day\n\n$481\n \nest. total",
+            "text": "Midsize SUV AWD\nJeep Compass or similar\n5\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$85\n\n/day\n\n$481\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Midsize SUV AWD"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "SFDR",
+            "pricingText": "$97\n\n/day\n\n$543\n \nest. total",
+            "text": "Standard SUV AWD\nCHEVROLET BLAZER or similar\n5\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$97\n\n/day\n\n$543\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Standard SUV AWD"
+          },
+          {
+            "featureText": "5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "CCAR",
+            "pricingText": "$64\n\n/day\n\n$370\n \nest. total",
+            "text": "Small Sedan\nFord Focus or similar\n5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$64\n\n/day\n\n$370\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Small Sedan"
+          },
+          {
+            "featureText": "7\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "MVAR",
+            "pricingText": "$92\n\n/day\n\n$520\n \nest. total",
+            "text": "Minivan\nChrysler Pacifica or similar\n7\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$92\n\n/day\n\n$520\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Minivan"
+          },
+          {
+            "featureText": "5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "CGAH",
+            "pricingText": "$91\n\n/day\n\n$512\n \nest. total",
+            "text": "Hybrid Small SUV\nKia Niro Hybrid or similar\n5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$91\n\n/day\n\n$512\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Hybrid Small SUV"
+          },
+          {
+            "featureText": "5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "SPAR",
+            "pricingText": "$90\n\n/day\n\n$509\n \nest. total",
+            "text": "Standard Pickup\nRAM 1500 or similar\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$90\n\n/day\n\n$509\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Standard Pickup"
+          },
+          {
+            "featureText": "4\n1\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "IJAR",
+            "pricingText": "$103\n\n/day\n\n$578\n \nest. total",
+            "text": "JEEP WRANGLER 2/4 DR 4WD/AWD\nThe vehicle is guaranteed\n4\n1\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$103\n\n/day\n\n$578\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "JEEP WRANGLER 2/4 DR 4WD/AWD"
+          },
+          {
+            "featureText": "4\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "ECAR",
+            "pricingText": "$64\n\n/day\n\n$370\n \nest. total",
+            "text": "Economy 2/4 Door\nChevrolet Spark or similar\n4\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$64\n\n/day\n\n$370\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Economy 2/4 Door"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "SFAR",
+            "pricingText": "$94\n\n/day\n\n$528\n \nest. total",
+            "text": "Standard 5 Passenger 2WD SUV\nCHEVROLET BLAZER or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$94\n\n/day\n\n$528\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Standard 5 Passenger 2WD SUV"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "IFAR",
+            "pricingText": "$82\n\n/day\n\n$468\n \nest. total",
+            "text": "Midsize SUV 2WD\nNissan Rogue or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$82\n\n/day\n\n$468\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Midsize SUV 2WD"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "JFDR",
+            "pricingText": "$103\n\n/day\n\n$575\n \nest. total",
+            "text": "Medium Luxury SUV\nVolvo XC60 Hybrid - PRESTIGE or similar\n5\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$103\n\n/day\n\n$575\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Medium Luxury SUV"
+          },
+          {
+            "featureText": "5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "DGAR",
+            "pricingText": "$97\n\n/day\n\n$548\n \nest. total",
+            "text": "Small Luxury SUV\nVolvo XC40 Hybrid - PRESTIGE or similar\n5\n2\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$97\n\n/day\n\n$548\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Small Luxury SUV"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "RFAR",
+            "pricingText": "$103\n\n/day\n\n$575\n \nest. total",
+            "text": "Medium Elite SUV\nMercedes GLE - PRESTIGE or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$103\n\n/day\n\n$575\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Medium Elite SUV"
+          },
+          {
+            "featureText": "5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "ICAR",
+            "pricingText": "$83\n\n/day\n\n$473\n \nest. total",
+            "text": "Medium Sedan\nKia K4 or similar\n5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$83\n\n/day\n\n$473\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Medium Sedan"
+          },
+          {
+            "featureText": "5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "IPAR",
+            "pricingText": "$89\n\n/day\n\n$504\n \nest. total",
+            "text": "Midsize Pickup\nToyota Tacoma or similar\n5\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$89\n\n/day\n\n$504\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Midsize Pickup"
+          },
+          {
+            "featureText": "5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "PCAR",
+            "pricingText": "$97\n\n/day\n\n$547\n \nest. total",
+            "text": "Large Premium Sedan\nNissan Maxima or similar\n5\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$97\n\n/day\n\n$547\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Large Premium Sedan"
+          },
+          {
+            "featureText": "5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "ICAH",
+            "pricingText": "$89\n\n/day\n\n$504\n \nest. total",
+            "text": "Hybrid Medium Sedan\nToyota Camry Hybrid or similar\n5\n3\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$89\n\n/day\n\n$504\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "Hybrid Medium Sedan"
+          },
+          {
+            "featureText": "6\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "GPAR",
+            "pricingText": "$89\n\n/day\n\n$503\n \nest. total",
+            "text": "PICKUP\nRAM 2500 BIG HORN or similar\n6\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$89\n\n/day\n\n$503\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "PICKUP"
+          },
+          {
+            "featureText": "7\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi",
+            "key": "PFDR",
+            "pricingText": "$114\n\n/day\n\n$637\n \nest. total",
+            "text": "4WD/AWD Prem Xtra CAP SUV\nFORD EXPEDITION MAX or similar\n7\n4\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$114\n\n/day\n\n$637\n \nest. total\n\nUnlock member rates",
+            "vehicleClass": "4WD/AWD Prem Xtra CAP SUV"
+          }
+        ],
+        "checkedUrl": "https://www.hertz.com/us/en/book/vehicles?CDP=2278478&age=25&ddate=2027-05-24T17%3A00%3A00&did=LAST11&ownershipType=CORPORATE&pdate=2027-05-20T19%3A00%3A00&pid=LAST11&travelType=LEISURE",
+        "itineraryText": "Las Vegas - Harry Reid International Airport (LAS)\n\nMay 20 | 7:00 PM\n\nLas Vegas - Harry Reid International Airport (LAS)\n\nMay 24 | 5:00 PM",
+        "pageEvidence": "Las Vegas - Harry Reid International Airport (LAS)\n\nMay 20 | 7:00 PM\n\nLas Vegas - Harry Reid International Airport (LAS)\n\nMay 24 | 5:00 PM\n\nLog In\n\nJoin\nDon’t miss out on members-only rates!\nLearn More\n/\n\nSelect vehicle\n\nDrive the extraordinary\nSUVs\nCars\nTrucks\nVans\nSpecialties\n\nSort by: Most Popular\n\n34 Results\n\nMaximum Space\nExtra Large 2WD SUV\nChevrolet Suburban or similar\n7\n6\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$111\n\n/day\n\n$619\n \nest. total\n\nUnlock member rates\n\nFamily Travel\n4WD/ AWD Large SUV\nCHEVROLET TAHOE or similar\n7\n3\n\nAuto\n\nAWD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$113\n\n/day\n\n$632\n \nest. total\n\nUnlock member rates\n\nStylish Premium Ride\nLarge Elite SUV\nJeep Grand Wagoneer or similar\n7\n4\n\nAuto\n\n2WD\n\nGasoline\n\nUNLIMITED mi\n\nPay now and save\n\n$125\n\n/day\n\n$69",
+        "pageTitle": "Book",
+        "resultCount": 34,
+        "schemaVersion": 1
+      },
+      "durationMs": 7,
+      "pageTitle": "Book",
+      "httpStatus": null,
+      "diagnostics": {
+        "transport": "regular_browser",
+        "resultCount": 34
+      },
+      "validVehicleCardCount": 10,
+      "eligibleVehicleCardCount": 10,
+      "visiblePricedVehicleCardCount": 34,
+      "eligibleVehicles": [
+        {
+          "vehicle": "Minivan — Chrysler Pacifica or similar",
+          "vehicleClass": "Minivan",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 92,
+          "estimatedTotalUsd": 520,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "Standard 8 Passenger Van — Kia Carnival or similar",
+          "vehicleClass": "Standard 8 Passenger Van",
+          "passengerCapacity": 8,
+          "dailyRateUsd": 101,
+          "estimatedTotalUsd": 569,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "7 Passenger Std 2WD SUV — Nissan Pathfinder or similar",
+          "vehicleClass": "7 Passenger Std 2WD SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 103,
+          "estimatedTotalUsd": 578,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "7 Pass Std 4WD/ AWD SUV — Hyundai Santa Fe or similar",
+          "vehicleClass": "7 Pass Std 4WD/ AWD SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 106,
+          "estimatedTotalUsd": 593,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "Large 2WD SUV — Ford Expedition or similar",
+          "vehicleClass": "Large 2WD SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 110,
+          "estimatedTotalUsd": 614,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "Luxury 7 Passenger SUV — VOLVO XC90 or similar",
+          "vehicleClass": "Luxury 7 Passenger SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 110,
+          "estimatedTotalUsd": 614,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "Extra Large 2WD SUV — Chevrolet Suburban or similar",
+          "vehicleClass": "Extra Large 2WD SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 111,
+          "estimatedTotalUsd": 619,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "4WD/ AWD Large SUV — CHEVROLET TAHOE or similar",
+          "vehicleClass": "4WD/ AWD Large SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 113,
+          "estimatedTotalUsd": 632,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "4WD/AWD Prem Xtra CAP SUV — FORD EXPEDITION MAX or similar",
+          "vehicleClass": "4WD/AWD Prem Xtra CAP SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 114,
+          "estimatedTotalUsd": 637,
+          "taxesFeesVisibility": "not_visible"
+        },
+        {
+          "vehicle": "Large Elite SUV — Jeep Grand Wagoneer or similar",
+          "vehicleClass": "Large Elite SUV",
+          "passengerCapacity": 7,
+          "dailyRateUsd": 125,
+          "estimatedTotalUsd": 693,
+          "taxesFeesVisibility": "not_visible"
+        }
+      ],
+      "criteriaVersion": 2
+    },
+    {
       "id": "2026-12-07T16:58:36.728Z",
       "checkedAt": "2026-12-07T16:58:36.728Z",
       "checkedUrl": "https://www.hertz.com/us/en/book/vehicles?CDP=2278478&age=25&ddate=2027-05-24T17%3A00%3A00&did=LAST11&ownershipType=CORPORATE&pdate=2027-05-20T19%3A00%3A00&pid=LAST11&travelType=LEISURE",
