@@ -2,13 +2,15 @@ const {test}=require('node:test');
 const {JSDOM}=require('jsdom');
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const root=require('node:path').resolve(__dirname,'..')+'/';
-function setup(query='', localTime='2026-11-08T12:00:00'){
+function setup(query='', localTime='2026-11-08T12:00:00', fareFixture){
  const dom=new JSDOM(fs.readFileSync(root+'index.html','utf8'),{url:'https://www.john-ta.com/tools/jsx/'+query,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  const fixed=Date.parse(localTime),D=w.Date;w.Date=class extends D{constructor(...a){super(...(a.length?a:[fixed]));}static now(){return fixed;}};
- for(const f of ['searchable-select.js','fares.js','map-data.js','route-map.js','app.js'])w.eval(fs.readFileSync(root+f,'utf8'));
+ for(const f of ['searchable-select.js','fares.js','map-data.js','route-map.js'])w.eval(fs.readFileSync(root+f,'utf8'));
+ if(fareFixture) w.JSX_FARES.fares = fareFixture;
+ w.eval(fs.readFileSync(root+'app.js','utf8'));
  const get=id=>d.getElementById(id),change=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
  const airport=code=>d.querySelector(`.map-airport[data-code="${code}"]`).dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
  return {w,d,get,change,airport,close:()=>w.close()};
@@ -131,13 +133,22 @@ test('Boston announcements are searchable, selectable, and restored through copi
 
 test('the table and map honor the rolling 14-day departure cutoff', () => {
  const query = '?trip=all&before=2026-12-18';
- const {d, get, close} = setup(query, '2026-12-04T12:00:00');
+ const boundary = {
+  origin: 'SCF', destination: 'CLD', originCity: 'Scottsdale', destinationCity: 'Carlsbad',
+  tripType: 'one_way', departDate: '2026-12-18', returnDate: null, priceUsd: 329, seenOn: '2026-12-03',
+ };
+ const fareFixture = [
+  {...boundary, origin: 'SMO', destination: 'OAK', originCity: 'Santa Monica', destinationCity: 'Oakland', departDate: '2026-12-17'},
+  boundary,
+  {...boundary, tripType: 'round_trip', returnDate: '2026-12-20', priceUsd: 658},
+ ];
+ const {d, get, close} = setup(query, '2026-12-04T12:00:00', fareFixture);
  assert.equal(get('after').min, '2026-12-18');
  assert.equal(get('before').min, '2026-12-18');
  const departures = [...d.querySelectorAll('#fares .book')].map(
   link => new URL(link.href).searchParams.get('dd')
  );
- assert.ok(departures.length > 0);
+ assert.equal(departures.length, 2);
  assert.ok(departures.every(departure => departure === '2026-12-18'));
  assert.ok(d.querySelector('#fares .book[href*="&rd="]'));
  assert.ok(d.querySelector('#map-routes [data-route="SCF-CLD"]'));
@@ -147,7 +158,7 @@ test('the table and map honor the rolling 14-day departure cutoff', () => {
  assert.equal(new URL(mapFare.href).searchParams.get('dd'), '2026-12-18');
  close();
 
- const nextDay = setup(query, '2026-12-05T12:00:00');
+ const nextDay = setup(query, '2026-12-05T12:00:00', fareFixture);
  assert.equal(nextDay.get('total').textContent, '0 fares');
  assert.match(nextDay.get('empty').textContent, /Dec 19, 2026/);
  assert.equal(nextDay.d.querySelector('#map-routes [data-route="SCF-CLD"]'), null);
