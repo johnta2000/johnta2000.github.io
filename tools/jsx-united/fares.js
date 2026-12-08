@@ -1,5 +1,6 @@
 window.JSX_FARES = {
   "asOf": "2026-12-07",
+  "sourceSha256": "8d527a879217663fe5fbb1801ad218ed1bad260299138c94b6bfcc19c6a6bbfa",
   "routeCount": 131,
   "emptyRoutes": 31,
   "fares": [
@@ -1093,6 +1094,7 @@ window.JSX_FARES = {
     {"origin":"OAK","destination":"SCF","originCity":"Oakland","destinationCity":"Scottsdale","tripType":"one_way","departDate":"2027-02-18","returnDate":null,"priceUsd":638,"seenOn":"2026-12-08"},
     {"origin":"OAK","destination":"SCF","originCity":"Oakland","destinationCity":"Scottsdale","tripType":"one_way","departDate":"2027-03-11","returnDate":null,"priceUsd":538,"seenOn":"2026-12-07"},
     {"origin":"OAK","destination":"SCF","originCity":"Oakland","destinationCity":"Scottsdale","tripType":"one_way","departDate":"2027-04-22","returnDate":null,"priceUsd":628,"seenOn":"2026-12-07"},
+    {"origin":"OAK","destination":"SMO","originCity":"Oakland","destinationCity":"Santa Monica","tripType":"one_way","departDate":"2026-12-09","returnDate":null,"priceUsd":349,"seenOn":"2026-12-08"},
     {"origin":"OAK","destination":"SMO","originCity":"Oakland","destinationCity":"Santa Monica","tripType":"one_way","departDate":"2026-12-10","returnDate":null,"priceUsd":319,"seenOn":"2026-12-08"},
     {"origin":"OAK","destination":"SMO","originCity":"Oakland","destinationCity":"Santa Monica","tripType":"round_trip","departDate":"2026-12-10","returnDate":"2026-12-14","priceUsd":408,"seenOn":"2026-12-07"},
     {"origin":"OAK","destination":"SMO","originCity":"Oakland","destinationCity":"Santa Monica","tripType":"round_trip","departDate":"2026-12-11","returnDate":"2026-12-13","priceUsd":618,"seenOn":"2026-12-07"},
