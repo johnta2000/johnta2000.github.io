@@ -1,5 +1,6 @@
 import { HOUSE_MIX, ROUNDS, STAGES, stageById, validLineup } from './stages.mjs?v=5';
-import { drawStagePreview } from './rink.mjs?v=5';
+import { drawStagePreview } from './rink.mjs?v=7';
+import { playerCount, validMode } from './engine.mjs?v=7';
 
 export function setupFields(mode, stages, slot = 0) {
   return { mode, stages: stages.join(','), round: slot + 1 };
@@ -9,7 +10,7 @@ export function readSetup(params) {
   const mode = params.get('mode') ?? 'duo';
   const stages = params.has('stages') ? params.get('stages').split(',') : [...HOUSE_MIX];
   const slot = Number(params.get('round') ?? 1) - 1;
-  if (!['duo', 'solo'].includes(mode) || !validLineup(stages) ||
+  if (!validMode(mode) || !validLineup(stages) ||
       !Number.isInteger(slot) || slot < 0 || slot >= ROUNDS) return null;
   return { mode, stages, slot };
 }
@@ -21,6 +22,12 @@ function navCard(className) {
 }
 
 export function renderStagePicker({ mode, stages, slot }, hrefFor) {
+  const players = document.getElementById('player-options');
+  players.hidden = mode === 'solo';
+  for (const a of players.children) {
+    a.href = hrefFor(a.dataset.mode, stages, slot);
+    a.setAttribute('aria-current', String(mode === a.dataset.mode));
+  }
   const rounds = document.getElementById('stage-rounds');
   const cards = document.getElementById('stage-cards');
   if (!cards.childElementCount) {
@@ -57,5 +64,5 @@ export function renderStagePicker({ mode, stages, slot }, hrefFor) {
     a.querySelector('.stage-check').textContent = '✓ Round ' + (slot + 1);
   }
   cards.setAttribute('aria-label', 'Rinks for round ' + (slot + 1));
-  document.getElementById('setup-mode').textContent = mode === 'solo' ? 'Solo against Pepper' : 'Two players · One phone';
+  document.getElementById('setup-mode').textContent = mode === 'solo' ? 'Solo against Pepper' : playerCount(mode) + ' players · One phone';
 }

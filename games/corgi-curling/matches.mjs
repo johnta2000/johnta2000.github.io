@@ -1,4 +1,4 @@
-import { newMatch, restoreMatch } from './engine.mjs?v=5';
+import { newMatch, restoreMatch } from './engine.mjs?v=7';
 import { HOUSE_MIX, validLineup } from './stages.mjs?v=5';
 
 const PREFIX = 'corgi-curling-v1:';
@@ -51,9 +51,9 @@ export function save(entry) {
     return true;
   } catch { return false; }
 }
-export function create(mode, previous = null, stages) {
+export function create(mode, previous = null, stages, practice = false) {
   const id = crypto.randomUUID();
-  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode, stages);
+  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode, stages, practice);
   const entry = { game, raw: null, dirty: true, conflict: false };
   cache.set(id, entry);
   save(entry);

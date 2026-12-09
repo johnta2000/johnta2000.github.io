@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, HEIGHT, RADIUS, WIDTH, defaultAim, emergencyToot, flicksInRound, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
+import { COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, defaultAim, emergencyToot, flicksInRound, launchSpot, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
 function settle(g) {
@@ -8,6 +8,51 @@ function settle(g) {
   assert.notEqual(g.phase, 'sliding');
   assert.ok(validMatch(g));
 }
+test('practice saves without a score and clears the rink and toots before round one', () => {
+  for (const [mode, players] of [['solo', 2], ['duo', 2], ['trio', 3], ['quartet', 4]]) {
+    const g = newMatch('practice-test', mode, HOUSE_MIX, true);
+    for (let side = 0; side < players; side++) {
+      assert.equal(turn(g), side);
+      assert.ok(throwDog(g, 0, .72));
+      assert.ok(emergencyToot(g));
+      settle(g);
+    }
+    assert.equal(g.phase, 'scored');
+    assert.deepEqual(g.ends, []);
+    assert.equal(nextRound(g), false);
+    const restored = restoreMatch(JSON.parse(JSON.stringify(g)));
+    assert.ok(beginMatch(restored));
+    assert.equal(flicksInRound(restored), players * 5);
+    assert.deepEqual(restored.dogs, []);
+    assert.deepEqual(restored.toots, Array(players).fill(true));
+    assert.equal(stageFor(restored).id, HOUSE_MIX[0]);
+    assert.equal(turn(restored), 0);
+  }
+});
+test('group matches rotate the opener, score each player, and keep a launch lane through the last throw', () => {
+  for (const [mode, players] of [['trio', 3], ['quartet', 4]]) {
+    const g = newMatch('group-test', mode, HOUSE_MIX);
+    const crowd = structuredClone(g);
+    for (let i = 0; i < players * 5; i++) {
+      const spot = launchSpot(crowd);
+      assert.ok(spot);
+      crowd.dogs.push(spot);
+    }
+    for (let round = 0; round < 3; round++) {
+      for (let i = 0; i < players * 5; i++) {
+        assert.equal(turn(g), (round + i) % players);
+        assert.ok(throwDog(g, ((i % 5) - 2) * .18, .62 + .08 * (i % 4)));
+        settle(g);
+      }
+      assert.equal(g.ends[round].distances.length, players);
+      assert.ok(g.ends[round].winner === null || g.ends[round].winner < players);
+      assert.equal(g.dogs.filter(dog => dog.team === players - 1).length, 5);
+      assert.equal(nextRound(g), round < 2);
+    }
+    assert.equal(totals(g).length, players);
+    assert.ok(restoreMatch(JSON.parse(JSON.stringify(g))));
+  }
+});
 test('three rounds alternate the opener and score once after both sides have flicked five times', () => {
   const g = fresh();
   for (let round = 0; round < 3; round++) {

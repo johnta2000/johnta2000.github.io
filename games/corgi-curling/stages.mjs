@@ -42,7 +42,8 @@ export const HOUSE_MIX = ['freezer-aisle', 'hall-runner', 'toy-box'];
 export const ROUNDS = CLASSIC_LINEUP.length;
 const byId = new Map(STAGES.map(stage => [stage.id, stage]));
 export const stageById = id => byId.get(id);
-export const stageFor = (game, round = game.round) => stageById((game.stages ?? CLASSIC_LINEUP)[round]);
+export const stageFor = (game, round = game.round) =>
+  stageById(game.practice ? 'sunny-kitchen' : (game.stages ?? CLASSIC_LINEUP)[round]);
 
 export function validLineup(ids) {
   return Array.isArray(ids) && ids.length === ROUNDS && Array.from(ids).every(id => byId.has(id));

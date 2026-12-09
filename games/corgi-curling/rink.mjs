@@ -1,6 +1,6 @@
-import { WIDTH, HEIGHT, RADIUS, TILE, launchSpot, turn } from './engine.mjs?v=5';
-import { PATCH_CORNER, stageFor } from './stages.mjs?v=5';
-import { drawPlush } from './plush.mjs?v=4';
+import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=7';
+import { PATCH_CORNER, stageFor } from './stages.mjs?v=7';
+import { drawPlush } from './plush.mjs?v=7';
 
 const TAU = Math.PI * 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -214,10 +214,11 @@ export function createRink(canvas) {
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(background, 0, 0); c.scale(ratio, ratio);
     const scale = Math.min(g.sx, g.sy), pieces = [...game.dogs];
+    const radius = pieceRadius(game.mode), numbered = playerCount(game.mode) > 2;
     if (game.phase === 'aim') {
       const spot = launchSpot(game);
       c.save(); worldTransform(c, g);
-      circle(c, spot.x, spot.y, 31, '#ffedbb55', '#48704f', 2);
+      circle(c, spot.x, spot.y, radius + 10, '#ffedbb55', '#48704f', 2);
       guide(c, spot, aim, dragging); c.restore();
       pieces.push({ ...spot, team: turn(game), vx: 0, vy: 0 });
     }
@@ -232,7 +233,7 @@ export function createRink(canvas) {
       const motion = g.vertical ? { x: dog.vy, y: -dog.vx } : { x: dog.vx, y: dog.vy };
       const moving = Math.hypot(motion.x, motion.y) > 28;
       c.save(); c.translate(pt.x, pt.y); c.scale(scale, scale);
-      c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, RADIUS * .98, RADIUS * 1.04, 5, 0, 0, TAU); c.fill();
+      c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, radius * .98, radius * 1.04, 5, 0, 0, TAU); c.fill();
       if (moving && !reduced.matches) {
         c.save(); c.rotate(Math.atan2(motion.y, motion.x)); c.lineCap = 'round';
         line(c, -24, -5, -44, -5, '#fff6d9dd', 2.2); line(c, -26, 3, -35, 3, '#fff6d9cc', 1.7); c.restore();
@@ -241,7 +242,12 @@ export function createRink(canvas) {
         const lean = Math.min(.14, Math.hypot(motion.x, motion.y) / 2400);
         c.rotate(Math.sin((dog.x + dog.y) / 24) * lean);
       }
-      drawPlush(c, dog.team ? 'pepper' : 'pepsi', RADIUS * 2.28);
+      drawPlush(c, COATS[dog.team], radius * 2.28);
+      if (numbered) {
+        circle(c, -radius * .75, radius * .72, 9.5, '#fff5de', '#354637', 1.5);
+        c.font = '900 13px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#233c2e'; c.fillText(String(dog.team + 1), -radius * .75, radius * .72 + 1);
+      }
       c.restore();
     }
     if (puff && now < puff.until) {

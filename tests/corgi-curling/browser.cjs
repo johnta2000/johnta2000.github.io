@@ -80,6 +80,7 @@ async function chooseStages(page, context, lineup, device) {
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: path.join(out, device + '-stages.png') });
   await page.locator('#start-match').click(); await visit(page, 'play');
+  await page.locator('#skip-practice').click();
   assert.deepEqual((await state(page)).stages, lineup);
 }
 async function playTogether(browser, mobile, errors) {
@@ -257,6 +258,86 @@ async function solo(browser, errors) {
   await visit(other, 'missing');
   await fresh.close(); await context.close();
 }
+
+async function localGroup(browser, mobile, errors) {
+  const count = mobile ? 4 : 3;
+  const mode = mobile ? 'quartet' : 'trio';
+  const context = await browser.newContext(mobile ? { ...devices['iPhone 13'], deviceScaleFactor: 1 } : {});
+  const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.clock.install();
+    await page.goto(BASE);
+    await page.locator('#start-duo').click();
+    await page.locator('[data-stage="ice-floes"]').click();
+    await page.getByRole('link', { name: count + ' players' }).click();
+    const lineup = page.url();
+    assert.equal(new URL(lineup).searchParams.get('mode'), mode);
+    assert.equal(await page.locator('[data-stage="ice-floes"]').getAttribute('aria-current'), 'true');
+    await page.goBack(); assert.equal(await page.locator('[data-mode="duo"]').getAttribute('aria-current'), 'true');
+    await page.goForward(); await copied(context, page, 'stages'); await layout(page);
+    await page.locator('#start-match').click(); await visit(page, 'play');
+    assert.match(page.url(), /view=practice/);
+    assert.equal(await page.locator('#stage-label').innerText(), 'Sunny Kitchen');
+    for (const [width, height] of (mobile ? [[320,568],[568,320],[390,844]] : [[1280,800]])) {
+      await page.setViewportSize({ width, height }); await layout(page, true);
+    }
+    await page.screenshot({ path: path.join(out, mode + '-practice.png') });
+    for (let shot = 0; shot < count; shot++) {
+      if (shot === 0 && mobile) await swipe(page, true);
+      else await page.locator('#shot-action').click();
+      assert.equal((await state(page)).dogs.at(-1).team, shot);
+      if (shot === 0) {
+        await page.clock.runFor(180); await page.locator('#shot-action').click();
+        assert.equal((await state(page)).toots[0], false);
+        await page.locator('#help-link').click(); await copied(context, page, 'rules');
+        await page.locator('#rules-return').click(); assert.match(page.url(), /view=practice/);
+      }
+      await settle(page);
+      if (shot === 0) await copied(context, page, 'play');
+    }
+    assert.deepEqual((await state(page)).ends, []);
+    assert.equal(await page.locator('#turn-label').innerText(), 'Practice complete');
+    await page.reload(); await page.getByRole('button', { name: 'Start round 1' }).click();
+    assert.match(page.url(), /view=play/);
+    const began = await state(page);
+    assert.deepEqual(began.dogs, []); assert.ok(began.toots.every(Boolean)); assert.equal(began.round, 0);
+    assert.equal(await page.locator('#stage-label').innerText(), 'Ice Floes');
+    await page.goBack(); await copied(context, page, 'practice-complete');
+    await page.goForward(); await visit(page, 'play'); await layout(page, true);
+    await page.screenshot({ path: path.join(out, mode + '-rink.png') });
+    for (let shot = 0; shot < count * 5; shot++) {
+      assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (shot + 1) + ' / ' + count * 5);
+      await page.locator('#shot-action').click(); await settle(page);
+    }
+    await copied(context, page, 'recap'); await layout(page);
+    assert.equal(await page.locator('#result-stats thead th').count(), count + 1);
+    assert.equal((await state(page)).dogs.length, count * 5);
+    await page.getByRole('button', { name: 'Play round 2' }).click();
+    assert.match(await page.locator('#turn-label').innerText(), /^Pepper/);
+    const finished = await state(page);
+    const engine = await import('../../games/corgi-curling/engine.mjs');
+    do {
+      while (finished.phase !== 'scored') {
+        if (finished.phase === 'aim') engine.throwDog(finished, .18, .7);
+        else engine.tick(finished);
+      }
+    } while (engine.nextRound(finished));
+    finished.id = mode + '-final-score';
+    finished.ends = [0, 1, 2].map(winner => ({
+      winner, distances: Array.from({ length: count }, (_, side) => side === winner ? 20 : 110),
+    }));
+    await page.evaluate(game => localStorage.setItem('corgi-curling-v1:match:' + game.id, JSON.stringify(game)), finished);
+    await page.goto(BASE + '?view=result&match=' + finished.id);
+    await visit(page, 'recap');
+    assert.equal(await page.locator('#result-art canvas').count(), 3);
+    assert.equal(await page.locator('#result-stats thead th').count(), count + 2);
+    if (mobile) await page.setViewportSize({ width: 320, height: 568 });
+    assert.ok(await page.locator('#result-stats').evaluate(stats => stats.scrollWidth <= stats.clientWidth + 1));
+    await copied(context, page, 'recap');
+    await page.getByRole('link', { name: 'Round 1', exact: true }).click();
+    await page.goBack(); assert.match(page.url(), /view=result/);
+  } finally { await context.close(); }
+}
 async function olderMatches(browser, errors) {
   const { newMatch, nextRound, throwDog, tick } = await import('../../games/corgi-curling/engine.mjs');
   const finished = newMatch('original-scorecard', 'duo');
@@ -332,6 +413,9 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await localGroup(browser, false, errors);
+    await localGroup(browser, true, errors);
+    console.log('Three- and four-player matches, practice, and saved links passed.');
     await musicPlayback(browser, errors); console.log('Soundtrack playback, looping and audio preferences passed.');
     await playTogether(browser, false, errors); console.log('Desktop match, scorecards and navigation passed.');
     await playTogether(browser, true, errors); console.log('Phone touch match, scorecards and navigation passed.');

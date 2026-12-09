@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#f7efdc" />
     <meta
       name="description"
-      content="Choose from nine curling rinks and flick your corgi toward the sunbeam. Play together on one phone or take on Pepper."
+      content="Choose from nine curling rinks and flick your corgi toward the sunbeam. Play with two to four people on one phone or take on Pepper."
     />
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=6" />
+    <link rel="stylesheet" href="./style.css?v=7" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -84,7 +84,7 @@
             </div>
             <div class="home-copy">
               <h1 tabindex="-1">Corgi<br /><em>Curling</em></h1>
-              <p>Choose from nine rinks and flick your corgi toward the sunbeam. Closest wins.</p>
+              <p>Flick your corgi toward the sunbeam. Play with 2–4 people on one phone or take on Pepper.</p>
               <div class="mode-buttons">
                 <a href="?view=stages&amp;mode=duo" data-nav class="button primary" id="start-duo">
                   <svg class="icon"><use href="#i-pair" /></svg>Play together
@@ -113,12 +113,17 @@
               <svg class="icon" aria-hidden="true"><use href="#i-shuffle" /></svg>Shuffle
             </button>
           </header>
+          <nav class="player-options" id="player-options" aria-label="Number of players" hidden>
+            <a class="quiet" data-nav data-mode="duo" href="?view=stages&amp;mode=duo">2 players</a>
+            <a class="quiet" data-nav data-mode="trio" href="?view=stages&amp;mode=trio">3 players</a>
+            <a class="quiet" data-nav data-mode="quartet" href="?view=stages&amp;mode=quartet">4 players</a>
+          </nav>
           <nav class="stage-rounds" id="stage-rounds" aria-label="Rounds in your match"></nav>
           <div class="stage-grid" id="stage-cards" role="group" aria-label="Rinks"></div>
           <p id="stage-save-note" role="status" hidden>This browser couldn’t remember your lineup. Copy this page’s link to keep it.</p>
           <footer class="stage-footer">
             <div><a data-nav href="./" class="text-link">Back to kitchen</a><span id="setup-mode"></span></div>
-            <button type="button" class="button primary" id="start-match">Start match</button>
+            <button type="button" class="button primary" id="start-match">Start practice</button>
           </footer>
         </section>
         <section id="play" aria-label="The curling rink" hidden>
@@ -127,15 +132,25 @@
             <div class="team" id="team-0">
               <span class="team-face"
                 ><canvas width="100" height="100" data-portrait="pepsi" aria-hidden="true"></canvas></span
-              ><span class="team-copy"><strong>Pepsi</strong><small id="side-0">Player 1</small></span
+              ><span class="team-copy"><strong>Pepsi</strong><small id="side-0">Player 1</small></span><span class="team-number" aria-hidden="true">1</span
               ><b class="points" id="score-0">0</b>
             </div>
-            <div class="round-info"><strong id="stage-label"></strong><span class="round-counts"><span id="round-label"></span> · <span id="throw-label"></span></span></div>
+            <div class="round-info"><strong id="stage-label"></strong><span class="round-counts"><span id="round-label"></span> · <span id="throw-label"></span></span><button class="quiet" id="skip-practice" type="button" hidden>Skip practice</button></div>
             <div class="team away" id="team-1">
               <span class="team-face"
                 ><canvas width="100" height="100" data-portrait="pepper" aria-hidden="true"></canvas></span
-              ><span class="team-copy"><strong>Pepper</strong><small id="side-1">Player 2</small></span
+              ><span class="team-copy"><strong>Pepper</strong><small id="side-1">Player 2</small></span><span class="team-number" aria-hidden="true">2</span
               ><b class="points" id="score-1">0</b>
+            </div>
+            <div class="team" id="team-2" hidden>
+              <span class="team-face"><canvas width="100" height="100" data-portrait="biscuit" aria-hidden="true"></canvas></span>
+              <span class="team-copy"><strong>Biscuit</strong><small>Player 3</small></span><span class="team-number" aria-hidden="true">3</span>
+              <b class="points" id="score-2">0</b>
+            </div>
+            <div class="team" id="team-3" hidden>
+              <span class="team-face"><canvas width="100" height="100" data-portrait="mochi" aria-hidden="true"></canvas></span>
+              <span class="team-copy"><strong>Mochi</strong><small>Player 4</small></span><span class="team-number" aria-hidden="true">4</span>
+              <b class="points" id="score-3">0</b>
             </div>
           </div>
           <div class="rink-space">
@@ -161,6 +176,10 @@
             </div>
           </div>
         </section>
+        <section id="practice-complete" class="paper-page" hidden>
+          <h1 tabindex="-1">Practice is over</h1>
+          <a data-nav id="practice-return" class="button primary" href="./">Resume match</a>
+        </section>
         <section id="rules" class="paper-page" hidden>
           <h1 tabindex="-1">How to play</h1>
           <ol class="instructions">
@@ -170,13 +189,16 @@
             </li>
             <li>
               <strong>Play the angles.</strong> Ice carries you farther, rugs slow you down, and toy bumpers spring you back.
-              Take turns flicking five corgis each. Once all ten settle, the corgi closest to the center earns a point for its side.
+              Take turns flicking five corgis each. Once all the corgis settle, the one closest to the center earns a point.
             </li>
             <li>
               <strong>Call Pee.</strong> While your corgi is sliding, tap <b>Emergency toot</b> to puff it
               toward the sunbeam. Each side gets one toot for the whole match.
             </li>
           </ol>
+          <p>
+            In practice, everyone gets one flick. Round 1 starts with a clear rink, zero points, and a fresh emergency toot for each player.
+          </p>
           <p>
             Play all three rounds, even if one side wins the first two. Tied rounds score zero.
             The side with the most points gets the sunny spot. If the match is tied, you share it.
@@ -211,6 +233,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=6"></script>
+    <script type="module" src="./app.mjs?v=7"></script>
   </body>
 </html>

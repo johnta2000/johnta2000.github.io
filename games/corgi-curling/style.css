@@ -379,6 +379,93 @@ main {
 .round-counts > span {
   white-space: nowrap;
 }
+.player-options {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 0;
+}
+.player-options .quiet {
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+}
+.player-options a[aria-current="true"] {
+  background: var(--green);
+  color: #fff6df;
+  border-color: var(--green);
+}
+.team-number {
+  display: none;
+}
+.group-play .scoreboard,
+.practice-play .scoreboard {
+  grid-template-columns: repeat(var(--players), minmax(0, 1fr));
+  gap: 5px;
+}
+.group-play .round-info,
+.practice-play .round-info {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.practice-play .round-info {
+  min-height: 44px;
+  position: relative;
+  align-content: center;
+}
+.practice-play .round-info:has(button:not([hidden])) {
+  padding-right: 112px;
+}
+#skip-practice {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--green);
+  border: 1px solid var(--line);
+  font-size: .82rem;
+}
+.group-play .team,
+.practice-play .team {
+  min-width: 0;
+  justify-self: stretch;
+  flex-direction: row;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 3px 5px;
+}
+.group-play .away .team-copy,
+.practice-play .away .team-copy {
+  text-align: left;
+}
+.group-play .team.active-team,
+.practice-play .team.active-team {
+  border-color: #738068;
+  background: #efe5c8;
+}
+.group-play .points,
+.practice-play .points {
+  margin-left: auto;
+}
+.practice-play .points {
+  visibility: hidden;
+}
+.group-play .team .team-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  order: -1;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #f5d69c;
+  color: #302c23;
+  font-size: .74rem;
+  font-weight: 900;
+}
+.group-play #team-1 .team-number { background: #d6dcd9; }
+.group-play #team-2 .team-number { background: #e8b5a2; }
+.group-play #team-3 .team-number { background: #dfcfe9; }
+.group-play .team small { display: none; }
 #stages {
   max-width: 960px;
   margin: 0 auto;
@@ -550,6 +637,23 @@ main {
 @media (max-height: 460px) and (orientation: landscape) {
   .stage-rounds { position: static; }
   .stage-footer { padding-block: 6px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .group-play .team,
+  .practice-play .team { padding: 2px 3px; }
+  .group-play .team-face { display: none; }
+  .group-play .team strong { font-size: clamp(.68rem, 2.75vw, 1rem); }
+  .group-play .points { font-size: .95rem; margin-right: 0; }
+  .group-play .team .team-number { width: 15px; height: 15px; font-size: .62rem; }
+  .group-play .team { gap: 2px; }
+  .group-play .rink-frame { width: min(100%, calc((100svh - 218px) * .615)); aspect-ratio: .615; }
+  .practice-play .rink-frame { width: min(100%, calc((100svh - 246px) * .6)); aspect-ratio: .6; }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .group-play .scoreboard,
+  .practice-play .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .group-play .team-face,
+  .practice-play .team-face { display: none; }
 }
 .rink-space {
   display: flex;
@@ -726,6 +830,8 @@ main {
 .result-art canvas {
   height: 105px;
   width: 105px;
+  min-width: 0;
+  object-fit: contain;
 }
 .paper-page .overline {
   text-transform: uppercase;
@@ -988,6 +1094,12 @@ main {
   }
 }
 @media (max-width: 365px) and (orientation: portrait) {
+  .group-result .result-stats th,
+  .group-result .result-stats td {
+    padding-inline: 2px;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+  }
   .team-face {
     display: none;
   }
@@ -1055,6 +1167,17 @@ main {
     gap: 8px 14px;
     width: min(100%, calc((100svh - 68px) * 2.6));
     margin: auto;
+  }
+  .playing #play.group-play,
+  .playing #play.practice-play {
+    grid-template-columns: minmax(0, 1fr) minmax(198px, 28%);
+  }
+  .group-play .team,
+  .practice-play .team {
+    padding: 2px 4px;
+  }
+  .group-play .team strong {
+    font-size: .88rem;
   }
   .playing main {
     padding-top: 5px;

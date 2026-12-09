@@ -1,49 +1,70 @@
-import { CLASSIC_LINEUP, ROUNDS, TILE_DRAG, dragAt, stageById, stageFor, validLineup } from './stages.mjs?v=5';
+import { CLASSIC_LINEUP, ROUNDS, TILE_DRAG, dragAt, stageById, stageFor, validLineup } from './stages.mjs?v=7';
 
 export const WIDTH = 800;
 export const HEIGHT = 420;
 export const TILE = 68;
 export const RADIUS = 21;
 export const STEP = 1 / 120;
-export const NAMES = ['Pepsi', 'Pepper'];
+export const NAMES = ['Pepsi', 'Pepper', 'Biscuit', 'Mochi'];
+export const COATS = NAMES.map(name => name.toLowerCase());
+export const LOCAL_MODES = ['duo', 'trio', 'quartet'];
+export const playerCount = mode => 2 + Math.max(0, LOCAL_MODES.indexOf(mode));
+export const validMode = mode => mode === 'solo' || LOCAL_MODES.includes(mode);
+export const pieceRadius = mode => ({ trio: 18, quartet: 17 })[mode] ?? RADIUS;
 export const FLICKS_PER_PLAYER = 5;
 export const COURSES = CLASSIC_LINEUP.map(stageById);
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 const BUMPER_AIM_OFFSETS = Array.from({ length: 15 }, (_, index) => (index - 7) * .12);
-const START_GAP = 2 * RADIUS + 2;
 const launchSpots = [210, 152, 268, 94, 326].map(y => ({ x: 79, y }));
 // A resting dog can block at most one of these widely spaced spare spots.
 // Even a full board has a clear spot when the scoreboard redraws the rink.
 for (const x of [25, 117, 209]) {
   for (const y of [210, 118, 302, 26, 394]) launchSpots.push({ x, y });
 }
+// These spare positions are far enough apart that each resting dog can
+// block only one. They stay to the left of the first obstacle on every rink.
+const partySpots = [22, 101, 180, 259].flatMap(x => [22, 101, 180, 259, 338].map(y => ({ x, y })));
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
-export function newMatch(id, mode, stages = CLASSIC_LINEUP) {
+export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false) {
+  if (!validMode(mode)) throw new RangeError('Choose a local or solo match.');
   if (!validLineup(stages)) throw new RangeError('Choose one known stage per round.');
-  return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [], toots: [true, true] };
+  return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [],
+    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}) };
+}
+
+export function beginMatch(game) {
+  if (!game.practice) return false;
+  delete game.practice;
+  delete game.aim;
+  game.phase = 'aim';
+  game.dogs = [];
+  game.toots.fill(true);
+  return true;
 }
 
 export function flicksInRound(game) {
-  return game.version === 1 ? 4 : 2 * FLICKS_PER_PLAYER;
+  return playerCount(game.mode) * (game.practice ? 1 : game.version === 1 ? 2 : FLICKS_PER_PLAYER);
 }
 
+const sideAt = (game, shot) => (game.round + shot) % playerCount(game.mode);
 export function turn(game) {
   if (game.phase === 'sliding') return game.dogs.at(-1).team;
-  return (game.round + game.dogs.length) % 2;
+  return sideAt(game, game.dogs.length);
 }
 
 export function launchSpot(game) {
-  return launchSpots.find(spot =>
-    game.dogs.every(dog => Math.hypot(dog.x - spot.x, dog.y - spot.y) > START_GAP));
+  const gap = 2 * pieceRadius(game.mode) + 2;
+  const isClear = spot => game.dogs.every(dog => Math.hypot(dog.x - spot.x, dog.y - spot.y) > gap);
+  return launchSpots.find(isClear) ?? partySpots.find(isClear);
 }
 
 export function defaultAim(game) {
   const spot = launchSpot(game);
   const target = stageFor(game).target;
   const angle = Math.atan2(target.y - spot.y, target.x - spot.x);
-  return { angle, power: 0.61 };
+  return { angle, power: game.practice ? .70 : .61 };
 }
 
 export function throwDog(game, angle, power) {
@@ -77,10 +98,10 @@ export function emergencyToot(game) {
   return true;
 }
 
-function rebound(dog, leg, springy) {
+function rebound(dog, leg, springy, radius) {
   const dx = dog.x - leg.x, dy = dog.y - leg.y;
   const distance = Math.hypot(dx, dy);
-  const reach = RADIUS + leg.r;
+  const reach = radius + leg.r;
   if (distance >= reach) return false;
   const nx = distance ? dx / distance : -1, ny = distance ? dy / distance : 0;
   dog.x = leg.x + nx * reach;
@@ -93,13 +114,13 @@ function rebound(dog, leg, springy) {
   return approach < -30;
 }
 
-function bump(a, b) {
+function bump(a, b, diameter) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const squaredDistance = dx * dx + dy * dy;
-  if (squaredDistance >= (RADIUS * 2) ** 2) return false;
+  if (squaredDistance >= diameter ** 2) return false;
   const distance = Math.sqrt(squaredDistance);
   const nx = distance ? dx / distance : 1, ny = distance ? dy / distance : 0;
-  const split = (RADIUS * 2 - distance) / 2;
+  const split = (diameter - distance) / 2;
   a.x -= nx * split; a.y -= ny * split;
   b.x += nx * split; b.y += ny * split;
   const approach = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
@@ -112,7 +133,7 @@ function bump(a, b) {
 
 function nearest(game) {
   const target = stageFor(game).target;
-  const distances = [Infinity, Infinity];
+  const distances = Array(playerCount(game.mode)).fill(Infinity);
   for (const dog of game.dogs) {
     distances[dog.team] = Math.min(distances[dog.team], Math.hypot(target.x - dog.x, target.y - dog.y));
   }
@@ -124,9 +145,12 @@ function finishThrow(game) {
     game.phase = 'aim';
     return;
   }
-  const distances = nearest(game);
-  const winner = Math.abs(distances[0] - distances[1]) < 0.25 ? null : Number(distances[1] < distances[0]);
-  game.ends.push({ winner, distances });
+  if (!game.practice) {
+    const distances = nearest(game);
+    const best = Math.min(...distances);
+    const closest = distances.map((d, side) => d - best < .25 ? side : -1).filter(side => side >= 0);
+    game.ends.push({ winner: closest.length === 1 ? closest[0] : null, distances });
+  }
   game.phase = 'scored';
 }
 
@@ -134,6 +158,7 @@ function finishThrow(game) {
 export function tick(game) {
   if (game.phase !== 'sliding') return '';
   const stage = stageFor(game);
+  const radius = pieceRadius(game.mode);
   let sound = '';
   for (const dog of game.dogs) {
     if (!dog.vx && !dog.vy) continue;
@@ -143,26 +168,26 @@ export function tick(game) {
     dog.x += dog.vx * travel; dog.y += dog.vy * travel;
     dog.vx *= next / speed; dog.vy *= next / speed;
     for (const [axis, velocity, limit] of [['x', 'vx', WIDTH], ['y', 'vy', HEIGHT]]) {
-      if (dog[axis] < RADIUS || dog[axis] > limit - RADIUS) {
-        const inside = dog[axis] < RADIUS ? 1 : -1;
-        dog[axis] = clamp(dog[axis], RADIUS, limit - RADIUS);
+      if (dog[axis] < radius || dog[axis] > limit - radius) {
+        const inside = dog[axis] < radius ? 1 : -1;
+        dog[axis] = clamp(dog[axis], radius, limit - radius);
         if (dog[velocity] * inside < 0) {
           if (Math.abs(dog[velocity]) > 30) sound = 'bonk';
           dog[velocity] *= -0.76;
         }
       }
     }
-    for (const leg of stage.legs) if (rebound(dog, leg, stage.theme === 'bumper')) sound = 'bonk';
+    for (const leg of stage.legs) if (rebound(dog, leg, stage.theme === 'bumper', radius)) sound = 'bonk';
   }
   for (let i = 0; i < game.dogs.length; i++) {
-    for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j])) sound = 'bump';
+    for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j], radius * 2)) sound = 'bump';
   }
   if (game.dogs.every(dog => !dog.vx && !dog.vy)) finishThrow(game);
   return sound;
 }
 
 export function nextRound(game) {
-  if (game.phase !== 'scored' || game.round === ROUNDS - 1) return false;
+  if (game.practice || game.phase !== 'scored' || game.round === ROUNDS - 1) return false;
   if (game.version === 1) game.version = 2;
   game.round++;
   game.dogs = [];
@@ -171,7 +196,7 @@ export function nextRound(game) {
 }
 
 export function totals(game, count = game.ends.length) {
-  const points = [0, 0];
+  const points = Array(playerCount(game.mode)).fill(0);
   for (const end of game.ends.slice(0, count)) if (end.winner !== null) points[end.winner]++;
   return points;
 }
@@ -197,21 +222,24 @@ export function pepperAim(game, random = Math.random) {
 }
 
 export function validMatch(game) {
-  if (!game || ![1, 2, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
-      !['duo', 'solo'].includes(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, ROUNDS - 1) ||
+  if (!game || ![1, 2, 3, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+      !validMode(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, ROUNDS - 1) ||
       !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
-      game.toots.length !== 2 || !game.toots.every(v => typeof v === 'boolean') ||
+      !game.toots.every(v => typeof v === 'boolean') ||
       !Array.isArray(game.ends) || !Array.isArray(game.dogs)) return false;
-  if (game.version === SAVE_VERSION ? !validLineup(game.stages) : game.stages !== undefined) return false;
+  const players = playerCount(game.mode);
+  if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
+  if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;
+  if (game.practice !== undefined && (game.version < 4 || game.practice !== true || game.round !== 0)) return false;
   const limit = flicksInRound(game);
   const scored = game.phase === 'scored';
   if (game.aim != null && (game.phase !== 'aim' || !range(game.aim.angle, -1.38, 1.38) || !range(game.aim.power, 0, 1))) return false;
-  if (game.dogs.length > limit || game.ends.length !== game.round + Number(scored) ||
+  if (game.dogs.length > limit || game.ends.length !== game.round + Number(scored && !game.practice) ||
       (scored && game.dogs.length !== limit) || (game.phase === 'aim' && game.dogs.length === limit) ||
       (game.phase === 'sliding' && !game.dogs.length)) return false;
-  return game.ends.every(end => end && [0, 1, null].includes(end.winner) && Array.isArray(end.distances) &&
-    end.distances.length === 2 && end.distances.every(n => range(n, 0, 1000))) &&
-    game.dogs.every((dog, i) => dog && dog.team === (game.round + i) % 2 &&
+  return game.ends.every(end => end && (end.winner === null || Number.isInteger(end.winner) && range(end.winner, 0, players - 1)) &&
+    Array.isArray(end.distances) && end.distances.length === players && end.distances.every(n => range(n, 0, 1000))) &&
+    game.dogs.every((dog, i) => dog && dog.team === sideAt(game, i) &&
       range(dog.x, 0, WIDTH) && range(dog.y, 0, HEIGHT) && range(dog.vx, -1400, 1400) && range(dog.vy, -1400, 1400));
 }
 
