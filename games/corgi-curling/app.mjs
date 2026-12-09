@@ -1,18 +1,18 @@
-import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=7';
+import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=8';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
 import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=7';
 import { createRink } from './rink.mjs?v=7';
 import { portrait } from './plush.mjs?v=7';
 import { mountCover } from './cover.mjs?v=4';
 import * as matches from './matches.mjs?v=7';
-import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=6';
+import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
 const views = ['home', 'stages', 'play', 'practice-complete', 'rules', 'recap', 'missing'];
 const base = new URL('./', location.href);
 let view = '', record, setup, aim, drag, puff, recapRound, finalScore, handle = 0;
-let previousFrame = 0, debt = 0, cpuAt = 0, lastSaved = 0, lastBonk = 0, lastAimKey = '';
+let previousFrame = 0, debt = 0, cpuAt = 0, lastSaved = 0, lastImpact = -Infinity, lastAimKey = '';
 
 function url(viewName = 'home', fields = {}) {
   const u = new URL(base);
@@ -214,7 +214,8 @@ function schedule() {
 function launch(angle, power) {
   if (!record || record.conflict || !throwDog(record.game, angle, power)) return;
   drag = null; debt = 0; previousFrame = 0; lastSaved = performance.now();
-  playSound('slide'); save(); updateTurn(); draw(); schedule();
+  lastImpact = -Infinity;
+  playSound('flick'); save(); updateTurn(); draw(); schedule();
 }
 function toot() {
   if (record.conflict || !emergencyToot(record.game)) return;
@@ -235,7 +236,7 @@ function frame(now) {
     debt += dt;
     while (debt >= STEP && g.phase === 'sliding') {
       const hit = tick(g);
-      if (hit && now - lastBonk > 85) { playSound(hit); lastBonk = now; }
+      if (hit && now - lastImpact > 60) { playSound(hit); lastImpact = now; }
       debt -= STEP;
     }
     if (g.phase !== 'sliding') {
@@ -346,7 +347,7 @@ function dragAim(event) {
 }
 $('rink').addEventListener('pointerdown', event => {
   if (!playerCanAim() || event.button !== 0 || !event.isPrimary) return;
-  event.preventDefault(); wake(); $('rink').focus({ preventScroll: true });
+  event.preventDefault(); $('rink').focus({ preventScroll: true });
   drag = { id: event.pointerId, start: board.pointer(event), valid: false, original: { ...aim } };
   $('rink').setPointerCapture(event.pointerId);
 });
@@ -355,7 +356,7 @@ $('rink').addEventListener('pointerup', event => {
   if (!drag || drag.id !== event.pointerId) return;
   dragAim(event);
   const gesture = drag; drag = null;
-  if (gesture.valid) launch(aim.angle, aim.power);
+  if (gesture.valid) { wake(); launch(aim.angle, aim.power); }
   else { aim = gesture.original; meter(); draw(); }
 });
 function cancelDrag() {

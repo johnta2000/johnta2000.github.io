@@ -172,12 +172,14 @@ export function tick(game) {
         const inside = dog[axis] < radius ? 1 : -1;
         dog[axis] = clamp(dog[axis], radius, limit - radius);
         if (dog[velocity] * inside < 0) {
-          if (Math.abs(dog[velocity]) > 30) sound = 'bonk';
+          if (Math.abs(dog[velocity]) > 30) sound = 'wall';
           dog[velocity] *= -0.76;
         }
       }
     }
-    for (const leg of stage.legs) if (rebound(dog, leg, stage.theme === 'bumper', radius)) sound = 'bonk';
+    for (const leg of stage.legs) {
+      if (rebound(dog, leg, stage.theme === 'bumper', radius)) sound = stage.theme === 'bumper' ? 'bumper' : 'post';
+    }
   }
   for (let i = 0; i < game.dogs.length; i++) {
     for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j], radius * 2)) sound = 'bump';

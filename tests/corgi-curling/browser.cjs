@@ -101,7 +101,7 @@ async function playTogether(browser, mobile, errors) {
   const id = (await state(page)).id;
   await layout(page, true); await copied(context, page, 'play');
   await page.screenshot({ path: path.join(out, device + '-rink.png') });
-  await page.locator('#sound').click(); assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'true');
   await page.locator('#rink').focus(); await page.keyboard.press('ArrowUp');
   const power = (await state(page)).aim.power;
   await page.reload(); assert.equal((await state(page)).aim.power, power);
@@ -177,14 +177,14 @@ async function musicPlayback(browser, errors) {
     await page.locator('#start-solo').tap(); await visit(page, 'stages');
     assert.ok(await track.evaluate(song => song.paused));
     await page.locator('#start-match').tap(); await playing(page);
-    assert.equal(await effects.getAttribute('aria-pressed'), 'false');
-    await effects.tap(); await music.tap();
     assert.equal(await effects.getAttribute('aria-pressed'), 'true');
+    await effects.tap(); await music.tap();
+    assert.equal(await effects.getAttribute('aria-pressed'), 'false');
     assert.ok(await track.evaluate(song => song.paused));
     await page.reload(); await visit(page, 'play');
     assert.equal(await music.getAttribute('aria-pressed'), 'false');
     assert.ok(await track.evaluate(song => song.paused));
-    await music.tap(); await playing(page); await effects.tap();
+    await music.tap(); await playing(page); await effects.tap(); await effects.tap();
     assert.ok(await track.evaluate(song => !song.paused));
     await page.locator('#help-link').tap(); await visit(page, 'rules');
     const pausedAt = await track.evaluate(song => song.paused && song.currentTime);
@@ -224,6 +224,39 @@ async function musicPlayback(browser, errors) {
     await page.evaluate(() => localStorage.removeItem('corgi-curling-v1:music'));
     await page.reload(); await visit(page, 'play');
     assert.equal(await music.getAttribute('aria-pressed'), 'false', 'preserve an explicit pre-music mute');
+  } finally { await context.close(); }
+}
+
+async function gameEffects(browser, errors) {
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  try {
+    await context.addInitScript(() => {
+      window.cues = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer) {
+          const peak = this.buffer.getChannelData(0).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+          window.cues.push({ duration: Math.round(this.buffer.duration * 1000), peak });
+        }
+        return start.apply(this, args);
+      };
+    });
+    const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
+    const cues = () => page.evaluate(() => window.cues.map(cue => cue.duration));
+    await page.clock.install(); await page.goto(BASE);
+    await page.locator('#start-duo').tap(); await page.locator('#start-match').tap();
+    await page.locator('#rink').focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
+    await page.locator('#shot-action').tap(); await settle(page);
+    assert.deepEqual((await cues()).slice(0, 2), [210, 160], 'the flick and rail bounce have distinct sounds');
+    await page.locator('#shot-action').tap(); await page.locator('#shot-action').tap();
+    assert.ok((await cues()).includes(520), 'the emergency toot plays its own sound');
+    assert.ok(await page.evaluate(() => window.cues.every(cue => cue.peak > .13 && cue.peak < .9)));
+    await page.locator('#sound').tap(); await page.reload(); await visit(page, 'play');
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#music').getAttribute('aria-pressed'), 'true');
+    await page.locator('#skip-practice').tap(); await page.locator('#shot-action').tap(); await settle(page);
+    assert.deepEqual(await cues(), [], 'effects stay muted after a reload');
   } finally { await context.close(); }
 }
 
@@ -413,6 +446,8 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await gameEffects(browser, errors);
+    console.log('Flick, wall bounce, emergency toot and persistent effect mute passed.');
     await localGroup(browser, false, errors);
     await localGroup(browser, true, errors);
     console.log('Three- and four-player matches, practice, and saved links passed.');

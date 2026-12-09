@@ -138,9 +138,9 @@ test('legs, rails, and stationary corgis change a slide on impact', () => {
   const g = fresh(); throwDog(g, 0, .72);
   const dog = g.dogs[0], leg = COURSES[0].legs[0];
   Object.assign(dog, { x: leg.x - leg.r - RADIUS - .2, y: leg.y, vx: 170, vy: 0 });
-  assert.equal(tick(g), 'bonk'); assert.ok(dog.vx < 0);
+  assert.equal(tick(g), 'post'); assert.ok(dog.vx < 0);
   Object.assign(dog, { x: WIDTH - RADIUS - .2, y: 175, vx: 160, vy: 0 });
-  assert.equal(tick(g), 'bonk'); assert.ok(dog.vx < 0);
+  assert.equal(tick(g), 'wall'); assert.ok(dog.vx < 0);
   Object.assign(dog, { x: 200, y: 200, vx: 0, vy: 0 });
   g.dogs.push({ x: 200 - RADIUS*2 - .1, y: 200, vx: 100, vy: 0, team: 1 });
   assert.equal(tick(g), 'bump'); assert.ok(dog.vx > 75);
@@ -199,7 +199,7 @@ test('marked surfaces and bumpers change real slides', () => {
     const post = stageFor(g).legs[0];
     throwDog(g, 0, .5);
     Object.assign(g.dogs[0], { x: post.x - post.r - RADIUS - .1, y: post.y, vx: 170, vy: 0 });
-    assert.equal(tick(g), 'bonk'); return -g.dogs[0].vx;
+    assert.equal(tick(g), id === 'toy-box' ? 'bumper' : 'post'); return -g.dogs[0].vx;
   };
   assert.ok(reboundSpeed('toy-box') > reboundSpeed('sunny-kitchen') + 50);
 });
