@@ -9,7 +9,8 @@ function setup(query='', localTime='2026-11-08T12:00:00', fareFixture){
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  const fixed=Date.parse(localTime),D=w.Date;w.Date=class extends D{constructor(...a){super(...(a.length?a:[fixed]));}static now(){return fixed;}};
  for(const f of ['searchable-select.js','fares.js','map-data.js','route-map.js'])w.eval(fs.readFileSync(root+f,'utf8'));
- if(fareFixture) w.JSX_FARES.fares = fareFixture;
+ if(typeof fareFixture==='function') w.JSX_FARES.fares = fareFixture(w.JSX_FARES.fares);
+ else if(fareFixture) w.JSX_FARES.fares = fareFixture;
  w.eval(fs.readFileSync(root+'app.js','utf8'));
  const get=id=>d.getElementById(id),change=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
  const airport=code=>d.querySelector(`.map-airport[data-code="${code}"]`).dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
@@ -141,7 +142,8 @@ test('fare route links include current filters for copied and modified clicks',(
 });
 
 test('Boston announcements are searchable, selectable, and restored through copied links and history',async()=>{
- const {w,d,get,change,close}=setup('?origin=BED#route-map');
+ const withoutTeterboro = fares => fares.filter(fare => fare.origin !== 'TEB' && fare.destination !== 'TEB');
+ const {w,d,get,change,close}=setup('?origin=BED#route-map',undefined,withoutTeterboro);
  assert.match(get('origin-trigger').textContent,/BED/);
  assert.match(d.querySelector('#origin option[value="BED"]').textContent,/Boston.*Bedford/);
  assert.equal(d.querySelectorAll('#map-routes button').length,2);
@@ -156,7 +158,7 @@ test('Boston announcements are searchable, selectable, and restored through copi
  assert.equal(get('map-detail').querySelector('.map-detail-price'),null);
  const booking=new URL(get('map-detail').querySelector('a').href);
  assert.equal(booking.searchParams.get('o'),'BED');assert.equal(booking.searchParams.get('d'),'NYC');assert.equal(booking.searchParams.get('dd'),'2027-02-08');
- const copy=setup(w.location.search+w.location.hash);
+ const copy=setup(w.location.search+w.location.hash,undefined,withoutTeterboro);
  assert.match(copy.get('map-detail').textContent,/Starts Feb 8, 2027/);copy.close();
  await new Promise(resolve=>{w.addEventListener('popstate',resolve,{once:true});w.history.back();});
  assert.equal(get('destination').value,'');assert.equal(d.querySelectorAll('#map-routes button').length,2);
@@ -203,4 +205,26 @@ test('the table and map honor the rolling 14-day departure cutoff', () => {
  assert.match(nextDay.get('empty').textContent, /Dec 19, 2026/);
  assert.equal(nextDay.d.querySelector('#map-routes [data-route="SCF-CLD"]'), null);
  nextDay.close();
+});
+
+test('priced Boston–Teterboro fares use the JSX NYC booking code in both directions', () => {
+ const outbound = {
+  origin: 'BED', destination: 'TEB', originCity: 'Boston / Bedford', destinationCity: 'New York / Teterboro',
+  tripType: 'one_way', departDate: '2027-02-08', returnDate: null, priceUsd: 199, seenOn: '2026-12-09',
+ };
+ const inbound = {
+  ...outbound, origin: outbound.destination, destination: outbound.origin,
+  originCity: outbound.destinationCity, destinationCity: outbound.originCity,
+ };
+ for (const [route, origin, destination] of [[outbound, 'BED', 'NYC'], [inbound, 'NYC', 'BED']]) {
+  const query = `?origin=${route.origin}&destination=${route.destination}#route-map`;
+  const {d, close} = setup(query, '2026-12-09T12:00:00', [route]);
+  for (const section of ['#fares','#map-detail']) {
+   const url = new URL(d.querySelector(`${section} a.book`).href);
+   assert.equal(url.searchParams.get('o'), origin);
+   assert.equal(url.searchParams.get('d'), destination);
+   assert.equal(url.searchParams.get('dd'), '2027-02-08');
+  }
+  close();
+ }
 });

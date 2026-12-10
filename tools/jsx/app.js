@@ -196,7 +196,13 @@
   function makeBookingLink(f, placement = 'fare_table') {
     const link=document.createElement('a'); link.className='book';
     link.dataset.analyticsControl = 'book'; link.dataset.analyticsPlacement = placement;
-    const params=new URLSearchParams({o:f.origin,d:f.destination,dd:f.departDate,adt:'1',curr:'USD'});
+    const route = window.JSX_MAP_DATA?.routes?.find(({origin, destination}) =>
+      origin === f.origin && destination === f.destination);
+    const params = new URLSearchParams({
+      o: route?.bookingOrigin || f.origin,
+      d: route?.bookingDestination || f.destination,
+      dd: f.departDate, adt: '1', curr: 'USD',
+    });
     if(f.returnDate) params.set('rd',f.returnDate);
     link.href=`https://www.jsx.com/booking/select?${params}`; link.target='_blank'; link.rel='noopener noreferrer'; link.append('View on JSX ',icon('external'));
     link.setAttribute('aria-label',`View ${f.originCity} to ${f.destinationCity}, ${fmt(f.departDate)}${f.returnDate?', returning '+fmt(f.returnDate):''} on JSX, opens in a new tab`);
