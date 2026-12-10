@@ -1364,6 +1364,10 @@ main {
   .playing .turn-text h2 { font-size: .98rem; }
   .playing .turn-text p { font-size: .78rem; }
 }
+@media (max-width: 365px) and (orientation: portrait) {
+  .playing .mast .brand span { display: none; }
+  .playing .mast .brand { width: 44px; }
+}
 @media (max-height: 525px) and (orientation: landscape) {
   .playing .shell {
     grid-template-areas: "warning warning" "rink tools" "rink scores" "rink actions";
