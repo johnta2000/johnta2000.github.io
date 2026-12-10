@@ -13,7 +13,7 @@ test('money rounds displayed thousands while retaining exact editable cents, BOF
  for(const [cents,display] of [[14662500,'$146.6k'],[14665000,'$146.7k'],[4817500,'$48.2k'],[7232500,'$72.3k'],[401000,'$4k'],[125050,'$1.3k'],[500000,'$5k']])assert.equal(M.money(cents),display);
  assert.equal(M.parse('5K'),500000);assert.equal(M.parse('0.00001k'),1);assert.equal(M.parse('10000000k'),1000000000000);assert.throws(()=>M.parse('10000001k'));assert.throws(()=>M.parse('1.000001k'));assert.throws(()=>M.parse('5k',true));assert.equal(M.parse('1,000',true),1000);
  assert.equal(M.bofa(values),8000);assert.equal(M.acquisitions(values),10000);assert.equal(M.total(values),24000);
- const copy=M.slack('2026-11-11',values,100000);assert.match(copy,/BOFA: \$80/);assert.match(copy,/Monthly payment: \$50/);assert.match(copy,/4 subscriptions/);
+ const copy=M.slack('2026-11-11',values,100000);assert.match(copy,/BOFA: \$80/);assert.match(copy,/Monthly payment: \$50/);assert.match(copy,/nextcard: 4 subscriptions/);
 });
 
 test('direct editor links, compact input, exact totals, draft reload and shared publishing work on phone and desktop',async()=>{
@@ -56,15 +56,18 @@ test('Back, Forward, direct history dates and fresh copied editor links restore 
 
 test('Slack copy includes rich headings and nested lists, with clear plain-text and manual fallbacks',async()=>{
  const browser=await launch();try{for(const width of [390,1440]){
-  const date='2026-11-11',store=seeded(date),{page,errors}=await openStandups(browser,width,1000,{url:'http://localhost/?view=general&date=2026-11-11',revenueStore:store});
+  const date='2026-01-02',store=seeded(date),{page,errors}=await openStandups(browser,width,1000,{url:'http://localhost/?view=general&date='+date,revenueStore:store});
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
    write:async items=>{window.copiedRevenue={};for(const type of items[0].types)window.copiedRevenue[type]=await(await items[0].getType(type)).text();},
    writeText:async text=>{window.copiedRevenue={'text/plain':text};},
   }}));
   await page.locator('#rf-slack').click();await page.waitForFunction(()=>document.querySelector('#rf-status').textContent.startsWith('Copied with formatting'));
   const copied=await page.evaluate(()=>window.copiedRevenue);assert.equal(copied['text/plain'],M.slack(date,values,100000));
+  assert.equal(copied['text/plain'].split(String.fromCharCode(10))[0],'01/02/2026:');
+  assert.match(copied['text/plain'],/nextcard: 4 subscriptions/);
+  assert.match(copied['text/html'],/<strong>01\/02\/2026:<\/strong>/);
   const structure=await page.evaluate(html=>{const doc=new DOMParser().parseFromString(html,'text/html');return {bold:doc.querySelectorAll('strong').length,topItems:doc.querySelectorAll('body>ul>li').length,partners:[...doc.querySelectorAll('body>ul>li>ul>li')].map(el=>el.firstChild.textContent),bofaDetails:[...doc.querySelectorAll('body>ul>li>ul>li>ul>li')].map(el=>el.textContent),text:doc.body.textContent};},copied['text/html']);
-  assert.equal(structure.bold,2);assert.equal(structure.topItems,3);assert.equal(structure.partners.length,3);assert.match(structure.partners[1],/^BOFA: \$80/);assert.deepEqual(structure.bofaDetails,['Acquisitions: 3 ($30)','Monthly payment: $50']);assert.match(structure.text,/4 subscriptions/);
+  assert.equal(structure.bold,2);assert.equal(structure.topItems,3);assert.equal(structure.partners.length,3);assert.match(structure.partners[1],/^BOFA: \$80/);assert.deepEqual(structure.bofaDetails,['Acquisitions: 3 ($30)','Monthly payment: $50']);assert.match(structure.text,/nextcard: 4 subscriptions/);
   await page.evaluate(()=>{navigator.clipboard.write=async()=>{throw Error('Rich clipboard blocked');};});
   await page.locator('#rf-slack').click();await page.waitForFunction(()=>document.querySelector('#rf-status').textContent.startsWith('Copied as plain text'));
   assert.deepEqual(await page.evaluate(()=>window.copiedRevenue),{'text/plain':M.slack(date,values,100000)});

@@ -1,7 +1,7 @@
 # Shared standup revenue
 
 General displays the selected day's month-to-date revenue snapshot. Compliance,
-acquisition commissions and Nextcard subscriptions are separate revenue sources.
+acquisition commissions and nextcard subscriptions are separate revenue sources.
 BOFA acquisition commissions include both per-acquisition revenue and the monthly
 BOFA payment. Never add a subtotal to its underlying line items.
 

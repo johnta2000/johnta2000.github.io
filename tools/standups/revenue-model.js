@@ -38,9 +38,9 @@
    ]},
    {text:'Bilt: '+reportCount(v.biltCount)+(v.bilt===null?'':' ('+money(v.bilt)+')')},
   ]},
-  {text:'Nextcard: '+reportCount(v.nextcardSubscriptions)+' subscriptions ('+money(v.nextcard)+')'},
+  {text:'nextcard: '+reportCount(v.nextcardSubscriptions)+' subscriptions ('+money(v.nextcard)+')'},
  ];}
- const reportDate=date=>new Date(date+'T12:00:00').toLocaleDateString('en-US');
+ const reportDate=date=>new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'});
  function slack(date,v,target){
   const list=(items,depth=0)=>items.map(item=>'  '.repeat(depth)+'• '+item.text+(item.children?'\n'+list(item.children,depth+1):'')).join('\n');
   return reportDate(date)+':\n\nRevenue: '+money(total(v))+' MTD'+(target!==null?' (target: '+money(target)+')':'')+'\n'+list(slackItems(v));
