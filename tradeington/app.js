@@ -201,8 +201,12 @@
       $("search").focus();
     };
   }
-  function directory() {
+  function directory(q) {
     if (!data.me.admin) return unavailable();
+    const showRevoked = q.revoked === "1";
+    const currentPeople = data.people.filter((p) => p.state !== "blocked");
+    const revokedCount = data.people.length - currentPeople.length;
+    const visiblePeople = showRevoked ? data.people : currentPeople;
     const statuses = new Map([
       ["active", "Active"],
       ["invited", "Invited"],
@@ -219,7 +223,7 @@
       h("Tradeington City members", "Managed by John Ta") +
       `<section class="member-stats" aria-label="Tradeington City overview">${facts(stats)}</section>` +
       `<div class="actions">${link("edit/invite", {}, "Invite a friend", "button primary")}</div>` +
-      `<section class="member-list" aria-label="Member directory">${data.people.map((p) => {
+      `<section class="member-list" aria-label="Member directory">${visiblePeople.map((p) => {
         const status = statuses.get(p.state);
         const details = [p.label, p.email].filter(Boolean).join(" · ");
         return `<div class="row">
@@ -234,7 +238,10 @@
             ${p.id !== data.me.id && ["invited", "active"].includes(p.state) ? edit("revoke", { person: p.id }, "Revoke") : ""}
           </div>
         </div>`;
-      }).join("")}</section>`;
+      }).join("")}</section>` +
+      (revokedCount
+        ? `<div class="actions">${link("members", showRevoked ? {} : { revoked: "1" }, showRevoked ? "Hide revoked" : `Show revoked (${revokedCount})`)}</div>`
+        : "");
   }
   function modal(title, body, parent) {
     dialogParent = parent;
@@ -330,7 +337,7 @@
         if (p) listing(p, q);
         else unavailable();
       }
-    } else if (view === "members") directory();
+    } else if (view === "members") directory(q);
     else if (view === "edit") editor(id, q);
     else unavailable();
     if (notice) {
