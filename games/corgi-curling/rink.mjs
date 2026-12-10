@@ -1,4 +1,4 @@
-import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=7';
+import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=9';
 import { PATCH_CORNER, stageFor } from './stages.mjs?v=7';
 import { drawPlush } from './plush.mjs?v=7';
 
@@ -219,7 +219,8 @@ export function createRink(canvas) {
       const spot = launchSpot(game);
       c.save(); worldTransform(c, g);
       circle(c, spot.x, spot.y, radius + 10, '#ffedbb55', '#48704f', 2);
-      guide(c, spot, aim, dragging); c.restore();
+      if (game.difficulty !== 'hard') guide(c, spot, aim, dragging);
+      c.restore();
       pieces.push({ ...spot, team: turn(game), vx: 0, vy: 0 });
     }
     const figures = [...pieces, ...stage.legs];

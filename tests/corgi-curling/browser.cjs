@@ -227,6 +227,59 @@ async function musicPlayback(browser, errors) {
   } finally { await context.close(); }
 }
 
+async function rinkLayoutAndDifficulty(browser, errors) {
+  const context = await browser.newContext({ ...devices['iPad (gen 7)'], deviceScaleFactor: 1 });
+  const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
+  try {
+    for (const difficulty of ['normal', 'hard']) {
+      await page.goto(BASE); await page.locator('#start-duo').click();
+      if (difficulty === 'hard') {
+        await page.locator('[data-difficulty="hard"]').click();
+        await page.locator('#shuffle-stages').click();
+        await page.locator('[data-mode="quartet"]').click();
+        await page.locator('#stage-rounds a').nth(1).click();
+        await page.locator('[data-stage="ice-floes"]').click();
+        const setup = page.url();
+        await page.locator('#help-link').click(); await page.locator('#rules-return').click();
+        assert.equal(page.url(), setup); await copied(context, page, 'stages');
+        assert.equal(await page.locator('[data-difficulty="hard"]').getAttribute('aria-current'), 'true');
+      }
+      await page.locator('#start-match').click(); await visit(page, 'play');
+      await page.reload(); await visit(page, 'play');
+      for (const practice of [true, false]) {
+        if (!practice) await page.locator('#skip-practice').click();
+        assert.equal((await state(page)).difficulty, difficulty);
+        await page.evaluate(() => document.fonts.ready);
+        const same = await page.locator('#rink').evaluate(canvas => {
+          canvas.focus();
+          const aimRight = () => canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true }));
+          aimRight();
+          const before = canvas.toDataURL();
+          aimRight();
+          return before === canvas.toDataURL();
+        });
+        assert.equal(same, difficulty === 'hard', 'only Normal draws the aim line');
+      }
+      if (difficulty === 'normal') continue;
+      for (const [width, height] of [[820,1180],[1180,820],[390,844],[844,390],[320,568],[568,320]]) {
+        await page.setViewportSize({ width, height }); await layout(page, true);
+        const rect = await page.locator('#rink').boundingBox();
+        assert.ok(rect.width * rect.height / (width * height) > .58, 'rink occupies the screen at ' + width);
+        if (width === 820 || width === 390) await page.screenshot({path: path.join(out, 'hard-' + width + '.png')});
+      }
+      await page.setViewportSize({width: 820, height: 1180});
+      if (await page.locator('#fullscreen').isVisible()) {
+        await page.locator('#fullscreen').click();
+        await page.waitForFunction(() => Boolean(document.fullscreenElement));
+        await page.locator('#fullscreen').click();
+        await page.waitForFunction(() => !document.fullscreenElement);
+      }
+      await swipe(page, true); assert.equal((await state(page)).phase, 'sliding');
+      await copied(context, page, 'play'); assert.equal((await state(page)).difficulty, 'hard');
+    }
+  } finally { await context.close(); }
+}
+
 async function gameEffects(browser, errors) {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   try {
@@ -446,6 +499,8 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await rinkLayoutAndDifficulty(browser, errors);
+    console.log('Hard mode, saved links, tablet layouts and full screen passed.');
     await gameEffects(browser, errors);
     console.log('Flick, wall bounce, emergency toot and persistent effect mute passed.');
     await localGroup(browser, false, errors);

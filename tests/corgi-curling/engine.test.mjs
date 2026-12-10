@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, defaultAim, emergencyToot, flicksInRound, launchSpot, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
+test('Hard survives practice and restoration, and pre-difficulty saves remain playable', () => {
+  const hard = newMatch('difficulty-test', 'quartet', HOUSE_MIX, true, 'hard');
+  assert.ok(beginMatch(hard));
+  assert.equal(restoreMatch(structuredClone(hard)).difficulty, 'hard');
+  const old = fresh();
+  delete old.difficulty;
+  assert.ok(restoreMatch(old));
+  assert.equal(restoreMatch({ ...old, difficulty: 'unknown' }), null);
+});
 function settle(g) {
   for (let i = 0; i < 1100 && g.phase === 'sliding'; i++) tick(g);
   assert.notEqual(g.phase, 'sliding');

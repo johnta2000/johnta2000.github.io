@@ -27,11 +27,12 @@ const partySpots = [22, 101, 180, 259].flatMap(x => [22, 101, 180, 259, 338].map
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
-export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false) {
+export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, difficulty = 'normal') {
+  if (!['normal', 'hard'].includes(difficulty)) throw new RangeError('Choose Normal or Hard.');
   if (!validMode(mode)) throw new RangeError('Choose a local or solo match.');
   if (!validLineup(stages)) throw new RangeError('Choose one known stage per round.');
   return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [],
-    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}) };
+    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}), difficulty };
 }
 
 export function beginMatch(game) {
@@ -230,6 +231,7 @@ export function validMatch(game) {
       !game.toots.every(v => typeof v === 'boolean') ||
       !Array.isArray(game.ends) || !Array.isArray(game.dogs)) return false;
   const players = playerCount(game.mode);
+  if (game.difficulty !== undefined && !['normal', 'hard'].includes(game.difficulty)) return false;
   if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
   if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;
   if (game.practice !== undefined && (game.version < 4 || game.practice !== true || game.round !== 0)) return false;

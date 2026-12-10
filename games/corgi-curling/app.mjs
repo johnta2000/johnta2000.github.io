@@ -1,10 +1,10 @@
-import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=8';
+import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=9';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=7';
-import { createRink } from './rink.mjs?v=7';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=9';
+import { createRink } from './rink.mjs?v=9';
 import { portrait } from './plush.mjs?v=7';
 import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=7';
+import * as matches from './matches.mjs?v=9';
 import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
@@ -21,7 +21,7 @@ function url(viewName = 'home', fields = {}) {
   return u.pathname + u.search;
 }
 function matchUrl(name, entry = record, extra = {}) { return url(name, { match: entry.game.id, ...extra }); }
-function setupUrl(mode, stages, slot = 0) { return url('stages', setupFields(mode, stages, slot)); }
+function setupUrl(mode, stages, slot = 0, difficulty) { return url('stages', setupFields(mode, stages, slot, difficulty)); }
 function activeMatchLink(entry) {
   if (entry.game.practice) return matchUrl('practice', entry);
   if (entry.game.phase !== 'scored') return matchUrl('play', entry);
@@ -59,6 +59,7 @@ function show(which) {
   view = which;
   for (const name of views) $(name).hidden = name !== which;
   document.body.classList.toggle('playing', which === 'play');
+  syncFullscreen();
   setMusicActive(which === 'play' && record.game.phase !== 'scored' && !record.conflict);
 }
 function unavailable(message, stageMode = null) {
@@ -86,7 +87,7 @@ function route(focus = false) {
     if (q.get('from') === 'stages') {
       const picks = readSetup(q);
       if (picks) {
-        $('rules-return').href = setupUrl(picks.mode, picks.stages, picks.slot);
+        $('rules-return').href = setupUrl(picks.mode, picks.stages, picks.slot, picks.difficulty);
         $('rules-return').textContent = 'Back to stages';
       }
     }
@@ -105,11 +106,11 @@ function route(focus = false) {
     setup = readSetup(q);
     if (setup) {
       show('stages');
-      const { mode, stages, slot } = setup;
-      if (!q.has('stages')) history.replaceState({}, '', setupUrl(mode, stages, slot));
+      const { mode, stages, slot, difficulty } = setup;
+      if (!q.has('stages')) history.replaceState({}, '', setupUrl(mode, stages, slot, difficulty));
       renderStagePicker(setup, setupUrl);
       $('stage-save-note').hidden = matches.rememberStages(mode, stages);
-      $('help-link').href = url('rules', { from: 'stages', ...setupFields(mode, stages, slot) });
+      $('help-link').href = url('rules', { from: 'stages', ...setupFields(mode, stages, slot, difficulty) });
     } else {
       const mode = q.get('mode');
       unavailable('This stage link is incomplete or invalid. Pick three rinks for a new match.', validMode(mode) ? mode : 'duo');
@@ -171,13 +172,16 @@ function updateTurn() {
   $('side-1').textContent = g.mode === 'solo' ? 'Computer' : 'Player 2';
   $('stage-label').textContent = stageFor(g).name;
   $('round-label').textContent = g.practice ? 'Practice' : 'Round ' + (g.round + 1) + ' / ' + ROUNDS;
+  if (g.difficulty === 'hard') $('round-label').textContent += ' · Hard';
   $('skip-practice').hidden = !g.practice || g.phase === 'scored';
   const which = g.phase === 'aim' ? g.dogs.length + 1 : g.dogs.length;
   const totalFlicks = flicksInRound(g);
   $('throw-label').textContent = 'Flick ' + which + ' / ' + totalFlicks;
   const k = [g.id, g.round, g.dogs.length, g.phase].join('-');
   if (k !== lastAimKey) {
-    aim = g.aim ? { ...g.aim } : defaultAim(g); cpuAt = performance.now() + 950; lastAimKey = k;
+    aim = g.aim ? { ...g.aim } : defaultAim(g);
+    if (!g.aim && g.difficulty === 'hard' && !computer) aim.angle = 0;
+    cpuAt = performance.now() + 950; lastAimKey = k;
   }
   const aiming = g.phase === 'aim';
   const sliding = g.phase === 'sliding';
@@ -308,8 +312,8 @@ function renderRecap() {
     const rows = g.ends.map((e, i) => [link('Round ' + (i + 1), matchUrl('round', record, { round: i + 1 }), ''), stageFor(g, i).name, ...names.map((_, side) => Number(e.winner === side))]);
     rows.push(['Total', '', ...points]); resultTable(['Round', 'Stage', ...names], rows);
     const lineup = g.stages ?? CLASSIC_LINEUP;
-    choices.append(action('Play a rematch', () => start(g.mode, lineup)));
-    choices.append(link('Choose new stages', setupUrl(g.mode, lineup), 'button secondary'));
+    choices.append(action('Play a rematch', () => start(g.mode, lineup, false, g.difficulty)));
+    choices.append(link('Choose new stages', setupUrl(g.mode, lineup, 0, g.difficulty), 'button secondary'));
   } else {
     resultTable(['', ...names], [
       ['Closest to center', ...end.distances.map(d => (d / TILE).toFixed(2) + ' tiles')],
@@ -325,9 +329,9 @@ function renderRecap() {
   choices.append(link('Back to the kitchen', url(), 'text-link'));
 }
 
-function start(mode, stages, practice = false) {
+function start(mode, stages, practice = false, difficulty = 'normal') {
   wake();
-  const entry = matches.create(mode, null, stages, practice);
+  const entry = matches.create(mode, null, stages, practice, difficulty);
   go(activeMatchLink(entry));
 }
 function startScoredRounds() {
@@ -398,12 +402,40 @@ function syncAudioButtons() {
   updateAudioButton('music', 'Music', musicEnabled, musicEnabled ? '#i-music' : '#i-music-off');
   updateAudioButton('sound', 'Effects', audible, audible ? '#i-sound' : '#i-mute');
 }
+const screenRoot = document.documentElement;
+function fullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function syncFullscreen() {
+  const button = $('fullscreen');
+  if (!button) return;
+  const active = fullscreenActive();
+  button.hidden = !active && (view !== 'play' || !(document.fullscreenEnabled || document.webkitFullscreenEnabled));
+  const label = active ? 'Exit full screen' : 'Enter full screen';
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-pressed', String(active));
+  button.title = label;
+  button.querySelector('span').textContent = active ? 'Exit full screen' : 'Full screen';
+}
+$('fullscreen')?.addEventListener('click', async () => {
+  $('fullscreen-status').textContent = '';
+  try {
+    if (fullscreenActive()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+    else await (screenRoot.requestFullscreen ?? screenRoot.webkitRequestFullscreen).call(screenRoot);
+  } catch {
+    $('fullscreen-status').textContent = 'Full screen is unavailable in this browser.';
+  }
+  syncFullscreen(); draw();
+});
+for (const event of ['fullscreenchange', 'webkitfullscreenchange']) {
+  document.addEventListener(event, () => { syncFullscreen(); draw(); });
+}
 $('sound').addEventListener('click', () => { toggleEffects(); syncAudioButtons(); });
 $('music')?.addEventListener('click', () => { toggleMusic(); syncAudioButtons(); });
 $('shuffle-stages').addEventListener('click', () => {
-  if (setup) go(setupUrl(setup.mode, shuffledLineup(setup.stages), setup.slot));
+  if (setup) go(setupUrl(setup.mode, shuffledLineup(setup.stages), setup.slot, setup.difficulty));
 });
-$('start-match').addEventListener('click', () => { if (setup) start(setup.mode, setup.stages, true); });
+$('start-match').addEventListener('click', () => { if (setup) start(setup.mode, setup.stages, true, setup.difficulty); });
 $('skip-practice').addEventListener('click', startScoredRounds);
 document.addEventListener('click', event => {
   const a = event.target.closest?.('a[data-nav]');
@@ -461,6 +493,7 @@ document.addEventListener('visibilitychange', () => {
   else if (view === 'play') { cpuAt = performance.now() + 600; draw(); schedule(); }
 });
 window.addEventListener('resize', draw);
+if (window.ResizeObserver) new ResizeObserver(draw).observe($('rink'));
 window.addEventListener('load', draw);
 mountCover($('cover-art'));
 for (const canvas of document.querySelectorAll('[data-portrait]')) portrait(canvas, canvas.dataset.portrait);

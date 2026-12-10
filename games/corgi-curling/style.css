@@ -1307,3 +1307,72 @@ main {
   text-underline-offset: 4px;
   min-height: 44px;
 }
+
+.match-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  align-items: center;
+}
+.difficulty-options small { font-size: .78rem; font-weight: 600; }
+#fullscreen-status:empty { display: none; }
+#fullscreen-status:not(:empty) {
+  position: fixed; z-index: 4; inset: auto 8px 8px auto;
+  background: #fff5df; color: var(--green); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px 12px; pointer-events: none;
+}
+
+/* During play, give the board every pixel between the controls and safe edges. */
+@media (max-width: 1100px), (pointer: coarse), (display-mode: fullscreen) {
+  .playing .shell {
+    display: grid;
+    grid-template-areas: "scores tools" "warning warning" "rink rink" "actions actions";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    width: 100%; max-width: none; height: 100vh; height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .playing main, .playing #play { display: contents; }
+  .playing .mast { grid-area: tools; min-height: 44px; gap: 0; border: 0; }
+  .playing .mast nav { gap: 0; }
+  .playing .mast .brand { width: 44px; height: 44px; justify-content: center; }
+  .playing .mast .brand img { width: 31px; height: 30px; }
+  .playing .mast .brand span, .playing .mast .quiet span { display: none; }
+  .playing .mast .quiet { width: 44px; padding: 0; }
+  .playing .save-warning { grid-area: warning; margin: 0; }
+  .playing #play .scoreboard { grid-area: scores; width: 100%; margin: 0; padding: 2px 6px; }
+  .playing .rink-space { grid-area: rink; min-height: 0; min-width: 0; }
+  .playing #play .rink-frame {
+    width: 100%; height: 100%; aspect-ratio: auto; min-width: 0;
+    border: 1px solid #52664a; border-radius: 3px; box-shadow: none;
+  }
+  .playing #play .controls {
+    grid-area: actions; margin: 0; width: 100%; min-height: 48px;
+    padding: 4px 8px; gap: 8px; align-items: center;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .playing .shell {
+    grid-template-areas: "tools" "warning" "scores" "rink" "actions";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 44px auto auto minmax(0, 1fr) auto;
+  }
+  .playing .mast { justify-content: space-between; }
+  .playing .mast .brand { width: auto; padding-left: 5px; }
+  .playing .mast .brand span { display: inline; }
+  .playing #play .scoreboard { padding: 1px 5px 3px; }
+  .playing .turn-text h2 { font-size: .98rem; }
+  .playing .turn-text p { font-size: .78rem; }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .playing .shell {
+    grid-template-areas: "warning warning" "rink tools" "rink scores" "rink actions";
+    grid-template-columns: minmax(0, 1fr) clamp(180px, 25vw, 224px);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .playing .mast { flex-wrap: wrap; justify-content: flex-end; }
+  .playing #play .controls { align-self: end; }
+  .playing .mast .brand { margin-right: auto; }
+  .playing .practice-play .round-info:has(button:not([hidden])) { padding-right: 78px; }
+  .playing #skip-practice { max-width: 76px; line-height: 1.1; }
+}

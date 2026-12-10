@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=7" />
+    <link rel="stylesheet" href="./style.css?v=9" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -57,6 +57,9 @@
           ><img src="./mark.svg?v=4" alt="" width="44" height="39" /><span>Pepsi <i>&amp;</i> Pepper</span></a
         >
         <nav aria-label="Game controls">
+          <button id="fullscreen" class="quiet" type="button" hidden aria-label="Enter full screen" aria-pressed="false" title="Enter full screen">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg><span>Full screen</span>
+          </button>
           <button id="music" class="quiet" type="button" aria-label="Background music" aria-pressed="true">
             <svg class="icon" aria-hidden="true"><use href="#i-music" /></svg><span>Music on</span>
           </button>
@@ -68,6 +71,7 @@
           >
         </nav>
       </header>
+      <div id="fullscreen-status" role="status"></div>
       <aside id="save-warning" class="save-warning" role="alert" hidden>
         <span id="save-message"></span><button id="retry-save" type="button">Retry save</button
         ><button id="export-save" type="button">Download match</button>
@@ -113,11 +117,17 @@
               <svg class="icon" aria-hidden="true"><use href="#i-shuffle" /></svg>Shuffle
             </button>
           </header>
+          <div class="match-options">
           <nav class="player-options" id="player-options" aria-label="Number of players" hidden>
             <a class="quiet" data-nav data-mode="duo" href="?view=stages&amp;mode=duo">2 players</a>
             <a class="quiet" data-nav data-mode="trio" href="?view=stages&amp;mode=trio">3 players</a>
             <a class="quiet" data-nav data-mode="quartet" href="?view=stages&amp;mode=quartet">4 players</a>
           </nav>
+          <nav class="player-options difficulty-options" aria-label="Difficulty">
+            <a class="quiet" data-nav data-difficulty="normal" href="?view=stages">Normal <small>Aim line</small></a>
+            <a class="quiet" data-nav data-difficulty="hard" href="?view=stages&amp;difficulty=hard">Hard <small>Free aim</small></a>
+          </nav>
+          </div>
           <nav class="stage-rounds" id="stage-rounds" aria-label="Rounds in your match"></nav>
           <div class="stage-grid" id="stage-cards" role="group" aria-label="Rinks"></div>
           <p id="stage-save-note" role="status" hidden>This browser couldn’t remember your lineup. Copy this page’s link to keep it.</p>
@@ -233,6 +243,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=8"></script>
+    <script type="module" src="./app.mjs?v=9"></script>
   </body>
 </html>
