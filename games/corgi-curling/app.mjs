@@ -188,12 +188,11 @@ function updateTurn() {
   const sliding = g.phase === 'sliding';
   $('power').hidden = !aiming || computer;
   meter();
-  const button = $('shot-action');
+  const roundButton = $('round-action');
+  roundButton.hidden = g.phase !== 'scored';
   const tootButton = $('toot-action');
+  tootButton.hidden = g.phase === 'scored';
   tootButton.disabled = computer || !canToot(g);
-  button.disabled = !aiming || computer;
-  button.textContent = 'Flick';
-  button.setAttribute('aria-label', 'Flick ' + name);
   if (aiming) {
     $('turn-label').textContent = g.practice ? name + '’s practice flick' :
       name + '’s flick ' + Math.ceil(which / players) + ' of ' + (totalFlicks / players);
@@ -209,9 +208,7 @@ function updateTurn() {
   } else {
     $('turn-label').textContent = g.practice ? 'Practice complete' : 'Round complete';
     $('turn-hint').textContent = g.practice ? 'Round 1 starts fresh, including your emergency toot.' : 'All ' + g.dogs.length + ' corgis have landed.';
-    button.textContent = g.practice ? 'Start round 1' : 'Round score';
-    button.removeAttribute('aria-label');
-    button.disabled = false;
+    roundButton.textContent = g.practice ? 'Start round 1' : 'Round score';
   }
 }
 function draw() {
@@ -382,12 +379,11 @@ function cancelDrag() {
 }
 $('rink').addEventListener('pointercancel', cancelDrag);
 $('rink').addEventListener('lostpointercapture', cancelDrag);
-$('shot-action').addEventListener('click', () => {
+$('round-action').addEventListener('click', () => {
+  if (view !== 'play' || record.conflict || record.game.phase !== 'scored') return;
   wake();
-  if (record.conflict) return;
-  if (record.game.practice && record.game.phase === 'scored') startScoredRounds();
-  else if (record.game.phase === 'scored') go(matchUrl('round', record, { round: record.game.round + 1 }));
-  else if (playerCanAim()) launch(aim.angle, aim.power);
+  if (record.game.practice) startScoredRounds();
+  else go(matchUrl('round', record, { round: record.game.round + 1 }));
 });
 $('toot-action').addEventListener('click', () => {
   if (view !== 'play' || isCPU() || record.conflict || !canToot(record.game)) return;

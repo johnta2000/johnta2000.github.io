@@ -708,15 +708,12 @@ main {
   align-items: center;
   gap: 18px;
 }
-.thumb-actions { display: grid; grid-template-columns: 76px 108px; gap: 8px; }
+.thumb-actions { width: 108px; }
 .shot-controls .thumb-actions .button {
   min-width: 0; min-height: 46px; width: 100%; padding: 6px;
   gap: 4px; font-size: .9rem; line-height: 1.1;
 }
 .thumb-actions .icon { width: 17px; height: 17px; }
-.thumb-actions #shot-action:disabled {
-  background: #e9dfcc; color: #6c6254; box-shadow: none;
-}
 .shot-controls .toot {
   background: #456337;
   color: #fff7d4;
@@ -1399,7 +1396,7 @@ main {
   .playing .mast #restart-match span { display: inline; }
 }
 @media (max-width: 650px), (orientation: landscape) and (max-height: 525px) {
-  .playing .thumb-actions { grid-template-columns: 65px 82px; gap: 8px; }
+  .playing .thumb-actions { width: 88px; }
   .playing .shot-controls {
     flex-flow: column nowrap;
     align-items: flex-end;
@@ -1407,5 +1404,5 @@ main {
     align-self: flex-end;
     gap: 2px;
   }
-  .playing .shot-controls #power { width: 82px; text-align: center; }
+  .playing .shot-controls #power { width: 88px; text-align: center; }
 }
