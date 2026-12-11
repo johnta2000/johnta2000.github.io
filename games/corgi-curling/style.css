@@ -708,9 +708,14 @@ main {
   align-items: center;
   gap: 18px;
 }
-.shot-controls .button {
-  min-width: 148px;
-  white-space: nowrap;
+.thumb-actions { display: grid; grid-template-columns: 76px 108px; gap: 8px; }
+.shot-controls .thumb-actions .button {
+  min-width: 0; min-height: 46px; width: 100%; padding: 6px;
+  gap: 4px; font-size: .9rem; line-height: 1.1;
+}
+.thumb-actions .icon { width: 17px; height: 17px; }
+.thumb-actions #shot-action:disabled {
+  background: #e9dfcc; color: #6c6254; box-shadow: none;
 }
 .shot-controls .toot {
   background: #456337;
@@ -729,6 +734,7 @@ main {
   font-weight: 750;
   color: #46563e;
 }
+.shot-controls #power[hidden] { display: block !important; visibility: hidden; }
 #power span {
   white-space: nowrap;
 }
@@ -1391,4 +1397,15 @@ main {
 @media (max-height: 525px) and (orientation: landscape) {
   .playing .mast #restart-match { width: auto; padding-inline: 5px; }
   .playing .mast #restart-match span { display: inline; }
+}
+@media (max-width: 650px), (orientation: landscape) and (max-height: 525px) {
+  .playing .thumb-actions { grid-template-columns: 65px 82px; gap: 8px; }
+  .playing .shot-controls {
+    flex-flow: column nowrap;
+    align-items: flex-end;
+    margin-left: auto;
+    align-self: flex-end;
+    gap: 2px;
+  }
+  .playing .shot-controls #power { width: 82px; text-align: center; }
 }

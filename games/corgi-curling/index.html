@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=11" />
+    <link rel="stylesheet" href="./style.css?v=12" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -185,7 +185,12 @@
                 <span>Power <b id="power-value"></b></span>
                 <div><i></i></div>
               </div>
-              <button id="shot-action" class="button primary" type="button"></button>
+              <div class="thumb-actions">
+                <button id="toot-action" class="button toot" type="button" aria-label="Emergency toot" title="Emergency toot (T)" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#i-toot" /></svg>Toot
+                </button>
+                <button id="shot-action" class="button primary" type="button">Flick</button>
+              </div>
             </div>
           </div>
         </section>
@@ -246,6 +251,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=11"></script>
+    <script type="module" src="./app.mjs?v=12"></script>
   </body>
 </html>

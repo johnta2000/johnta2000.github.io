@@ -110,7 +110,7 @@ async function playTogether(browser, mobile, errors) {
   let saved = await state(page);
   assert.equal(saved.phase, 'sliding'); assert.equal(saved.dogs[0].team, 0);
   await page.clock.runFor(180);
-  await page.locator('#shot-action').click(); saved = await state(page);
+  await page.locator('#toot-action').click(); saved = await state(page);
   assert.equal(saved.toots[0], false); assert.equal(saved.toots[1], true);
   await page.locator('#help-link').click(); const checkpoint = await state(page);
   await page.clock.runFor(500); assert.deepEqual((await state(page)).dogs, checkpoint.dogs);
@@ -280,6 +280,31 @@ async function rinkLayoutAndDifficulty(browser, errors) {
   } finally { await context.close(); }
 }
 
+async function thumbControls(browser, errors) {
+  for (const [width, height] of [[320,568],[390,844],[568,320],[844,390],[820,1180],[1180,820]]) {
+    const context = await browser.newContext({ ...devices['iPhone 13'], viewport: { width, height }, deviceScaleFactor: 1 });
+    const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
+    try {
+      await page.clock.install();
+      await page.goto(BASE + '?view=stages&mode=quartet');
+      await page.locator('#start-match').tap(); await page.locator('#skip-practice').tap();
+      await page.evaluate(() => document.fonts.ready);
+      const flick = page.locator('#shot-action'), toot = page.locator('#toot-action');
+      const box = await flick.boundingBox(), left = await toot.boundingBox(), rink = await page.locator('#rink').boundingBox();
+      assert.ok(left.width >= 44 && left.height >= 44 && box.width >= 44 && box.height >= 44);
+      assert.ok(left.x + left.width <= box.x - 6 && box.x + box.width > width - 24);
+      assert.ok(Math.abs(left.y - box.y) <= 1 && box.y + box.height > height - 22);
+      assert.ok(left.y >= rink.y + rink.height || left.x >= rink.x + rink.width);
+      assert.ok(await toot.isDisabled()); await flick.tap();
+      assert.ok(await flick.isDisabled()); assert.ok(await toot.isEnabled());
+      const after = await flick.boundingBox();
+      assert.ok(Math.abs(after.x - box.x) <= 1 && Math.abs(after.y - box.y) <= 1, 'stable Flick target at ' + width);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      assert.equal((await state(page)).toots[0], true);
+      await toot.tap(); assert.equal((await state(page)).toots[0], false); assert.ok(await toot.isDisabled());
+    } finally { await context.close(); }
+  }
+}
 async function gameEffects(browser, errors) {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   try {
@@ -302,7 +327,7 @@ async function gameEffects(browser, errors) {
     for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
     await page.locator('#shot-action').tap(); await settle(page);
     assert.deepEqual((await cues()).slice(0, 2), [210, 160], 'the flick and rail bounce have distinct sounds');
-    await page.locator('#shot-action').tap(); await page.locator('#shot-action').tap();
+    await page.locator('#shot-action').tap(); await page.locator('#toot-action').tap();
     assert.ok((await cues()).includes(520), 'the emergency toot plays its own sound');
     assert.ok(await page.evaluate(() => window.cues.every(cue => cue.peak > .13 && cue.peak < .9)));
     await page.locator('#sound').tap(); await page.reload(); await visit(page, 'play');
@@ -324,7 +349,7 @@ async function restartAndLanding(browser, errors) {
     assert.deepEqual(await page.locator('.team strong').allTextContents(), ['Pepsi', 'Pepper', 'Pee', 'Poop']);
     await page.locator('#restart-match').tap(); assert.ok((await state(page)).practice);
     await page.locator('#skip-practice').tap();
-    await page.locator('#shot-action').tap(); await page.locator('#shot-action').tap();
+    await page.locator('#shot-action').tap(); await page.locator('#toot-action').tap();
     for (let i = 0; i < 100 && !(await state(page)).landingSteps; i++) await page.clock.runFor(80);
     assert.ok((await state(page)).landingSteps);
     assert.equal(await page.locator('#turn-label').innerText(), 'Pepsi landed!');
@@ -407,7 +432,7 @@ async function localGroup(browser, mobile, errors) {
       else await page.locator('#shot-action').click();
       assert.equal((await state(page)).dogs.at(-1).team, shot);
       if (shot === 0) {
-        await page.clock.runFor(180); await page.locator('#shot-action').click();
+        await page.clock.runFor(180); await page.locator('#toot-action').click();
         assert.equal((await state(page)).toots[0], false);
         await page.locator('#help-link').click(); await copied(context, page, 'rules');
         await page.locator('#rules-return').click(); assert.match(page.url(), /view=practice/);
@@ -533,6 +558,7 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await thumbControls(browser, errors);
     await restartAndLanding(browser, errors);
     await rinkLayoutAndDifficulty(browser, errors);
     console.log('Hard mode, saved links, tablet layouts and full screen passed.');

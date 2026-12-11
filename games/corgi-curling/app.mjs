@@ -189,30 +189,29 @@ function updateTurn() {
   $('power').hidden = !aiming || computer;
   meter();
   const button = $('shot-action');
-  button.classList.toggle('toot', sliding && !g.landingSteps && !computer);
-  button.disabled = false;
+  const tootButton = $('toot-action');
+  tootButton.disabled = computer || !canToot(g);
+  button.disabled = !aiming || computer;
+  button.textContent = 'Flick';
+  button.setAttribute('aria-label', 'Flick ' + name);
   if (aiming) {
     $('turn-label').textContent = g.practice ? name + '’s practice flick' :
       name + '’s flick ' + Math.ceil(which / players) + ' of ' + (totalFlicks / players);
     const handoff = g.mode !== 'solo' && g.dogs.length ? 'Pass to Player ' + (side + 1) + '. ' : '';
     $('turn-hint').textContent = computer ? 'He’s eyeing the sunny spot.' : handoff + 'Swipe toward the sunbeam. Longer goes farther.';
-    button.textContent = computer ? 'Pepper’s turn' : 'Flick ' + name;
-    button.disabled = computer;
   } else if (g.landingSteps) {
     $('turn-label').textContent = name + ' landed!';
     $('turn-hint').textContent = which === totalFlicks ? 'Last flick of the round.' : 'Next up: ' + NAMES[(side + 1) % players] + '.';
-    button.textContent = 'Landed';
-    button.disabled = true;
   } else if (sliding) {
     $('turn-label').textContent = name + ' is sliding!';
     $('turn-hint').textContent = computer ? 'Let’s see where he lands.' : g.toots[side] ? 'Call Pee for a puff toward the sunbeam.' : 'Pee has used this side’s toot.';
-    button.textContent = computer ? 'Pepper’s turn' : g.toots[side] ? 'Emergency toot!' : 'Toot used';
-    button.disabled = computer || !canToot(g);
-    if (!computer && g.toots[side] && button.disabled) $('turn-hint').textContent = 'Waiting for the other corgis to settle.';
+    if (!computer && g.toots[side] && tootButton.disabled) $('turn-hint').textContent = 'Waiting for the other corgis to settle.';
   } else {
     $('turn-label').textContent = g.practice ? 'Practice complete' : 'Round complete';
     $('turn-hint').textContent = g.practice ? 'Round 1 starts fresh, including your emergency toot.' : 'All ' + g.dogs.length + ' corgis have landed.';
     button.textContent = g.practice ? 'Start round 1' : 'Round score';
+    button.removeAttribute('aria-label');
+    button.disabled = false;
   }
 }
 function draw() {
@@ -260,7 +259,7 @@ function frame(now) {
       if (!alreadyLanded) { save(); updateTurn(); }
     } else {
       const tootDisabled = !canToot(g);
-      if (!isCPU() && $('shot-action').disabled !== tootDisabled) updateTurn();
+      if (!isCPU() && $('toot-action').disabled !== tootDisabled) updateTurn();
       if (isCPU() && g.toots[1]) {
         const dog = g.dogs.at(-1), target = stageFor(g).target;
         if (dog.x > 310 && dog.x < target.x && Math.abs(dog.y - target.y) > 80 && Math.hypot(dog.vx, dog.vy) < 205) toot();
@@ -389,7 +388,10 @@ $('shot-action').addEventListener('click', () => {
   if (record.game.practice && record.game.phase === 'scored') startScoredRounds();
   else if (record.game.phase === 'scored') go(matchUrl('round', record, { round: record.game.round + 1 }));
   else if (playerCanAim()) launch(aim.angle, aim.power);
-  else if (!isCPU()) toot();
+});
+$('toot-action').addEventListener('click', () => {
+  if (view !== 'play' || isCPU() || record.conflict || !canToot(record.game)) return;
+  wake(); toot();
 });
 window.addEventListener('keydown', event => {
   if (view !== 'play' || event.metaKey || event.altKey || event.ctrlKey ||
