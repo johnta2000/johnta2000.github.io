@@ -991,10 +991,25 @@
       for (let i = 0; i < 200 && (!window.Clerk || !window.__internal_ClerkUICtor); i++)
         await new Promise((r) => setTimeout(r, 100));
       if (!window.Clerk || !window.__internal_ClerkUICtor) throw Error();
+      const returnUrl = location.origin + location.pathname + destination();
+      // The session listener opens this view after the invitation check. A second
+      // document navigation from the sign-in widget would interrupt that handoff.
+      const navigateFromAuth = (to, { windowNavigate }) => {
+        const target = new URL(to, location.href);
+        const signedIn = window.Clerk.client?.signedInSessions?.some((s) => s.status === "active");
+        if (signedIn && target.href === returnUrl && (currentAuthMode() || location.href === returnUrl)) return;
+        return windowNavigate(to);
+      };
       await window.Clerk.load({
         ui: { ClerkUI: window.__internal_ClerkUICtor },
         signInUrl: authUrl("sign-in"),
         signUpUrl: authUrl("sign-up"),
+        ...(currentAuthMode() && {
+          signInForceRedirectUrl: returnUrl,
+          signUpForceRedirectUrl: returnUrl,
+          routerPush: navigateFromAuth,
+          routerReplace: navigateFromAuth,
+        }),
       });
       window.Clerk.addListener(({ session: s }) => onSession(s));
       await onSession(window.Clerk.session);
