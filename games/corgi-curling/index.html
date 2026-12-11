@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=10" />
+    <link rel="stylesheet" href="./style.css?v=11" />
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -56,6 +56,9 @@
         <a href="./" data-nav class="brand" aria-label="Pepsi and Pepper, Corgi Curling home"
           ><img src="./mark.svg?v=4" alt="" width="44" height="39" /><span>Pepsi <i>&amp;</i> Pepper</span></a
         >
+        <button type="button" id="restart-match" class="quiet" aria-label="Restart match" title="Restart match" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .8 6M4 4v6h6"/></svg><span>Restart</span>
+        </button>
         <nav aria-label="Game controls">
           <button id="fullscreen" class="quiet" type="button" hidden aria-label="Enter full screen" aria-pressed="false" title="Enter full screen">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg><span>Full screen</span>
@@ -153,13 +156,13 @@
               ><b class="points" id="score-1">0</b>
             </div>
             <div class="team" id="team-2" hidden>
-              <span class="team-face"><canvas width="100" height="100" data-portrait="biscuit" aria-hidden="true"></canvas></span>
-              <span class="team-copy"><strong>Biscuit</strong><small>Player 3</small></span><span class="team-number" aria-hidden="true">3</span>
+              <span class="team-face"><canvas width="100" height="100" data-portrait="pee" aria-hidden="true"></canvas></span>
+              <span class="team-copy"><strong>Pee</strong><small>Player 3</small></span><span class="team-number" aria-hidden="true">3</span>
               <b class="points" id="score-2">0</b>
             </div>
             <div class="team" id="team-3" hidden>
-              <span class="team-face"><canvas width="100" height="100" data-portrait="mochi" aria-hidden="true"></canvas></span>
-              <span class="team-copy"><strong>Mochi</strong><small>Player 4</small></span><span class="team-number" aria-hidden="true">4</span>
+              <span class="team-face"><canvas width="100" height="100" data-portrait="poop" aria-hidden="true"></canvas></span>
+              <span class="team-copy"><strong>Poop</strong><small>Player 4</small></span><span class="team-number" aria-hidden="true">4</span>
               <b class="points" id="score-3">0</b>
             </div>
           </div>
@@ -243,6 +246,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=9"></script>
+    <script type="module" src="./app.mjs?v=11"></script>
   </body>
 </html>

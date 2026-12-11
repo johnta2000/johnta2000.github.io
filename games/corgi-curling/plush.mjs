@@ -3,8 +3,7 @@
 const coats = {
   pepsi: { fur: '#dda86b', light: '#e8b87d', shade: '#c18d59', edge: '#896443', seam: '#a47a52' },
   pepper: { fur: '#a1a4a5', light: '#b4b6b5', shade: '#898e90', edge: '#5c6363', seam: '#787d7e' },
-  biscuit: { fur: '#b5674d', light: '#ce896a', shade: '#935440', edge: '#6e4332', seam: '#874b37' },
-  mochi: { fur: '#9b87b2', light: '#b8a4cd', shade: '#7b6991', edge: '#574568', seam: '#725f87' },
+  poop: { fur: '#9b87b2', light: '#b8a4cd', shade: '#7b6991', edge: '#574568', seam: '#725f87' },
   pee: { fur: '#e8d485', light: '#f2e2a2', shade: '#cfb972', edge: '#8d7c4e', seam: '#ae9b63' },
 };
 

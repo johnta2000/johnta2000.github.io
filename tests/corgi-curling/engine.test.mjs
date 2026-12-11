@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, defaultAim, emergencyToot, flicksInRound, launchSpot, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
+test('the last landing holds for one second and a restored hold scores once', () => {
+  const game = fresh();
+  for (let i = 0; i < flicksInRound(game) - 1; i++) {
+    throwDog(game, 0, .5); settle(game);
+  }
+  throwDog(game, 0, .5);
+  while (!game.landingSteps && game.phase === 'sliding') tick(game);
+  assert.equal(game.landingSteps, 120);
+  const resume = restoreMatch(structuredClone(game));
+  for (let i = 0; i < 119; i++) tick(resume);
+  assert.equal(resume.ends.length, 0);
+  assert.equal(throwDog(resume, 0, 1), false);
+  assert.equal(emergencyToot(resume), false);
+  tick(resume);
+  assert.equal(resume.phase, 'scored'); assert.equal(resume.ends.length, 1);
+  tick(resume); assert.equal(resume.ends.length, 1);
+});
 test('Hard survives practice and restoration, and pre-difficulty saves remain playable', () => {
   const hard = newMatch('difficulty-test', 'quartet', HOUSE_MIX, true, 'hard');
   assert.ok(beginMatch(hard));

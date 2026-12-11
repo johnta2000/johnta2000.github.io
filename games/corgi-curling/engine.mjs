@@ -5,7 +5,8 @@ export const HEIGHT = 420;
 export const TILE = 68;
 export const RADIUS = 21;
 export const STEP = 1 / 120;
-export const NAMES = ['Pepsi', 'Pepper', 'Biscuit', 'Mochi'];
+const LANDING_STEPS = Math.round(1 / STEP);
+export const NAMES = ['Pepsi', 'Pepper', 'Pee', 'Poop'];
 export const COATS = NAMES.map(name => name.toLowerCase());
 export const LOCAL_MODES = ['duo', 'trio', 'quartet'];
 export const playerCount = mode => 2 + Math.max(0, LOCAL_MODES.indexOf(mode));
@@ -38,6 +39,7 @@ export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, di
 export function beginMatch(game) {
   if (!game.practice) return false;
   delete game.practice;
+  delete game.landingSteps;
   delete game.aim;
   game.phase = 'aim';
   game.dogs = [];
@@ -158,6 +160,13 @@ function finishThrow(game) {
 // One fixed physics step. Resting dogs stay in play and can be bumped by later throws.
 export function tick(game) {
   if (game.phase !== 'sliding') return '';
+  if (game.landingSteps) {
+    if (--game.landingSteps === 0) {
+      delete game.landingSteps;
+      finishThrow(game);
+    }
+    return '';
+  }
   const stage = stageFor(game);
   const radius = pieceRadius(game.mode);
   let sound = '';
@@ -185,7 +194,7 @@ export function tick(game) {
   for (let i = 0; i < game.dogs.length; i++) {
     for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j], radius * 2)) sound = 'bump';
   }
-  if (game.dogs.every(dog => !dog.vx && !dog.vy)) finishThrow(game);
+  if (game.dogs.every(dog => !dog.vx && !dog.vy)) game.landingSteps = LANDING_STEPS;
   return sound;
 }
 
@@ -231,6 +240,9 @@ export function validMatch(game) {
       !game.toots.every(v => typeof v === 'boolean') ||
       !Array.isArray(game.ends) || !Array.isArray(game.dogs)) return false;
   const players = playerCount(game.mode);
+  if (game.landingSteps !== undefined && (game.phase !== 'sliding' ||
+      !Number.isInteger(game.landingSteps) || !range(game.landingSteps, 1, LANDING_STEPS) ||
+      !game.dogs.every(dog => dog && dog.vx === 0 && dog.vy === 0))) return false;
   if (game.difficulty !== undefined && !['normal', 'hard'].includes(game.difficulty)) return false;
   if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
   if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;

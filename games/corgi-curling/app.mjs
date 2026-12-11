@@ -1,10 +1,10 @@
-import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=9';
+import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=11';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=9';
-import { createRink } from './rink.mjs?v=9';
-import { portrait } from './plush.mjs?v=7';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=11';
+import { createRink } from './rink.mjs?v=11';
+import { portrait } from './plush.mjs?v=11';
 import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=9';
+import * as matches from './matches.mjs?v=11';
 import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
@@ -48,10 +48,10 @@ function stopFrame() {
 function rememberSlide() {
   if (view === 'play' && record?.game.phase === 'sliding' && !record.conflict) save();
 }
-function go(path) {
+function go(path, checkpoint = true) {
   const target = new URL(path, location.href);
   if (target.href === location.href) return;
-  rememberSlide();
+  if (checkpoint) rememberSlide();
   history.pushState({}, '', target);
   route(true);
 }
@@ -59,6 +59,7 @@ function show(which) {
   view = which;
   for (const name of views) $(name).hidden = name !== which;
   document.body.classList.toggle('playing', which === 'play');
+  $('restart-match').hidden = which !== 'play' && which !== 'recap';
   syncFullscreen();
   setMusicActive(which === 'play' && record.game.phase !== 'scored' && !record.conflict);
 }
@@ -188,7 +189,7 @@ function updateTurn() {
   $('power').hidden = !aiming || computer;
   meter();
   const button = $('shot-action');
-  button.classList.toggle('toot', sliding && !computer);
+  button.classList.toggle('toot', sliding && !g.landingSteps && !computer);
   button.disabled = false;
   if (aiming) {
     $('turn-label').textContent = g.practice ? name + '’s practice flick' :
@@ -197,6 +198,11 @@ function updateTurn() {
     $('turn-hint').textContent = computer ? 'He’s eyeing the sunny spot.' : handoff + 'Swipe toward the sunbeam. Longer goes farther.';
     button.textContent = computer ? 'Pepper’s turn' : 'Flick ' + name;
     button.disabled = computer;
+  } else if (g.landingSteps) {
+    $('turn-label').textContent = name + ' landed!';
+    $('turn-hint').textContent = which === totalFlicks ? 'Last flick of the round.' : 'Next up: ' + NAMES[(side + 1) % players] + '.';
+    button.textContent = 'Landed';
+    button.disabled = true;
   } else if (sliding) {
     $('turn-label').textContent = name + ' is sliding!';
     $('turn-hint').textContent = computer ? 'Let’s see where he lands.' : g.toots[side] ? 'Call Pee for a puff toward the sunbeam.' : 'Pee has used this side’s toot.';
@@ -236,6 +242,7 @@ function frame(now) {
     launch(choice.angle, choice.power);
   }
   if (g.phase === 'sliding') {
+    const alreadyLanded = Boolean(g.landingSteps);
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, .075) : 0;
     debt += dt;
     while (debt >= STEP && g.phase === 'sliding') {
@@ -249,6 +256,8 @@ function frame(now) {
         if (g.practice) { setMusicActive(false); return; }
         playSound('win'); go(matchUrl('round', record, { round: g.round + 1 })); return;
       }
+    } else if (g.landingSteps) {
+      if (!alreadyLanded) { save(); updateTurn(); }
     } else {
       const tootDisabled = !canToot(g);
       if (!isCPU() && $('shot-action').disabled !== tootDisabled) updateTurn();
@@ -331,9 +340,15 @@ function renderRecap() {
 
 function start(mode, stages, practice = false, difficulty = 'normal') {
   wake();
+  rememberSlide();
   const entry = matches.create(mode, null, stages, practice, difficulty);
-  go(activeMatchLink(entry));
+  go(activeMatchLink(entry), false);
 }
+$('restart-match').addEventListener('click', () => {
+  if (!record) return;
+  const game = record.game;
+  start(game.mode, game.stages ?? CLASSIC_LINEUP, Boolean(game.practice), game.difficulty);
+});
 function startScoredRounds() {
   if (record.conflict || !beginMatch(record.game)) return;
   wake(); save(); go(matchUrl('play'));

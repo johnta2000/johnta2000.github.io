@@ -463,7 +463,7 @@ main {
   font-weight: 900;
 }
 .group-play #team-1 .team-number { background: #d6dcd9; }
-.group-play #team-2 .team-number { background: #e8b5a2; }
+.group-play #team-2 .team-number { background: #e8d485; }
 .group-play #team-3 .team-number { background: #dfcfe9; }
 .group-play .team small { display: none; }
 #stages {
@@ -1379,4 +1379,16 @@ main {
   .playing .mast .brand { margin-right: auto; }
   .playing .practice-play .round-info:has(button:not([hidden])) { padding-right: 78px; }
   .playing #skip-practice { max-width: 76px; line-height: 1.1; }
+}
+
+.mast #restart-match { margin-right: auto; }
+@media (max-width: 650px) and (orientation: portrait) {
+  .mast:has(#restart-match:not([hidden])) .brand span { display: none; }
+  .mast:has(#restart-match:not([hidden])) .brand { width: 44px; justify-content: center; }
+  .mast #restart-match:not([hidden]) { width: auto; padding-inline: 6px; }
+  .mast #restart-match span { display: inline; }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .playing .mast #restart-match { width: auto; padding-inline: 5px; }
+  .playing .mast #restart-match span { display: inline; }
 }

@@ -313,6 +313,40 @@ async function gameEffects(browser, errors) {
   } finally { await context.close(); }
 }
 
+async function restartAndLanding(browser, errors) {
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.clock.install();
+    await page.goto(BASE + '?view=stages&mode=quartet&difficulty=hard');
+    await page.locator('#start-match').tap();
+    assert.deepEqual(await page.locator('.team strong').allTextContents(), ['Pepsi', 'Pepper', 'Pee', 'Poop']);
+    await page.locator('#restart-match').tap(); assert.ok((await state(page)).practice);
+    await page.locator('#skip-practice').tap();
+    await page.locator('#shot-action').tap(); await page.locator('#shot-action').tap();
+    for (let i = 0; i < 100 && !(await state(page)).landingSteps; i++) await page.clock.runFor(80);
+    assert.ok((await state(page)).landingSteps);
+    assert.equal(await page.locator('#turn-label').innerText(), 'Pepsi landed!');
+    assert.ok(await page.locator('#shot-action').isDisabled());
+    await page.reload(); await page.locator('#rink').focus(); await page.keyboard.press('Space');
+    assert.equal((await state(page)).dogs.length, 1);
+    await page.clock.runFor(1300);
+    assert.match(await page.locator('#turn-label').innerText(), /Pepper/);
+    await page.locator('#shot-action').tap();
+    const old = await state(page);
+    await page.locator('#restart-match').tap();
+    const reset = await state(page);
+    assert.notEqual(reset.id, old.id);
+    assert.equal(reset.round, 0); assert.deepEqual(reset.dogs, []); assert.deepEqual(reset.ends, []);
+    assert.equal(reset.mode, 'quartet'); assert.equal(reset.difficulty, 'hard');
+    assert.deepEqual(reset.stages, old.stages); assert.deepEqual(reset.toots, [true,true,true,true]);
+    await copied(context, page, 'play');
+    await page.goBack(); assert.equal((await state(page)).id, old.id);
+    await page.goForward(); assert.equal((await state(page)).id, reset.id);
+  } finally { await context.close(); }
+}
+
 async function solo(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -499,6 +533,7 @@ async function recovery(browser) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
+    await restartAndLanding(browser, errors);
     await rinkLayoutAndDifficulty(browser, errors);
     console.log('Hard mode, saved links, tablet layouts and full screen passed.');
     await gameEffects(browser, errors);

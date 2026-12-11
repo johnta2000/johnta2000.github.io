@@ -1,6 +1,6 @@
 import { HOUSE_MIX, ROUNDS, STAGES, stageById, validLineup } from './stages.mjs?v=5';
-import { drawStagePreview } from './rink.mjs?v=9';
-import { playerCount, validMode } from './engine.mjs?v=9';
+import { drawStagePreview } from './rink.mjs?v=11';
+import { playerCount, validMode } from './engine.mjs?v=11';
 
 export function setupFields(mode, stages, slot = 0, difficulty = 'normal') {
   return { mode, stages: stages.join(','), round: slot + 1, difficulty: difficulty === 'hard' ? 'hard' : undefined };
