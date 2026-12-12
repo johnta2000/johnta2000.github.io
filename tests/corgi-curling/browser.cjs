@@ -49,10 +49,18 @@ async function settle(page) {
 }
 async function chooseStages(page, context, lineup, device) {
   await visit(page, 'stages'); await layout(page);
+  const scoring = device === 'desktop' ? 'closest' : 'average';
+  const selected = '[data-scoring][aria-current="true"]';
+  assert.equal(await page.locator(selected).getAttribute('data-scoring'), 'closest');
+  await page.locator('[data-scoring="average"]').click();
+  assert.equal(new URL(page.url()).searchParams.get('scoring'), 'average');
+  await page.goBack(); assert.equal(await page.locator(selected).getAttribute('data-scoring'), 'closest');
+  await page.goForward(); assert.equal(await page.locator(selected).getAttribute('data-scoring'), 'average');
   assert.equal(await page.locator('#stage-cards .stage-card').count(), 9);
   const initial = page.url();
   await page.locator('#shuffle-stages').click();
   const shuffled = new URL(page.url()).searchParams.get('stages').split(',');
+  assert.equal(new URL(page.url()).searchParams.get('scoring'), 'average');
   assert.equal(new Set(shuffled).size, 3); assert.notEqual(page.url(), initial);
   await page.goBack(); assert.equal(page.url(), initial);
   await page.locator('[data-stage="breakfast-nook"]').click();
@@ -70,6 +78,7 @@ async function chooseStages(page, context, lineup, device) {
   await page.reload(); await copied(context, page, 'stages');
   const fresh = await context.browser().newContext();
   const shared = await fresh.newPage(); await shared.goto(link); await visit(shared, 'stages');
+  assert.equal(await shared.locator(selected).getAttribute('data-scoring'), 'average');
   assert.equal(await shared.locator('.stage-card[aria-current="true"]').getAttribute('data-stage'), lineup[2]);
   assert.equal(await shared.locator('#stage-rounds [aria-current="step"] span').innerText(), 'Round 3');
   await fresh.close(); await page.bringToFront();
@@ -77,11 +86,13 @@ async function chooseStages(page, context, lineup, device) {
   await page.getByRole('link', { name: 'Back to kitchen', exact: true }).click();
   await page.locator('#start-' + mode).click(); await visit(page, 'stages');
   assert.deepEqual(new URL(page.url()).searchParams.get('stages').split(','), lineup);
+  await page.locator('[data-scoring="' + scoring + '"]').click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: path.join(out, device + '-stages.png') });
   await page.locator('#start-match').click(); await visit(page, 'play');
   await page.locator('#skip-practice').click();
   assert.deepEqual((await state(page)).stages, lineup);
+  assert.equal((await state(page)).scoring, scoring);
 }
 async function playTogether(browser, mobile, errors) {
   const device = mobile ? 'phone' : 'desktop';
@@ -131,6 +142,10 @@ async function playTogether(browser, mobile, errors) {
     assert.ok(await page.locator('#soundtrack').evaluate(track => track.paused));
     assert.ok((await page.locator('#result-kicker').textContent()).includes(names[round - 1]));
     const scored = await state(page);
+    if (mobile) {
+      assert.match(await page.locator('#result-kicker').innerText(), /Best Average/i);
+      assert.match(await page.locator('#result-stats').innerText(), /Avg. tiles/i);
+    }
     assert.equal(scored.ends.length, round);
     assert.deepEqual([0, 1].map(side => scored.dogs.filter(dog => dog.team === side).length), [5, 5]);
     assert.equal(new URL(page.url()).searchParams.get('round'), String(round));
@@ -153,9 +168,11 @@ async function playTogether(browser, mobile, errors) {
   await page.screenshot({ path: path.join(out, device + '-final.png') });
   assert.deepEqual(await page.locator('#result-stats tbody tr td:nth-child(2)').allTextContents(), [...names, '']);
   await page.getByRole('link', { name: 'Choose new stages' }).click(); await visit(page, 'stages');
+  assert.equal(await page.locator('[data-scoring][aria-current="true"]').getAttribute('data-scoring'), mobile ? 'average' : 'closest');
   assert.deepEqual(new URL(page.url()).searchParams.get('stages').split(','), lineup);
   await page.goBack(); await visit(page, 'recap');
   await page.getByRole('button', { name: 'Play a rematch' }).click();
+  assert.equal((await state(page)).scoring, mobile ? 'average' : 'closest');
   assert.deepEqual((await state(page)).stages, lineup);
   assert.notEqual((await state(page)).id, id); assert.deepEqual((await state(page)).toots, [true, true]);
   await page.goBack(); await visit(page, 'recap'); assert.equal((await state(page)).id, id);
@@ -236,6 +253,7 @@ async function rinkLayoutAndDifficulty(browser, errors) {
     for (const difficulty of ['normal', 'hard']) {
       await page.goto(BASE); await page.locator('#start-duo').click();
       if (difficulty === 'hard') {
+        await page.locator('[data-scoring="average"]').click();
         await page.locator('[data-difficulty="hard"]').click();
         await page.locator('#shuffle-stages').click();
         await page.locator('[data-mode="quartet"]').click();
@@ -251,6 +269,7 @@ async function rinkLayoutAndDifficulty(browser, errors) {
       for (const practice of [true, false]) {
         if (!practice) await page.locator('#skip-practice').click();
         assert.equal((await state(page)).difficulty, difficulty);
+        assert.equal((await state(page)).scoring, difficulty === 'hard' ? 'average' : 'closest');
         await page.evaluate(() => document.fonts.ready);
         const same = await page.locator('#rink').evaluate(canvas => {
           canvas.focus();
@@ -348,7 +367,7 @@ async function restartAndLanding(browser, errors) {
   page.on('pageerror', error => errors.push(error.message));
   try {
     await page.clock.install();
-    await page.goto(BASE + '?view=stages&mode=quartet&difficulty=hard');
+    await page.goto(BASE + '?view=stages&mode=quartet&difficulty=hard&scoring=average');
     await page.locator('#start-match').tap();
     assert.deepEqual(await page.locator('.team strong').allTextContents(), ['Pepsi', 'Pepper', 'Pee', 'Poop']);
     await page.locator('#restart-match').tap(); assert.ok((await state(page)).practice);
@@ -369,6 +388,7 @@ async function restartAndLanding(browser, errors) {
     assert.notEqual(reset.id, old.id);
     assert.equal(reset.round, 0); assert.deepEqual(reset.dogs, []); assert.deepEqual(reset.ends, []);
     assert.equal(reset.mode, 'quartet'); assert.equal(reset.difficulty, 'hard');
+    assert.equal(reset.scoring, 'average');
     assert.deepEqual(reset.stages, old.stages); assert.deepEqual(reset.toots, [true,true,true,true]);
     await copied(context, page, 'play');
     await page.goBack(); assert.equal((await state(page)).id, old.id);
@@ -411,6 +431,7 @@ async function solo(browser, errors) {
 async function localGroup(browser, mobile, errors) {
   const count = mobile ? 4 : 3;
   const mode = mobile ? 'quartet' : 'trio';
+  const scoring = mobile ? 'average' : 'closest';
   const context = await browser.newContext(mobile ? { ...devices['iPhone 13'], deviceScaleFactor: 1 } : {});
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   const events = [];
@@ -423,6 +444,7 @@ async function localGroup(browser, mobile, errors) {
     await page.clock.install();
     await page.goto(BASE);
     await page.locator('#start-duo').click();
+    await page.locator('[data-scoring="' + scoring + '"]').click();
     await page.locator('[data-stage="ice-floes"]').click();
     await page.getByRole('link', { name: count + ' players' }).click();
     const lineup = page.url();
@@ -454,6 +476,7 @@ async function localGroup(browser, mobile, errors) {
     await page.reload(); await page.getByRole('button', { name: 'Start round 1' }).click();
     assert.match(page.url(), /view=play/);
     const began = await state(page);
+    assert.equal(began.scoring, scoring);
     assert.deepEqual(began.dogs, []); assert.ok(began.toots.every(Boolean)); assert.equal(began.round, 0);
     assert.equal(await page.locator('#stage-label').innerText(), 'Ice Floes');
     await page.goBack(); await copied(context, page, 'practice-complete');
@@ -465,6 +488,7 @@ async function localGroup(browser, mobile, errors) {
       for (let heat = 0; heat < 2; heat++) {
         const index = round * 2 + heat;
         assert.equal((await state(page)).dogs.length, 0);
+        if (mobile) assert.deepEqual(await page.locator('.team small:visible').allTextContents(), Array(count).fill('Avg —'));
         assert.match(await page.locator('#heat-label').innerText(), new RegExp('Heat ' + (heat + 1) + ' / 2'));
         for (let shot = 0; shot < limits[heat]; shot++) {
           assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (shot + 1) + ' / ' + limits[heat]);
@@ -477,6 +501,14 @@ async function localGroup(browser, mobile, errors) {
             await page.reload(); await visit(page, 'play');
           }
           await settle(page);
+          if (mobile && index === 0 && shot === 4) {
+            const { stageFor } = await import('../../games/corgi-curling/stages.mjs');
+            const { TILE } = await import('../../games/corgi-curling/engine.mjs');
+            const game = await state(page), { target } = stageFor(game);
+            const distances = game.dogs.filter(d => d.team === 0).map(d => Math.hypot(target.x - d.x, target.y - d.y));
+            assert.equal(await page.locator('#team-0 small').innerText(), 'Avg ' + ((distances[0] + distances[1]) / (2 * TILE)).toFixed(2));
+            await page.screenshot({ path: path.join(out, mode + '-averages.png') });
+          }
         }
         const game = await state(page);
         assert.equal(game.ends.length, index + 1);
@@ -496,6 +528,7 @@ async function localGroup(browser, mobile, errors) {
       }
       await copied(context, page, 'recap'); await layout(page);
       assert.equal(await page.locator('#result-stats thead th').count(), count + 1);
+      if (mobile) assert.match(await page.locator('#result-detail').innerText(), /Average distance/);
       assert.deepEqual(await page.locator('#result-stats tbody tr td:first-child').allTextContents(), ['Heat 1', 'Heat 2', 'Match points']);
       assert.deepEqual(await page.locator('#result-stats tbody tr:last-child td').allTextContents(), ['Match points', ...points.map(String)]);
       if (round === 0) await page.screenshot({ path: path.join(out, mode + '-heats.png') });
@@ -524,6 +557,8 @@ async function localGroup(browser, mobile, errors) {
     assert.equal(captured('curling_round_completed').length, 3);
     assert.equal(captured('curling_match_completed').length, 1);
     assert.equal(captured('curling_match_completed')[0].winning_points, Math.max(...points));
+    assert.ok(events.every(e => e.scoring === scoring));
+    assert.ok(captured('curling_heat_completed').every(e => ('winning_flick' in e) === (scoring === 'closest')));
     assert.ok(events.every(e => e.player_count === count && e.mode === mode && !JSON.stringify(e).includes(began.id)));
   } finally { await context.close(); }
 }

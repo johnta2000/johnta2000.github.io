@@ -1,4 +1,4 @@
-import { TILE, heatIndex, heatPlan, playerCount, totals } from './engine.mjs?v=14';
+import { TILE, heatIndex, heatPlan, playerCount, totals } from './engine.mjs?v=15';
 import { ROUNDS, stageFor } from './stages.mjs?v=7';
 
 // Report actual gameplay transitions, never renders, restored scorecards or Pepper's simulations.
@@ -9,6 +9,7 @@ export function trackPlay(event, game, details = {}) {
     mode: game.mode,
     player_count: players,
     difficulty: game.difficulty ?? 'normal',
+    scoring: game.scoring ?? 'closest',
     stage_id: stageFor(game).id,
     practice: Boolean(game.practice),
     round_number: game.practice ? 0 : game.round + 1,
@@ -41,7 +42,7 @@ export function trackScore(game, pieces) {
   trackPlay('curling_heat_completed', game, {
     heat_number: (game.ends.length - 1) % heatPlan(game).length + 1,
     winner: winner === null ? 0 : winner + 1,
-    winning_flick: winner === null ? 0 : pieces.indexOf(closest) + 1,
+    ...(game.scoring === 'average' ? {} : { winning_flick: winner === null ? 0 : pieces.indexOf(closest) + 1 }),
     last_player: pieces.at(-1).team + 1,
   });
   if (game.phase !== 'scored') return;

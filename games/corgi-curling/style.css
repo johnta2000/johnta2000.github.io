@@ -1325,6 +1325,54 @@ main {
   align-items: center;
 }
 .difficulty-options small { font-size: .78rem; font-weight: 600; }
+.scoring-options .quiet {
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.scoring-options small { font-size: .75rem; font-weight: 600; }
+.average-play .team small {
+  display: block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .match-options { gap: 0; }
+  .match-options .player-options { width: 100%; margin-top: 8px; }
+  .match-options .quiet { flex: 1; padding-inline: 3px; }
+}
+/* Each player's share of the scoreboard also depends on player count and the toolbar. */
+.group-play .team { container: player / inline-size; }
+@container player (max-width: 175px) {
+  .team-face { display: none; }
+  .team strong { font-size: 1rem; }
+  .team small { font-size: .72rem; }
+  .team .points { font-size: 1.2rem; margin-right: 0; }
+}
+@container player (max-width: 100px) {
+  .group-play .team strong { font-size: .73rem; }
+  .group-play .team small { font-size: .64rem; }
+  .group-play .team .team-number { width: 14px; height: 14px; font-size: .6rem; }
+  .group-play .team .points { font-size: .93rem; }
+}
+@container player (max-width: 73px) {
+  .average-play .team .team-number { align-self: flex-start; }
+  .average-play .team small { margin-left: -16px; }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .group-play .team { gap: 2px; padding: 1px 2px; }
+  .playing .turn-text p { line-height: 1.15; }
+}
+@media (max-height: 410px) and (orientation: landscape) {
+  .practice-play .round-info strong { display: none; }
+  .playing .turn-text h2 { font-size: .86rem; }
+  .playing .shot-controls { margin-top: 2px; }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .playing .turn-text p { display: none; }
+}
 #fullscreen-status:empty { display: none; }
 #fullscreen-status:not(:empty) {
   position: fixed; z-index: 4; inset: auto 8px 8px auto;

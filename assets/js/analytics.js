@@ -41,6 +41,7 @@
   function curlingProperties(source, clean) {
     if (['solo', 'duo', 'trio', 'quartet'].includes(source.mode)) clean.mode = source.mode;
     if (['normal', 'hard'].includes(source.difficulty)) clean.difficulty = source.difficulty;
+    if (['closest', 'average'].includes(source.scoring)) clean.scoring = source.scoring;
     if (curlingStages.has(source.stage_id)) clean.stage_id = source.stage_id;
     if (['setup', 'rematch', 'restart', 'practice_complete', 'practice_skipped'].includes(source.start_type)) clean.start_type = source.start_type;
     for (const field of ['practice', 'bumped', 'used_toot']) {
@@ -105,7 +106,7 @@
       if (Number.isInteger(source.result_count) && source.result_count >= 0 && source.result_count <= 100000) clean.result_count = source.result_count;
     }
     if (event.event === 'ui_interaction' && toolPaths.has(source.target_tool)) clean.target_tool = source.target_tool;
-    clean.tracking_version = isCurling ? '20261211-1' : '20261019-1';
+    clean.tracking_version = isCurling ? '20261211-2' : '20261019-1';
     if (isTest) clean.is_test = true;
     clean.app = app;
     if (event.event === '$exception') {

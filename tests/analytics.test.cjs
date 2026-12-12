@@ -68,7 +68,7 @@ test('Corgi Curling accepts bounded game stats and strips matches, names and thr
   const { config, context, captures } = setup('www.john-ta.com', 'corgi-curling');
   const event = 'curling_flick_landed';
   const stats = {
-    mode: 'quartet', player_count: 4, stage_id: 'ice-floes', difficulty: 'hard', heat_number: 2,
+    mode: 'quartet', player_count: 4, stage_id: 'ice-floes', difficulty: 'hard', heat_number: 2, scoring: 'average',
     round_number: 3, heat_flicks: 8, flick_number: 7, player_number: 1, distance_tiles: 0.65,
     bumped: true, used_toot: false, practice: false,
   };
@@ -78,11 +78,11 @@ test('Corgi Curling accepts bounded game stats and strips matches, names and thr
   });
   const clean = config.before_send({ event, properties: captures[0][1] }).properties;
   assert.deepEqual({ ...clean }, {
-    ...stats, app: 'corgi-curling', tracking_version: '20261211-1',
+    ...stats, app: 'corgi-curling', tracking_version: '20261211-2',
     $current_url: 'https://www.john-ta.com/games/corgi-curling/',
   });
   const bad = config.before_send({ event, properties: {
-    mode: 'SECRET', stage_id: 'PRIVATE', player_count: 9, heat_number: 3, distance_tiles: -1, used_toot: 1,
+    mode: 'SECRET', stage_id: 'PRIVATE', player_count: 9, heat_number: 3, distance_tiles: -1, used_toot: 1, scoring: 'PRIVATE',
   } });
   assert.deepEqual(Object.keys(bad.properties).sort(), ['app', 'tracking_version']);
   assert.equal(config.before_send({ event: 'curling_unknown' }), null);

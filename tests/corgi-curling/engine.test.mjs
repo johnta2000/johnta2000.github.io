@@ -3,10 +3,44 @@ import assert from 'node:assert/strict';
 import {
   COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, completedRounds, defaultAim, emergencyToot, flicksInHeat,
   flicksInRound, heatIndex, heatScore, launchSpot, newMatch, nextRound, pepperAim, restoreMatch,
-  roundResults, throwDog, tick, totals, turn, validMatch,
+  roundResults, scoringDistances, throwDog, tick, totals, turn, validMatch,
 } from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
+test('Best Average measures individual final distances, accounts for bumps and resets each heat', () => {
+  const g = newMatch('average-test', 'quartet', HOUSE_MIX, true, 'hard', 'average');
+  assert.ok(beginMatch(g));
+  const { x, y } = stageFor(g).target;
+  const dog = (team, dx, dy) => ({ team, x: x + dx, y: y + dy, vx: 0, vy: 0 });
+  g.dogs.push(dog(0, 0, 0));
+  assert.deepEqual(scoringDistances(g), [0, Infinity, Infinity, Infinity]);
+  g.dogs.push(dog(1, 0, 60), dog(2, -80, 60), dog(3, -150, 0),
+              dog(0, -240, 0), dog(1, 0, -60), dog(2, 80, -60), dog(3, 0, 180));
+  g.phase = 'sliding'; g.landingSteps = 1;
+  assert.equal(heatScore({ ...g, scoring: 'closest' }).winner, 0);
+  assert.deepEqual(heatScore(g), { winner: 1, distances: [120, 60, 100, 165] });
+  g.dogs[1].y = y + 140;
+  assert.equal(heatScore(g).winner, null);
+  g.dogs[1].y = y + 150;
+  const resumed = restoreMatch(structuredClone(g));
+  tick(resumed);
+  assert.deepEqual(resumed.ends, [{ winner: 2, distances: [120, 105, 100, 165] }]);
+  assert.deepEqual(totals(resumed), [0, 0, 1, 0]);
+  assert.deepEqual(scoringDistances(resumed), Array(4).fill(Infinity));
+  assert.equal(restoreMatch(resumed).scoring, 'average');
+});
+test('new games default to Closest Corgi and old saves always keep the original scoring', () => {
+  const g = fresh();
+  assert.equal(g.scoring, 'closest');
+  assert.throws(() => newMatch(g.id, g.mode, HOUSE_MIX, false, 'normal', 'bad'), RangeError);
+  assert.equal(restoreMatch({ ...g, scoring: 'bad' }), null);
+  delete g.scoring;
+  assert.equal(restoreMatch(g), null);
+  g.version = 5;
+  assert.equal(restoreMatch({ ...g, scoring: 'average' }), null);
+  for (let i = 0; i < 10; i++) { throwDog(g, 0, .4 + i * .05); settle(g); }
+  assert.deepEqual(restoreMatch(g).ends[0], heatScore({ ...g, scoring: 'closest' }));
+});
 test('the last landing holds for one second and a restored hold scores once', () => {
   const game = fresh();
   for (let i = 0; i < flicksInRound(game) - 1; i++) {

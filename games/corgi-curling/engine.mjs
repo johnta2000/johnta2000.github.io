@@ -11,10 +11,11 @@ export const COATS = NAMES.map(name => name.toLowerCase());
 export const LOCAL_MODES = ['duo', 'trio', 'quartet'];
 export const playerCount = mode => 2 + Math.max(0, LOCAL_MODES.indexOf(mode));
 export const validMode = mode => mode === 'solo' || LOCAL_MODES.includes(mode);
+export const validScoring = scoring => scoring === 'closest' || scoring === 'average';
 export const pieceRadius = mode => ({ trio: 18, quartet: 17 })[mode] ?? RADIUS;
 export const FLICKS_PER_PLAYER = 5;
 export const COURSES = CLASSIC_LINEUP.map(stageById);
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 const BUMPER_AIM_OFFSETS = Array.from({ length: 15 }, (_, index) => (index - 7) * .12);
 const launchSpots = [210, 152, 268, 94, 326].map(y => ({ x: 79, y }));
 // A resting dog can block at most one of these widely spaced spare spots.
@@ -28,12 +29,13 @@ const partySpots = [22, 101, 180, 259].flatMap(x => [22, 101, 180, 259, 338].map
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
-export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, difficulty = 'normal') {
+export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, difficulty = 'normal', scoring = 'closest') {
   if (!['normal', 'hard'].includes(difficulty)) throw new RangeError('Choose Normal or Hard.');
+  if (!validScoring(scoring)) throw new RangeError('Choose Closest Corgi or Best Average.');
   if (!validMode(mode)) throw new RangeError('Choose a local or solo match.');
   if (!validLineup(stages)) throw new RangeError('Choose one known stage per round.');
   return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [],
-    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}), difficulty };
+    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}), difficulty, scoring };
 }
 
 export function beginMatch(game) {
@@ -165,17 +167,26 @@ function bump(a, b, diameter) {
   return approach > 30;
 }
 
-function nearest(game) {
+// Measure the current board so a later bump changes the score of an earlier throw.
+export function scoringDistances(game) {
   const target = stageFor(game).target;
-  const distances = Array(playerCount(game.mode)).fill(Infinity);
-  for (const dog of game.dogs) {
-    distances[dog.team] = Math.min(distances[dog.team], Math.hypot(target.x - dog.x, target.y - dog.y));
+  const average = game.scoring === 'average';
+  const distances = Array(playerCount(game.mode)).fill(average ? 0 : Infinity);
+  const counts = average ? Array(distances.length).fill(0) : null;
+  for (const { team, x, y } of game.dogs) {
+    const distance = Math.hypot(target.x - x, target.y - y);
+    if (average) {
+      distances[team] += distance;
+      counts[team]++;
+    } else {
+      distances[team] = Math.min(distances[team], distance);
+    }
   }
-  return distances;
+  return average ? distances.map((sum, i) => counts[i] ? sum / counts[i] : Infinity) : distances;
 }
 
 export function heatScore(game) {
-  const distances = nearest(game);
+  const distances = scoringDistances(game);
   const best = Math.min(...distances);
   const closest = distances.map((d, side) => d - best < .25 ? side : -1).filter(side => side >= 0);
   return { winner: closest.length === 1 ? closest[0] : null, distances };
@@ -270,8 +281,9 @@ export function pepperAim(game, random = Math.random) {
       const sim = { ...game, dogs: game.dogs.map(dog => ({ ...dog })), ends: [...game.ends] };
       throwDog(sim, direct + offset, power);
       for (let i = 0; sim.phase === 'sliding' && i < 1000; i++) tick(sim);
-      const [other, pepper] = nearest(sim);
-      const value = pepper - Math.min(90, other) * 0.22;
+      const [other, pepper] = scoringDistances(sim);
+      const value = game.scoring === 'average' ? pepper - (Number.isFinite(other) ? other : 0)
+        : pepper - Math.min(90, other) * 0.22;
       if (value < best.value) best = { angle: direct + offset, power, value };
     }
   }
@@ -279,7 +291,7 @@ export function pepperAim(game, random = Math.random) {
 }
 
 export function validMatch(game) {
-  if (!game || ![1, 2, 3, 4, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+  if (!game || ![1, 2, 3, 4, 5, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
       !validMode(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, ROUNDS - 1) ||
       !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
       !game.toots.every(v => typeof v === 'boolean') ||
@@ -289,6 +301,7 @@ export function validMatch(game) {
       !Number.isInteger(game.landingSteps) || !range(game.landingSteps, 1, LANDING_STEPS) ||
       !game.dogs.every(dog => dog && dog.vx === 0 && dog.vy === 0))) return false;
   if (game.difficulty !== undefined && !['normal', 'hard'].includes(game.difficulty)) return false;
+  if (game.version >= 6 ? !validScoring(game.scoring) : game.scoring !== undefined && game.scoring !== 'closest') return false;
   if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
   if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;
   if (game.practice !== undefined && (game.version < 4 || game.practice !== true || game.round !== 0)) return false;

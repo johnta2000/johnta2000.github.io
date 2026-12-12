@@ -11,8 +11,8 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=14" />
-    <script defer src="/assets/js/analytics.js?v=20261211-1" data-app="corgi-curling"></script>
+    <link rel="stylesheet" href="./style.css?v=15" />
+    <script defer src="/assets/js/analytics.js?v=20261211-2" data-app="corgi-curling"></script>
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -108,7 +108,7 @@
             <span
               ><svg class="icon"><use href="#i-flag" /></svg>3 rounds</span
             ><span
-              ><svg class="icon"><use href="#i-flick" /></svg>Closest to the sunbeam scores</span
+              ><svg class="icon"><use href="#i-flick" /></svg>2 ways to score</span
             ><span
               ><svg class="icon"><use href="#i-toot" /></svg>1 emergency toot per side</span
             >
@@ -130,6 +130,10 @@
           <nav class="player-options difficulty-options" aria-label="Difficulty">
             <a class="quiet" data-nav data-difficulty="normal" href="?view=stages">Normal <small>Aim line</small></a>
             <a class="quiet" data-nav data-difficulty="hard" href="?view=stages&amp;difficulty=hard">Hard <small>Free aim</small></a>
+          </nav>
+          <nav class="player-options scoring-options" aria-label="Scoring">
+            <a class="quiet" data-nav data-scoring="closest" href="?view=stages">Closest Corgi <small>Your closest counts</small></a>
+            <a class="quiet" data-nav data-scoring="average" href="?view=stages&amp;scoring=average">Best Average <small>Every corgi counts</small></a>
           </nav>
           </div>
           <nav class="stage-rounds" id="stage-rounds" aria-label="Rounds in your match"></nav>
@@ -210,7 +214,7 @@
               <strong>Play the angles.</strong> Ice carries you farther, rugs slow you down, and toy bumpers spring you back.
             </li>
             <li>
-              <strong>Win the sunbeam.</strong> Take turns flicking one corgi at a time. The corgi closest to the center at the end of a heat earns one point. A tie scores zero.
+              <strong>Win the sunbeam.</strong> Take turns flicking one corgi at a time. Once all the corgis stop, the winner gets one point. A tie scores zero.
             </li>
             <li>
               <strong>Call Pee.</strong> While your corgi is sliding, tap <b>Emergency toot</b> to puff it
@@ -220,6 +224,7 @@
           <p>
             In practice, everyone gets one flick. Round 1 starts with a clear rink, zero points, and a fresh emergency toot for each player.
           </p>
+          <p><strong>Closest Corgi</strong> rewards the single corgi nearest the center of the sunbeam. In <strong>Best Average</strong>, we measure every corgi’s final distance from the center in tiles. The lowest average wins the heat. Bumps count!</p>
           <p id="match-rules">Solo and 2 players get five flicks each per round. With 3 or 4 players, each round has two heats. Three players get three flicks each, then two. Four players get two each in both heats. The rink clears and the starting player rotates after each heat.</p>
           <p>After three rounds, the highest score wins. Tied winners share the sunny spot.</p>
           <p class="keyboard">
@@ -252,6 +257,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=14"></script>
+    <script type="module" src="./app.mjs?v=15"></script>
   </body>
 </html>
