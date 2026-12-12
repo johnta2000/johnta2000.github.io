@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T10:19:20.150Z",
+  "generatedAt": "2026-12-12T04:16:00.624Z",
   "overallStatus": "attention",
   "latestEventId": "20261028170701-chase-sapphire-reserve-tables-failure",
   "monitors": [
@@ -14,10 +14,10 @@
       "cadence": "Hourly",
       "expectedCount": 33,
       "currentCount": 35,
-      "latestRunAt": "2026-12-11T10:19:20.150Z",
-      "latestSuccessAt": "2026-12-11T10:19:20.150Z",
+      "latestRunAt": "2026-12-12T04:16:00.624Z",
+      "latestSuccessAt": "2026-12-12T04:16:00.624Z",
       "latestChangeAt": "2026-10-27T18:45:37.189Z",
-      "durationMs": 2058,
+      "durationMs": 1691,
       "summary": "No merchant changes across 3 pages.",
       "error": null,
       "pagination": {
@@ -36,15 +36,15 @@
         "renamed": []
       },
       "cache": {
-        "runId": "1796984360150",
+        "runId": "1797048960624",
         "requestCount": 3,
         "crawlIds": [
           "primary"
         ],
         "requestIds": [
-          "1796984360154001",
-          "1796984360995002",
-          "1796984361629003"
+          "1797048960630001",
+          "1797048961410002",
+          "1797048961860003"
         ]
       }
     },
