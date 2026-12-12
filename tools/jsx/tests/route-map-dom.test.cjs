@@ -13,18 +13,33 @@ function setup(query='', localTime='2026-11-08T12:00:00', fareFixture){
  else if(fareFixture) w.JSX_FARES.fares = fareFixture;
  w.eval(fs.readFileSync(root+'app.js','utf8'));
  const get=id=>d.getElementById(id),change=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
- const airport=code=>d.querySelector(`.map-airport[data-code="${code}"]`).dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+ const airport=code=>{
+  const dot=d.querySelector(`.map-airport[data-codes~="${code}"]`);
+  assert.ok(dot, 'Missing marker for '+code);
+  dot.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  if(dot.dataset.codes.includes(' ')){
+   const option=[...d.querySelectorAll('.map-field [role=option]')].find(o=>o.textContent.startsWith(code+' · '));
+   assert.ok(option,'Missing nearby option for '+code);
+   option.click();
+  }
+ };
  return {w,d,get,change,airport,close:()=>w.close()};
 }
 test('one set of filters controls the table, map, and booking details across pages',()=>{
  const {w,d,get,change,airport,close}=setup('?origin=BUR#route-map');
- assert.equal(get('map-airport'),null);
- assert.equal(d.querySelectorAll('.map-airport').length,31);
+ assert.equal(get('map-from').value, 'BUR');
+ assert.equal(get('map-from').options.length,32);
+ assert.equal(get('map-to').options.length,w.JSX_MAP_DATA.routes.filter(r=>r.origin==='BUR').length+1);
  assert.ok([...d.querySelectorAll('#map-routes button')].every(b=>b.dataset.route.startsWith('BUR-')));
  const corridorCount=d.querySelectorAll('.map-connection').length;
  const initial=get('map-summary').textContent;
  change('per-page','25');assert.equal(get('map-summary').textContent,initial);
- airport('OAK');assert.equal(get('origin').value,'OAK');assert.ok(get('origin-trigger').textContent.includes('OAK'));
+ airport('OAK');
+ assert.equal(get('origin').value,'BUR');assert.equal(get('destination').value,'OAK');
+ get('map-swap').click();
+ assert.equal(get('origin').value,'OAK');assert.equal(get('destination').value,'BUR');
+ get('map-back').click();
+ assert.equal(get('destination').value,'');assert.equal(get('origin').value,'OAK');assert.ok(get('origin-trigger').textContent.includes('OAK'));
  assert.ok([...d.querySelectorAll('#map-routes button')].every(b=>b.dataset.route.startsWith('OAK-')));
  d.querySelector('#map-routes button[data-route="OAK-LAS"]').click();
  assert.equal(get('destination').value,'LAS');assert.equal(new URL(w.location.href).searchParams.get('destination'),'LAS');
@@ -58,7 +73,7 @@ test('map selections preserve restrictive filters and never offer a nonmatching 
  assert.match(get('map-detail').textContent,/No fares on this route match/);assert.doesNotMatch(get('map-detail').textContent,/\$|Infinity|Invalid Date/);
  assert.equal(d.querySelector('#map-detail a[href*="booking/select"]'),null);
  // Catalog-only airports still work through the existing searchable From control.
- airport('SAF');assert.equal(get('origin').value,'SAF');assert.match(get('origin-trigger').textContent,/SAF/);
+ change('map-from','SAF');assert.equal(get('destination').value,'');assert.equal(get('origin').value,'SAF');assert.match(get('origin-trigger').textContent,/SAF/);
  get('map-clear').click();assert.equal(get('budget').value,'1');assert.equal(get('after').value,'2026-12-01');assert.equal(get('weekend').checked,true);
  close();
 });
@@ -187,4 +202,50 @@ test('priced Boston–Teterboro fares use the JSX NYC booking code in both direc
   }
   close();
  }
+});
+
+test('nearby airports stay individually selectable and cancelling restores the full picker',async()=>{
+ const {w,d,get,airport,close}=setup('#route-map');
+ const markers=[...d.querySelectorAll('.map-airport')];
+ const codes=markers.flatMap(dot=>dot.dataset.codes.split(' '));
+ assert.equal(codes.length,31);
+ assert.deepEqual(new Set(codes),new Set(Object.keys(w.JSX_MAP_DATA.airports)));
+ const bay=markers.find(dot=>dot.dataset.codes.split(' ').includes('OAK'));
+ assert.match(bay.dataset.codes,/CCR/);
+ bay.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+ assert.equal(get('map-from-trigger').getAttribute('aria-expanded'),'true');
+ assert.equal(get('origin').value,'');
+ assert.ok(get('map-from').options.length<10);
+ const input=d.querySelector('#map-from-panel input');
+ input.value='xxxxx';input.dispatchEvent(new w.Event('input'));
+ assert.equal(d.querySelector('#map-from-panel .search-select-empty').hidden,false);
+ input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ await Promise.resolve();
+ assert.equal(get('map-from').options.length,32);
+ assert.equal(get('map-from').value,'');
+ airport('CCR');assert.equal(get('origin').value,'CCR');
+ airport('BUR');assert.equal(get('destination').value,'BUR');
+ assert.equal(w.location.hash,'#route-map');
+ close();
+});
+
+test('departure prices ignore cheaper inbound fares and zoom survives a copied link',()=>{
+ const flight={origin:'DAL',destination:'HOU',originCity:'Dallas',destinationCity:'Houston',tripType:'one_way',
+  departDate:'2027-02-21',returnDate:null,priceUsd:319,seenOn:'2026-12-11'};
+ const fares=[flight,{...flight,origin:'HOU',destination:'DAL',originCity:'Houston',destinationCity:'Dallas',priceUsd:159}];
+ const {w,d,get,airport,close}=setup('',undefined,fares);
+ assert.match(d.querySelector('.map-airport-label[data-code="DAL"]').textContent,/319/);
+ airport('DAL');
+ assert.match(d.querySelector('.map-airport-label[data-code="HOU"]').textContent,/319/);
+ airport('HOU');
+ assert.equal(d.querySelector('.map-detail-price').textContent,'$319 one-way');
+ get('map-zoom-in').click();
+ const url=new URL(w.location.href);
+ assert.ok(url.searchParams.has('map'));
+ assert.equal(url.hash,'#route-map');
+ const copy=setup(url.search+url.hash,undefined,fares);
+ assert.equal(copy.get('flight-map').getAttribute('viewBox'),get('flight-map').getAttribute('viewBox'));
+ assert.equal(copy.get('map-from').value,'DAL');
+ assert.equal(copy.get('map-to').value,'HOU');
+ copy.close();close();
 });

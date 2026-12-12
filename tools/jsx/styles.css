@@ -60,99 +60,105 @@
 #show-guide{min-height:36px;padding:6px 11px;border-radius:9px;font-size:12px;color:var(--muted)}
 #show-guide:hover{background:var(--surface);color:var(--ink)}
 @media(max-width:540px){#hide-guide{width:44px;height:44px;right:3px;top:3px}.offer-intro{padding-right:48px}#show-guide{min-height:44px}}
-/* Route map follows the fare table and uses the same filtered samples. */
-.route-map{margin-top:36px;padding-top:28px;border-top:1px solid var(--border)}
-.map-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:12px}
-.map-heading h2{font-size:23px;font-weight:650;line-height:1.3;letter-spacing:-.4px;margin:0 0 5px}
-.map-heading p{margin:0;color:var(--muted);font-size:13px}
-.map-airport-field{width:230px;flex:none}
-.map-airport-field>label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
-.map-airport-field .search-select-trigger{min-height:44px;font-size:13px;color:var(--ink);border-color:var(--border);border-radius:11px}
-.map-summary{margin:0 0 14px;font-size:12px;color:var(--muted)}
-.map-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;border:1px solid var(--border);border-radius:14px;overflow:hidden}
-.map-canvas-wrap{min-width:0;background:#f6f8f8}
-.map-stage{position:relative;overflow:hidden;background:#edf3f5}
-#flight-map{display:block;width:100%;height:444px;overflow:hidden;user-select:none;touch-action:pan-y;font-family:Nunito,Arial,sans-serif}
-#flight-map.is-dragging{cursor:grabbing}
-.map-land{fill:#fcfcf9;stroke:#d7dddc;stroke-width:1;vector-effect:non-scaling-stroke}
-.map-state{fill:none;stroke:#e5e7e1;stroke-width:.7;vector-effect:non-scaling-stroke}
-.map-country-label{font-size:14px;font-weight:600;letter-spacing:3px;fill:#c3c8be}
-.map-route-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke}
-.map-route-line{fill:none;stroke-width:1.4;opacity:.32;pointer-events:none;transition:opacity .15s}
-.map-connection{cursor:pointer}
-.map-connection:hover .map-route-line,.map-connection:focus .map-route-line,.map-connection.is-selected .map-route-line{opacity:1;stroke-width:3}
-.map-connection.is-muted .map-route-line{opacity:.1}
-.map-connection:focus-visible{outline:none}
-.map-airport{cursor:pointer}
+/* The map, its airport pickers and the table share one set of filters. */
+.route-map{margin-top:18px;scroll-margin-top:14px}
+.map-heading,.map-toolbar,.map-status,.map-sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.map-heading h2{font-size:21px;letter-spacing:-.4px;margin:0}
+.map-edit-filters,#map-clear,#map-back{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:var(--muted);white-space:nowrap;text-underline-offset:3px}
+#map-clear,#map-back{padding:0;background:none;border:0;color:var(--ink);font-weight:650;text-decoration:underline;text-decoration-color:#c9bcb2}
+.map-toolbar{margin:6px 0 14px}
+.map-fields{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;flex:1;max-width:500px}
+.map-field{position:relative;min-width:0}
+.map-field .search-select-list:focus{outline:none}
+.map-field .search-select-list:focus-visible .is-active{outline:2px solid #d48332;outline-offset:-2px}
+.map-field label{position:absolute;z-index:1;inset:5px auto auto 13px;font-size:11px;color:var(--muted);pointer-events:none}
+.map-field .search-select-trigger{min-height:52px;padding:20px 12px 6px;gap:6px;color:var(--ink);font-size:14px;font-weight:700;border-color:var(--border);box-shadow:none}
+.map-field .search-select-chevron{align-self:flex-start}
+.map-field .search-select-trigger:is(:hover,[aria-expanded=true]),#map-swap:enabled:hover,.map-tools button:enabled:hover{background:#fff9ef;border-color:#daa660;box-shadow:none}
+#map-swap{display:grid;place-items:center;height:44px;border:none;background:none;border-radius:50%}
+#map-swap .icon{width:20px;height:20px}
+#map-summary{margin:0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.map-layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.map-canvas-wrap{min-width:0}
+.map-stage{position:relative;overflow:hidden;background:#e9f2f7}
+#flight-map{display:block;width:100%;height:auto;aspect-ratio:5/3;overflow:hidden;user-select:none;touch-action:pan-y;font-family:Nunito,Arial,sans-serif}
+#flight-map.is-zoomed{touch-action:none;cursor:grab}
+#flight-map.is-dragging,#flight-map.is-dragging *{cursor:grabbing}
+.map-land{fill:#fdfaf4;stroke:#d6dcd9;stroke-width:1;vector-effect:non-scaling-stroke}
+.map-state{fill:none;stroke:#e0ded5;stroke-width:.8;vector-effect:non-scaling-stroke}
+.map-country-label{font-size:14px;font-weight:650;letter-spacing:3px;fill:#b7b7ad}
+.map-route-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
+.map-route-line{fill:none;stroke-width:1.6;opacity:.5;pointer-events:none}
+.map-connection,.map-airport,.map-airport-label{cursor:pointer}
+.map-connection.is-matching .map-route-line{opacity:.95;stroke-width:2.6}
+.map-connection.is-muted .map-route-line{opacity:.08;stroke-width:1}
+.map-connection.is-muted .map-route-hit{pointer-events:none}
+.map-connection.is-selected .map-route-line,.map-connection:hover .map-route-line,.map-connection:focus-visible .map-route-line{opacity:1;stroke-width:3.5}
 .map-airport-hit{fill:transparent;stroke:none}
-.map-airport:focus-visible{outline:none}
-.map-airport:focus-visible circle:last-of-type{stroke:#342019;stroke-width:3;vector-effect:non-scaling-stroke}
-.map-tools{position:absolute;top:12px;left:12px;display:flex;gap:4px;z-index:2}
-.map-tools button{width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;font-size:21px;box-shadow:0 1px 4px #3420190a}
-.map-tools button:hover{background:#fff8ec}
-.map-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px 16px;padding:13px 12px;background:#fff;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.map-airport-label rect{filter:drop-shadow(0 1px 2px #34201914)}
+.map-airport-label:hover rect,.map-airport:hover circle:last-of-type,.map-airport:focus-visible circle:last-of-type{stroke:#d48332;stroke-width:2;vector-effect:non-scaling-stroke}
+.map-tools{display:flex;align-items:center;background:#fafafa;border-bottom:1px solid var(--border);padding:2px 4px 2px 16px}
+#map-hint{margin:0 auto 0 0;font-size:12px;color:var(--muted)}
+.is-zoomed .map-country-label{display:none}
+.map-tools button{min-width:44px;height:44px;padding:0 10px;display:grid;place-items:center;background:none;border:0;border-radius:11px;font-size:21px}
+#map-fit{white-space:nowrap;font-size:13px;font-weight:650;border-left:1px solid var(--border);border-radius:0 11px 11px 0;padding:0 13px}
+.map-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px;padding:13px 10px;background:#fff;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
 .map-legend>span{display:inline-flex;align-items:center;gap:6px}
 .map-legend i{display:inline-block;width:16px;height:3px;border-radius:2px}
-.fare-band-0{background:#398875}.fare-band-1{background:#c18a32}.fare-band-2{background:#ce6d43}.fare-band-3{background:#a96b85}
-.map-sidebar{display:flex;flex-direction:column;min-width:0;height:487px;border-left:1px solid var(--border);background:#fff}
-.map-sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.map-sidebar h3{font-size:13px;margin:0;font-weight:650}
-#map-clear{padding:4px 0;border:0;background:none;font-size:11px;color:var(--muted);white-space:nowrap}
-#map-clear:hover{text-decoration:underline}
-#map-routes{overflow:auto;min-height:100px;flex:1;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d9d7db transparent}
-.map-route-option{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid #efedef;background:#fff;width:100%;padding:12px 15px;text-align:left;min-height:65px}
-.map-route-option:hover{background:#faf8f5}
-.map-route-option[aria-pressed=true]{background:#fff5e8;box-shadow:inset 3px 0 #eea34f}
+.fare-band-0{background:#237965}.fare-band-1{background:#a66a12}.fare-band-2{background:#bc542e}.fare-band-3{background:#99516f}
+.fare-band-none{background:repeating-linear-gradient(90deg,#9aa4ad 0 4px,transparent 4px 7px)}
+.map-sidebar{display:flex;flex-direction:column;min-width:0;min-height:0;block-size:0;min-block-size:100%;overflow-y:auto;border-left:1px solid var(--border);background:#fff}
+.map-sidebar-heading{padding:2px 16px;min-height:49px;border-bottom:1px solid var(--border)}
+.map-sidebar h3{font-size:14px;margin:0;font-weight:750}
+#map-routes{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#d9d7db transparent}
+.map-route-option{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid #efedef;background:#fff;width:100%;padding:12px 15px;text-align:left;min-height:63px}
+.map-route-option:hover,.map-route-option:focus-visible{background:#fff8ed;outline-offset:-3px}
 .map-route-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
-.map-route-copy strong{font-size:13px;font-weight:600}
-.map-route-copy>span{font-size:10px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
-.map-route-price{font-size:13px;font-weight:700;white-space:nowrap}
-#map-detail{padding:15px 16px;border-bottom:1px solid #eadfce;background:#fffbf5;flex:none}
-#map-detail h4{margin:0 0 3px;font-size:14px;font-weight:650;line-height:1.4}
-.map-detail-codes{margin:0;color:var(--muted);font-size:11px}
-.map-detail-price{font-size:27px;font-weight:700;margin:8px 0 2px;line-height:1.3}
-.map-detail-price span{font-size:11px;font-weight:400;color:var(--muted)}
-.map-detail-dates{font-size:12px;margin:0 0 4px}
-.map-detail-samples{font-size:10px;color:var(--muted);margin:0 0 11px}
-.map-detail-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
-.map-detail-actions>button{min-height:36px;padding:7px 9px;font-size:11px;border-radius:7px;background:#fff}
-.map-detail-actions .book{font-size:11px;min-height:36px}
-.map-note{margin:11px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
-.map-no-routes{padding:18px 16px;color:var(--muted);font-size:12px}
-#map-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(85%,360px);padding:20px;background:#ffffffeb;border:1px solid var(--border);border-radius:10px;text-align:center;font-size:13px;box-shadow:0 3px 15px #34201908}
-@media(max-width:800px){.map-layout{grid-template-columns:minmax(0,1fr) 245px}.map-route-option{padding:11px}.map-route-price{font-size:12px}.map-heading{gap:16px}.map-airport-field{width:210px}}
-@media(max-width:640px){.route-map{margin-top:27px;padding-top:23px}.map-heading{align-items:stretch;flex-direction:column;gap:12px}.map-heading h2{font-size:22px}.map-heading p{font-size:12px}.map-airport-field{width:100%}.map-airport-field>label{font-size:11px}.map-layout{display:block}.map-sidebar{height:355px;border-left:0;border-top:1px solid var(--border)}.map-sidebar:has(#map-detail:not([hidden])){height:490px}#flight-map{height:320px}.map-tools{left:9px;top:9px}.map-tools button{width:44px;height:44px}.map-legend{gap:9px 12px;font-size:10px;padding:11px 8px}.map-legend i{width:12px}.map-route-option{padding:12px 16px;min-height:66px}.map-route-copy>span{font-size:11px}.map-route-price{font-size:14px}.map-route-copy strong{font-size:14px}.map-note{font-size:10px}.map-summary{font-size:11px}#map-clear{min-height:30px}.map-detail-actions>button,.map-detail-actions .book{min-height:44px;font-size:12px}}
-
-.map-jump{display:inline-block;margin-top:8px;font-size:13px}.map-legend .fare-band-none{background:repeating-linear-gradient(90deg,#9aa4ad 0 4px,transparent 4px 7px)}
-
-.map-route-line{transition:opacity .2s,stroke-width .2s}
-.map-connection.is-matching .map-route-line{opacity:.95;stroke-width:2.7;filter:drop-shadow(0 0 2px #e8aa6b55)}
-.map-connection.is-muted .map-route-line{opacity:.09;stroke-width:1}
-.map-connection.is-selected .map-route-line,.map-connection:hover .map-route-line,.map-connection:focus-visible .map-route-line{opacity:1;stroke-width:3.5}
-.map-airport{transition:opacity .2s}.map-airport.is-muted{opacity:.3}
-.map-route-option.is-matching{box-shadow:inset 3px 0 #d58b40;background:#fffaf2}
-@media(prefers-reduced-motion:reduce){.map-route-line,.map-airport{transition:none}}
-
-/* The map uses the fare toolbar; keep its only local controls for navigating the map. */
-.map-edit-filters{font-size:12px;color:var(--muted);white-space:nowrap;text-underline-offset:3px}
-@media(max-width:640px){.map-edit-filters{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px}.map-heading{gap:4px}}
-/* Match the map's natural geographic aspect ratio instead of letterboxing it in a fixed-height SVG. */
-.map-layout{position:relative}
-#flight-map{height:auto;aspect-ratio:5/3}
-.map-sidebar{position:absolute;inset:0 0 0 auto;width:290px;height:auto}
-@media(max-width:800px){.map-sidebar{width:245px}}
-@media(max-width:640px){.map-sidebar{position:static;inset:auto;width:auto;height:355px}.map-sidebar:has(#map-detail:not([hidden])){height:490px}#flight-map{height:auto}}
-.map-airport-label{cursor:pointer}
-.map-airport-label.is-muted{opacity:.35}
-.map-airport-label.is-muted:hover{opacity:1}
-
-/* Keep the map in the fare results, without a wall of notes between the views. */
-.route-map{margin-top:16px;padding-top:8px;border-top:0;scroll-margin-top:16px}
-
-
-.map-heading h2{font-size:20px}
-.map-heading p{font-size:12px}
-.map-summary{margin-bottom:10px}
+.map-route-copy strong{font-size:14px;font-weight:700}
+.map-route-copy>span{font-size:11px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.map-route-price{font-size:13px;font-weight:750;white-space:nowrap}
+#map-detail{padding:16px;background:#fffcf6;flex:1 0 auto}
+#map-detail h4{margin:0 0 3px;font-size:16px;font-weight:700;line-height:1.4}
+.map-detail-codes{margin:0;color:var(--muted);font-size:12px}
+.map-detail-price{font-size:28px;font-weight:750;margin:10px 0 2px;line-height:1.3}
+.map-detail-price span{font-size:12px;font-weight:500;color:var(--muted)}
+.map-detail-dates{font-size:13px;margin:0 0 4px}
+.map-detail-samples{font-size:11px;color:var(--muted);margin:0 0 12px}
+.map-detail-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.map-detail-actions>button,.map-detail-actions .book,#map-detail>.book{font-size:12px;min-height:44px;color:var(--ink);font-weight:700}
+.map-detail-actions>button{padding:6px 10px;border-radius:9px;background:#fff}
+.map-detail-actions .book,#map-detail>.book{padding:6px 10px;background:var(--ink);color:white;border-radius:9px}
+.map-note,.map-no-routes{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.55}
+.map-no-routes{padding:8px 16px}
+#map-empty{position:absolute;inset:40% 10% auto;padding:15px;background:#ffffffeb;border:1px solid var(--border);border-radius:10px;text-align:center;font-size:13px}
+.map-jump{display:inline-block;margin-top:8px;font-size:13px}
+@media(max-width:900px){
+  .map-layout{display:block}
+  .map-sidebar{block-size:auto;min-block-size:0;border-left:0;border-top:1px solid var(--border)}
+  #map-routes{flex:none;max-height:272px}
+  .map-toolbar{display:block;margin:4px 0 0}
+  .map-fields{max-width:none}
+  .map-status{min-height:44px}
+  .map-heading h2{font-size:19px}
+  .map-detail-actions{justify-content:start;gap:12px}
+}
+@media(max-width:570px){
+  .route-map{margin-top:10px}
+  .map-tools{padding-left:11px}
+  #map-hint{font-size:11px;line-height:1.3;padding-right:4px}
+  #map-fit{font-size:12px;padding:0 10px}
+  .map-legend{gap:6px 10px;padding:10px 6px;font-size:10px}
+  .map-legend i{width:10px}
+  .map-legend>span{gap:4px}
+  .map-status{gap:8px}
+  #map-summary{font-size:11px}
+  .map-field .search-select-trigger{font-size:13px;gap:4px;padding-inline:10px}
+  .map-field label{left:11px}
+  .map-field label[data-code]:after{content:" · " attr(data-code)}
+  .map-field .search-select-trigger[data-city]:not([aria-expanded=true]) .search-select-value{display:none}
+  .map-field .search-select-trigger[data-city]:not([aria-expanded=true]):before{content:attr(data-city);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .map-note{font-size:11px}
+}
 .fare-route-link{color:inherit;text-decoration:underline;text-decoration-color:#d9cfc3;text-underline-offset:3px}
 .fare-route-link:hover{color:#98652b;text-decoration-color:currentColor}
 .fare-route-link .icon{width:12px;height:12px;color:#9a805f;vertical-align:-1px}
@@ -162,16 +168,14 @@
 .fare-notes[open]>summary:before{content:'−'}
 .fare-notes .fine-print{margin-top:3px;max-width:850px}
 .fare-notes .map-note{max-width:850px}
-@media(max-width:640px){
-  .route-map{margin-top:12px;padding-top:8px}
-  .map-heading h2{font-size:19px}
-  .map-sidebar,.map-sidebar:has(#map-detail:not([hidden])){height:auto;max-height:none}
-  #map-routes{flex:0 1 auto;min-height:0;max-height:250px}
-  .map-heading{flex-direction:row;align-items:flex-start;gap:14px}
-  .map-edit-filters{min-height:44px;font-size:11px;margin-top:-8px}
-}
 @media(max-width:540px){
   .fare-notes{font-size:11px;margin-top:10px}
+}
+
+@media(max-width:360px){
+  .map-legend{gap:5px 7px}
+  .map-legend i{width:7px}
+  .map-legend>span{gap:3px}
 }
 
 /* Fare table footer */

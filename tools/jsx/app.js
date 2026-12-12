@@ -13,7 +13,7 @@
     [...airports].sort((a,b) => a[1].localeCompare(b[1])).forEach(([code, city]) => controls[id].add(new Option(`${city} (${code})`, code)));
   });
   const pickers = Object.fromEntries(['trip', 'origin', 'destination', 'sort', 'per-page'].map(id => [id, SearchableSelect.enhance(controls[id])]));
-  let page = 1, pages = 1;
+  let page = 1, pages = 1, mapView = '';
   const date = value => new Date(`${value}T12:00:00`);
   const fmt = value => `${date(value).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'})} (${date(value).toLocaleDateString('en-US', {weekday:'short'})})`;
   const money = value => new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
@@ -33,11 +33,13 @@
       else if (field.tagName!=='SELECT' || [...field.options].some(o=>o.value===value)) field.value=value;
     });
     Object.values(pickers).forEach(p=>p.sync());
+    mapView = params.get('map') || '';
     page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
   }
   function viewParams() {
     const params=new URLSearchParams();
     ids.forEach(id => { const value=id==='weekend' ? (controls[id].checked?'1':'') : controls[id].value; if(value && value!==defaults[id]) params.set(id,value); });
+    if (mapView) params.set('map', mapView);
     if (page > 1) params.set('page', String(page));
     return params;
   }
@@ -171,7 +173,7 @@
     const mapLink=document.createElement('a'); mapLink.className='fare-route-link';
     const routeUrl = new URL(location.href); routeUrl.search = viewParams().toString();
     routeUrl.searchParams.set('origin', f.origin); routeUrl.searchParams.set('destination', f.destination);
-    routeUrl.searchParams.delete('page'); routeUrl.hash='route-map';
+    routeUrl.searchParams.delete('page'); routeUrl.searchParams.delete('map'); routeUrl.hash='route-map';
     mapLink.href=routeUrl.pathname+routeUrl.search+routeUrl.hash; mapLink.textContent=`${f.originCity} (${f.origin}) → ${f.destinationCity} (${f.destination})`;
     mapLink.setAttribute('aria-label',`Show ${f.originCity} to ${f.destinationCity} on the map`);
     mapLink.dataset.analyticsControl='map_jump'; mapLink.dataset.analyticsPlacement='fare_table';
@@ -179,6 +181,7 @@
     mapLink.addEventListener('click',event=>{
       if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey) return;
       event.preventDefault();
+      mapView = '';
       controls.origin.value=f.origin; controls.destination.value=f.destination;
       pickers.origin.sync(); pickers.destination.sync(); changed('push', '#route-map');
       track('jsx_map_route_selected',{placement:'fare_table'});
@@ -216,19 +219,19 @@
     routeMap = window.JSXRouteMap.create({
       geography: window.JSX_MAP_DATA, makeBookingLink, makeRouteReferralOffer,
       onChooseRoute(origin, destination) {
+        // Changing the filters can shrink the table by hundreds of pixels above the map.
+        const stage = $('map-stage'), top = stage.getBoundingClientRect().top;
         controls.origin.value = origin; controls.destination.value = destination;
-        pickers.origin.sync(); pickers.destination.sync(); changed();
+        pickers.origin.sync(); pickers.destination.sync();
+        mapView = '';
+        changed('push', '#route-map');
+        const shift = stage.getBoundingClientRect().top - top;
+        if (shift) window.scrollBy(0, shift);
       },
-      onChooseAirport(origin) {
-        controls.origin.value = origin;
-        if (controls.destination.value === origin) controls.destination.value = '';
-        pickers.origin.sync(); pickers.destination.sync(); changed();
-      },
-      onClearRoute() {
-        controls.origin.value = ''; controls.destination.value = '';
-        pickers.origin.sync(); pickers.destination.sync(); changed();
+      onViewportChange(value) {
+        mapView = value;
+        save(location.hash === '#route-map' ? 'replace' : 'push', '#route-map');
       }
-
     });
   } catch (error) {
     $('map-summary').textContent = 'The route map could not load. You can still browse all fares in the table above.';
@@ -286,7 +289,7 @@
     $('sort-dates').querySelector('span').textContent=controls.sort.value==='date'?'↑':controls.sort.value==='latest'?'↓':'↕';
     // The network map always includes the full catalog, independently of table filters.
     const mapFiltered = ids.some(id => !['sort', 'per-page'].includes(id) && (id === 'weekend' ? controls[id].checked : controls[id].value !== (defaults[id] || '')));
-    routeMap?.update(eligibleFares.filter(f => f.tripType === 'one_way'), { matches: fares, filtered: mapFiltered, origin: controls.origin.value, destination: controls.destination.value, catalogQuery: { origin: controls.origin.value, destination: controls.destination.value, search: controls.search.value, after: from, before, budget: controls.budget.value, minPrice: controls['min-price'].value, weekend: controls.weekend.checked } });
+    routeMap?.update(eligibleFares.filter(f => f.tripType === 'one_way'), { matches: fares, viewport: mapView, filtered: mapFiltered, origin: controls.origin.value, destination: controls.destination.value, catalogQuery: { origin: controls.origin.value, destination: controls.destination.value, search: controls.search.value, after: from, before, budget: controls.budget.value, minPrice: controls['min-price'].value, weekend: controls.weekend.checked } });
     if (!fares.length && routeMap?.hasAnnouncedRoutes()) $('empty').querySelector('p').textContent = 'No sampled fares yet. See the announced routes on the map below, or check dates and prices on JSX.';
   }
   function changed(mode = 'push', hash = location.hash) { page=1; render(); save(mode, hash); }
@@ -294,9 +297,10 @@
   function trackFilter(id) {
     track('jsx_filter_changed', { filter_name: id, trip_type: controls.trip.value, result_count: Number($('total').dataset.resultCount || 0) });
   }
-  function reset() { filterTimers.forEach(clearTimeout); filterTimers.clear(); ids.forEach(id=>{if(id==='weekend') controls[id].checked=false;else controls[id].value=defaults[id]||'';}); Object.values(pickers).forEach(p=>p.sync()); changed(); }
+  function reset() { mapView = ''; filterTimers.forEach(clearTimeout); filterTimers.clear(); ids.forEach(id=>{if(id==='weekend') controls[id].checked=false;else controls[id].value=defaults[id]||'';}); Object.values(pickers).forEach(p=>p.sync()); changed(); }
   let lastInput = '', lastInputAt = 0;
   ids.forEach(id=>controls[id].addEventListener(['search','min-price','budget'].includes(id)?'input':'change', () => {
+    if (id === 'origin' || id === 'destination') mapView = '';
     const typing = ['search','min-price','budget'].includes(id);
     const mode = typing && lastInput === id && Date.now() - lastInputAt < 800 ? 'replace' : 'push';
     lastInput = typing ? id : ''; lastInputAt = Date.now();
