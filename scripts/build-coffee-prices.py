@@ -29,6 +29,7 @@ def display_name(name):
         name = name.title().replace("'S ", "'s ").replace('Gf ', 'GF ').replace('W/', 'w/')
         name = name.replace(' And ', ' and ').replace(' Oz', ' oz').replace(' ,', ',')
     name = re.sub('^HOT ', 'Hot ', name)
+    name = name.replace('Banh Mi(', 'Banh Mi (')
     name = re.sub(r'(?<=\d)Oz\b', ' oz', name)
     name = name.replace('(1 LB)', '(1 lb)')
     return name[0].upper() + name[1:]
@@ -66,14 +67,16 @@ def price_cell(item, cafe, is_dd):
         f'<span>{escape(v.get("size") or v["name"])} <b>{money(v["price"])}</b></span>'
         for v in options
     )
+    availability = ''
     if item.get('outOfStockAtCapture'):
         note += ' · Sold out when checked'
+        availability = '<small class="sold-out" title="Sold out when checked">Sold out</small>'
     size = item.get('size', '')
     return (
         f'<td class="price" data-size="{escape(size)}">'
         f'<a href="{escape(link)}" target="_blank" rel="noopener" title="{escape(hint)}" '
         f'aria-label="{label} {escape(price)}, {escape(cafes[cafe])}">{price}</a>'
-        f'<small class="price-source">{escape(note)}</small>'
+        f'{availability}<small class="price-source">{escape(note)}</small>'
         + (f'<small class="options">{details}</small>' if details else '')
         + '</td>'
     )
@@ -108,19 +111,31 @@ def row(key):
     delta = None
     markup_attr = ''
     diff = "—"
+    # A size match is a stricter filter than having two listed prices.
     if shop and shop['sizeMatched']:
         assert shop['sourceId'] != 'philz-storefront'
         assert dd_size and dd_size == shop_size and channel == 'online', key
-        delta = round(dd_price - shop_price, 2)
+        markup_attr = ' data-size-matched'
+    if dash and shop:
+        assert shop['doorDashPrice'] == dd_price, key
+        direct_cents = round(shop_price * 100)
+        difference_cents = round(dd_price * 100) - direct_cents
+        delta = difference_cents / 100
         sign = '+' if delta > 0 else '−' if delta < 0 else ''
         amount = sign + money(abs(delta))
         diff = f'<span class="amount">{amount}</span>'
-        if shop_price > 0:
+        if direct_cents > 0:
             # Sort by the full percentage, rounding only the visible label.
-            markup = 100 * delta / shop_price
-            markup_attr = f' data-markup="{markup}"'
+            markup = 100 * difference_cents / direct_cents
+            markup_attr += f' data-markup="{markup}"'
             percent = f'{sign}{abs(markup):.1f}%'
-            diff = (f'<span class="markup" title="DoorDash pickup vs. direct for {escape(dd_size)}">'
+            hint = f'DoorDash pickup vs. direct for {dd_size}.'
+            if not shop['sizeMatched']:
+                percent += '<sup aria-hidden="true">*</sup><span class="sr-only"> estimated</span>'
+                hint = 'Estimated from the listed prices. Matching sizes could not be verified.'
+                if shop['sourceId'] == 'philz-storefront':
+                    hint = 'Both menus use DoorDash. This compares online prices only.'
+            diff = (f'<span class="markup" title="{escape(hint)}">'
                     f'{diff} <span class="delta">{percent}</span></span>')
     return (
         f'<tr data-cafe="{cafe}" data-kind="{main["kind"]}" data-source="{channel}" '

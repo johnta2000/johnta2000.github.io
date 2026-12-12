@@ -2480,24 +2480,110 @@
           "basePrice": 7.83,
           "startingPrice": false,
           "kind": "drinks"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B1. Combination Banh Mi(Dac Biet)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B2. Grilled Pork Banh Mi(Heo)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B3. Chicken Banh Mi (BM Gà)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B4. Grilled Beef Banh Mi(BM Bò)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B5. Vegan Ham Banh Mi(Ham Chay)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B6. Lemongrass Tofu Banh Mi(BM Đậu Hũ)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B7. Pork Loaf & Pate Banh Mi(Pate Chả Lụa)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B8. Meatball Banh Mi(Xíu Mại)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "B9. Meatball & Egg Banh Mi(Xiu Mại Trứng)",
+          "displayPrice": "$14.10",
+          "basePrice": 14.1,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Vietnamese Sandwiches (Banh Mi)",
+          "name": "BBQ Pork Banh Mi (Char Siu)",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Snack",
+          "name": "Popcorn Chicken",
+          "displayPrice": "$11.44",
+          "basePrice": 11.44,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Snack",
+          "name": "Pandan Waffle",
+          "displayPrice": "$6.80",
+          "basePrice": 6.8,
+          "startingPrice": false,
+          "kind": "food"
         }
       ],
-      "capturedDate": "2026-12-11",
+      "capturedDate": "2026-12-12",
       "notListed": [
         "Apple Matcha Cloud",
-        "B1. Combination Banh Mi(Dac Biet)",
-        "B2. Grilled Pork Banh Mi(Heo)",
-        "B3. Chicken Banh Mi (BM Gà)",
-        "B4. Grilled Beef Banh Mi(BM Bò)",
-        "B5. Vegan Ham Banh Mi(Ham Chay)",
-        "B6. Lemongrass Tofu Banh Mi(BM Đậu Hũ)",
-        "B7. Pork Loaf & Pate Banh Mi(Pate Chả Lụa)",
-        "B8. Meatball Banh Mi(Xíu Mại)",
-        "B9. Meatball & Egg Banh Mi(Xiu Mại Trứng)",
-        "BBQ Pork Banh Mi (Char Siu)",
-        "Pandan Waffle",
-        "Popcorn Chicken"
-      ]
+        "Blueberry Matcha Latte"
+      ],
+      "notes": "The daytime pickup menu showed sandwiches and snacks. Available categories can change during the day."
     },
     {
       "id": "heyma",

@@ -108,6 +108,7 @@ kbd { top:50%; transform:translateY(-50%); right:13px; width:23px; height:23px; 
 #sources-toggle[aria-expanded=true], #reset, #empty a { color:var(--accent) }
 #reset:hover, #empty a:hover, .downloads a:hover { text-decoration:underline }
 .compare-options { gap:14px; margin:-6px 0 12px; color:var(--muted); font-size:13px }
+#estimate-note { margin:-5px 0 10px; color:var(--muted); font-size:12px; text-align:right }
 .markup-sort { margin-left:auto; display:flex; align-items:center; white-space:nowrap; gap:3px }
 .markup-sort a { display:grid; place-items:center; position:relative; width:44px; height:44px; color:var(--ink); font-size:15px; font-weight:600 }
 .markup-sort a::before { content:""; position:absolute; inset:5px 1px; z-index:-1; background:var(--card); border:1px solid var(--line); border-radius:8px }
@@ -141,6 +142,7 @@ th.price a { justify-content:flex-end }
 th.price:not(.difference) .icon:first-child, .brand { width:16px; height:16px; margin-right:7px }
 .brand { width:19px }
 .difference { width:15% }
+.markup-unit { margin-left:.25em }
 .expander { width:50px; text-align:center; padding:0 11px 0 4px }
 .expander svg { vertical-align:middle; color:#918477; transition:transform .16s }
 tbody tr[data-item] { cursor:pointer }
@@ -177,10 +179,14 @@ td.missing, td.difference, td.size-col.missing { color:#b8aea2; font-weight:400 
 .markup { display:inline-flex; align-items:center; gap:8px; vertical-align:middle }
 .amount { color:#5b4f46; font-size:13px; font-weight:500 }
 .delta { color:var(--accent); font-size:13px; font-weight:600; background:#fceadd; padding:4px 6px; border-radius:6px }
+.delta sup { line-height:0; font-size:.8em; margin-left:1px }
+[data-markup="0.0"] .delta { color:#60584f; background:#f1eee8 }
+[data-markup^="-"] .delta { color:#206144; background:#e2f2ea }
 @media (min-width:981px) {
   .delta { min-width:4.6em; text-align:center }
 }
-.price-source, td.price .options { display:none }
+.sold-out { display:block; margin:-9px 0 7px; font-size:10px; color:var(--muted); font-weight:500 }
+.price-source, td.price .options, .show-sources .sold-out { display:none }
 .show-sources td.price { vertical-align:top; padding-top:4px }
 .show-sources td.missing, .show-sources td.difference { vertical-align:middle; padding-top:0 }
 .show-sources .price-source { display:block; color:var(--muted); font-size:12px; line-height:1.25; margin:-8px 0 10px; white-space:normal; font-weight:400 }
@@ -252,7 +258,6 @@ td.missing, td.difference, td.size-col.missing { color:#b8aea2; font-weight:400 
   #source-notes nav { grid-template-columns:repeat(2,1fr) }
 }
 @media (max-width:830px) {
-  .compare-options>span { display:none }
   :root { --bar:122px }
   .toolbar { grid-template-columns:1fr 1fr auto; padding:12px 0; gap:8px }
   #search-form { grid-column:1/-1 }
@@ -293,6 +298,7 @@ td.missing, td.difference, td.size-col.missing { color:#b8aea2; font-weight:400 
   #sources-toggle { margin-left:auto; gap:5px }
   .totals { display:inline }
   .compare-options { border-top:1px solid var(--line); padding:5px 0 8px; margin:0; gap:12px }
+  #estimate-note { margin:0 0 8px; font-size:11px }
   .compare-options span { font-size:12px }
   .compare-options label { font-size:13px; white-space:nowrap }
   thead { top:0 }

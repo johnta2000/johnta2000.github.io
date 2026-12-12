@@ -109,6 +109,10 @@
     detail.querySelector('.branch-name').textContent = cafe;
     detail.querySelector('.address').textContent = branches.get(cafe);
     detail.querySelector('.category').textContent = row.dataset.category;
+    const markup = row.querySelector('.markup');
+    if (markup && !row.hasAttribute('data-size-matched')) {
+      line(detail.querySelector('section'), markup.title, 'context');
+    }
     const channels = detail.querySelectorAll('.channel');
     row.querySelectorAll('td.price:not(.difference)').forEach((cell, index) => {
       const panel = channels[index];
@@ -169,7 +173,7 @@
     sources.setAttribute('aria-expanded',String(s.sources));
 
     sortRows(s);
-    let count = 0, candidates = 0, pairs = 0;
+    let count = 0, candidates = 0, pairs = 0, estimates = 0;
     const filtered = url({...s,item:''});
     for (const row of rows) {
       const d = row.dataset;
@@ -181,13 +185,20 @@
         candidates++;
         if (hasBoth) pairs++;
       }
-      row.hidden = !eligible || (s.compared && !hasBoth) || (s.matched && d.diff === '');
+      const sizeMatched = row.hasAttribute('data-size-matched');
+      row.hidden = !eligible || (s.compared && !hasBoth) || (s.matched && !sizeMatched);
       if (row.hidden) continue;
+      if (d.markup && !sizeMatched) estimates++;
       count++;
       const selected = d.item === s.item;
       row.querySelector('.item-link').href = selected ? filtered : filtered + (filtered.includes('?') ? '&' : '?') + 'item=' + d.item;
       if (selected) showItem(row);
     }
+    const note = $('#estimate-note');
+    note.hidden = !estimates;
+    note.textContent = s.cafe === 'philz'
+      ? '* Both online menus use DoorDash.'
+      : '* Estimated from listed prices. Sizes may differ.';
     const total = document.createElement('span');
     total.className = 'totals';
     total.textContent = ' · ' + pairs + ' with both prices';
@@ -223,7 +234,9 @@
       const active = markup ? sortingMarkup : s.sort === a.dataset.sort;
       const sort = active ? s.sort : a.dataset.sort;
       if (markup) {
+        a.querySelector('.markup-unit').textContent = sort === 'diff' ? '$' : '%';
         a.setAttribute('aria-label', sort === 'diff' ? 'DoorDash markup in dollars' : 'DoorDash markup as a percentage');
+        a.title = sort === 'diff' ? 'Sort by dollar difference' : 'Sort by percentage difference';
       }
       a.closest('th').setAttribute('aria-sort',active ? s.dir === 'asc' ? 'ascending' : 'descending' : 'none');
       a.querySelector('.sorting use').setAttribute('href',active ? '#asc' : '#sort');
