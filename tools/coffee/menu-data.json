@@ -1,5 +1,5 @@
 {
-  "capturedDate": "2026-10-31",
+  "capturedDate": "2026-12-11",
   "mode": "pickup",
   "currency": "USD",
   "menus": [
@@ -7,11 +7,7 @@
       "id": "delah",
       "name": "Delah Coffee",
       "address": "370 4th Street",
-      "url": "https://www.doordash.com/store/delah-coffee-san-francisco-30864993/",
-      "unpriced": [
-        "Milk Cakes",
-        "Bee bites"
-      ],
+      "url": "https://www.doordash.com/store/delah-coffee-san-francisco-30864993/?pickup=true",
       "items": [
         {
           "category": "Chillers",
@@ -287,6 +283,25 @@
         },
         {
           "category": "Espresso",
+          "name": "iced Americano",
+          "displayPrice": "$4.77+",
+          "basePrice": 4.77,
+          "startingPrice": true,
+          "kind": "drinks",
+          "size": "16 oz",
+          "variants": [
+            {
+              "size": "16 oz",
+              "price": 4.77
+            },
+            {
+              "size": "20 oz",
+              "price": 4.82
+            }
+          ]
+        },
+        {
+          "category": "Espresso",
           "name": "iced Caramel Macchiato",
           "displayPrice": "$7.15",
           "basePrice": 7.15,
@@ -307,7 +322,22 @@
           "displayPrice": "$5.56+",
           "basePrice": 5.56,
           "startingPrice": true,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.56
+            },
+            {
+              "size": "16 oz",
+              "price": 6.3
+            },
+            {
+              "size": "20 oz",
+              "price": 6.83
+            }
+          ]
         },
         {
           "category": "Espresso",
@@ -487,6 +517,54 @@
         },
         {
           "category": "Pastries",
+          "name": "Bee bites",
+          "displayPrice": "$7.36+",
+          "basePrice": 7.36,
+          "startingPrice": true,
+          "kind": "food",
+          "options": [
+            {
+              "name": "Classic Cheese",
+              "price": 7.36
+            },
+            {
+              "name": "Zataar",
+              "price": 7.68
+            }
+          ]
+        },
+        {
+          "category": "Pastries",
+          "name": "Milk Cakes",
+          "displayPrice": "$7.15+",
+          "basePrice": 7.15,
+          "startingPrice": true,
+          "kind": "food",
+          "options": [
+            {
+              "name": "Pistachio",
+              "price": 7.15
+            },
+            {
+              "name": "Rose",
+              "price": 7.15
+            },
+            {
+              "name": "Saffron",
+              "price": 7.15
+            },
+            {
+              "name": "Caramel",
+              "price": 7.15
+            },
+            {
+              "name": "Lotus",
+              "price": 7.15
+            }
+          ]
+        },
+        {
+          "category": "Pastries",
           "name": "Savory/Pies",
           "displayPrice": "$5.77+",
           "basePrice": 5.77,
@@ -539,7 +617,22 @@
           "displayPrice": "$5.24+",
           "basePrice": 5.24,
           "startingPrice": true,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.24
+            },
+            {
+              "size": "16 oz",
+              "price": 6.3
+            },
+            {
+              "size": "96 oz",
+              "price": 39.16
+            }
+          ]
         },
         {
           "category": "Tea",
@@ -574,67 +667,63 @@
           "kind": "drinks"
         }
       ],
-      "capturedDate": "2026-10-31"
+      "capturedDate": "2026-12-11"
     },
     {
       "id": "sightglass",
       "name": "Sightglass Coffee",
       "address": "270 7th Street",
-      "url": "https://www.doordash.com/store/sightglass-san-francisco-25557305/",
+      "url": "https://www.doordash.com/store/sightglass-san-francisco-25557305/?pickup=true",
       "items": [
         {
           "category": "Coffee",
           "name": "COFFEE TRAVELER",
           "displayPrice": "$55.00",
-          "basePrice": 55,
+          "basePrice": 55.0,
           "startingPrice": false,
           "kind": "pantry"
         },
         {
           "category": "Coffee",
           "name": "POUR OVER",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
+          "displayPrice": "$8.25",
+          "basePrice": 8.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Coffee",
           "name": "QUICK CUP DRIP",
-          "displayPrice": "$5.75",
-          "basePrice": 5.75,
+          "displayPrice": "$6.25",
+          "basePrice": 6.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Cold Coffee",
           "name": "TOKETEE COLD COFFEE",
-          "displayPrice": "$6.75",
-          "basePrice": 6.75,
+          "displayPrice": "$7.25",
+          "basePrice": 7.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Cold Coffee",
           "name": "VANILLA ICED COLD COFFEE",
-          "displayPrice": "$7.25",
-          "basePrice": 7.25,
+          "displayPrice": "$7.75",
+          "basePrice": 7.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Cookies & Scones",
           "name": "BLUEBERRY SCONE",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Cookies & Scones",
-          "name": "BROWN BUTTER CHOCOLATE CHIP COOKIE",
-          "displayPrice": "$5.50",
-          "basePrice": 5.5,
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
           "kind": "food"
         },
@@ -642,133 +731,138 @@
           "category": "Cookies & Scones",
           "name": "JANE X SIGHTGLASS CHOCOLATE ESPRESSO SHORTBREAD",
           "displayPrice": "$19.00",
-          "basePrice": 19,
+          "basePrice": 19.0,
           "startingPrice": false,
           "kind": "food"
         },
         {
           "category": "Espresso Beverages",
           "name": "AMERICANO",
-          "displayPrice": "$5.75",
-          "basePrice": 5.75,
+          "displayPrice": "$6.50",
+          "basePrice": 6.5,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "8 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "CAPPUCCINO",
-          "displayPrice": "$7.25",
-          "basePrice": 7.25,
+          "displayPrice": "$7.75",
+          "basePrice": 7.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "8 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "CORTADO",
-          "displayPrice": "$6.50",
-          "basePrice": 6.5,
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "6 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "ESPRESSO",
-          "displayPrice": "$5.50",
-          "basePrice": 5.5,
+          "displayPrice": "$6.00",
+          "basePrice": 6.0,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "2 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "FLAT WHITE",
-          "displayPrice": "$7.25",
-          "basePrice": 7.25,
+          "displayPrice": "$7.75",
+          "basePrice": 7.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "8 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "ICED AMERICANO",
-          "displayPrice": "$5.75",
-          "basePrice": 5.75,
+          "displayPrice": "$6.25",
+          "basePrice": 6.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "ICED LATTE",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
+          "displayPrice": "$8.25",
+          "basePrice": 8.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "ICED MOCHA",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "ICED VANILLA PASTE LATTE",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "LATTE",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
+          "displayPrice": "$8.25",
+          "basePrice": 8.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "MACCHIATO",
-          "displayPrice": "$6.00",
-          "basePrice": 6,
+          "displayPrice": "$6.50",
+          "basePrice": 6.5,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "4 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "MOCHA",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Espresso Beverages",
           "name": "VANILLA PASTE LATTE",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "George's Donuts",
           "name": "GEORGE'S CLASSIC CHOCOLATE",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
           "kind": "food"
         },
         {
           "category": "George's Donuts",
           "name": "GEORGE'S CLASSIC GLAZED",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "George's Donuts",
-          "name": "GEORGE'S CRULLER VANILLA BEAN",
           "displayPrice": "$7.50",
           "basePrice": 7.5,
           "startingPrice": false,
@@ -796,7 +890,8 @@
           "displayPrice": "$5.25",
           "basePrice": 5.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Grab & Go",
@@ -804,7 +899,8 @@
           "displayPrice": "$5.75",
           "basePrice": 5.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "22 oz"
         },
         {
           "category": "Grab & Go",
@@ -812,83 +908,28 @@
           "displayPrice": "$4.25",
           "basePrice": 4.25,
           "startingPrice": false,
-          "kind": "drinks"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "BUTTER CROISSANT",
-          "displayPrice": "$6.00",
-          "basePrice": 6,
-          "startingPrice": false,
-          "kind": "food"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Laminated Pastries",
           "name": "CHOCOLATE CROISSANT",
-          "displayPrice": "$6.75",
-          "basePrice": 6.75,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "CHOCOLATE HAZELNUT CROISSANT",
-          "displayPrice": "$7.50",
-          "basePrice": 7.5,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "CURRY POTATO BOUREKA PUFF",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "EVERYTHING CROISSANT",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
+          "displayPrice": "$7.25",
+          "basePrice": 7.25,
           "startingPrice": false,
           "kind": "food"
         },
         {
           "category": "Laminated Pastries",
           "name": "HAM & GRUYERE CROISSANT",
-          "displayPrice": "$8.00",
-          "basePrice": 8,
+          "displayPrice": "$8.50",
+          "basePrice": 8.5,
           "startingPrice": false,
           "kind": "food"
         },
         {
           "category": "Laminated Pastries",
           "name": "MORNING BUN",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "MUSHROOM TART",
-          "displayPrice": "$7.75",
-          "basePrice": 7.75,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "PISTACHIO BLACKBERRY CROISSANT",
-          "displayPrice": "$7.50",
-          "basePrice": 7.5,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Laminated Pastries",
-          "name": "UBE CROISSANT",
           "displayPrice": "$7.50",
           "basePrice": 7.5,
           "startingPrice": false,
@@ -897,82 +938,74 @@
         {
           "category": "Loose Leaf Tea",
           "name": "GREEN TEA - HOT",
-          "displayPrice": "$6.25",
-          "basePrice": 6.25,
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Loose Leaf Tea",
           "name": "MEADOW BOTANICAL - ICED",
-          "displayPrice": "$6.25",
-          "basePrice": 6.25,
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Loose Leaf Tea",
           "name": "MEADOW BOTANICAL TEA - HOT",
-          "displayPrice": "$6.25",
-          "basePrice": 6.25,
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Loose Leaf Tea",
           "name": "RED TEA - HOT",
-          "displayPrice": "$6.25",
-          "basePrice": 6.25,
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
           "startingPrice": false,
-          "kind": "drinks"
-        },
-        {
-          "category": "Loose Leaf Tea",
-          "name": "RED TEA - ICED",
-          "displayPrice": "$6.25",
-          "basePrice": 6.25,
-          "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Masala Chai",
           "name": "ICED MASALA CHAI LATTE",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Masala Chai",
           "name": "MASALA CHAI LATTE",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
-        },
-        {
-          "category": "Matcha",
-          "name": "Coconut Matcha Cloud",
-          "displayPrice": "$9.00",
-          "basePrice": 9,
-          "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Matcha",
           "name": "ICED MATCHA",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Matcha",
           "name": "MATCHA",
-          "displayPrice": "$8.25",
-          "basePrice": 8.25,
+          "displayPrice": "$8.75",
+          "basePrice": 8.75,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Matcha",
@@ -985,82 +1018,53 @@
         {
           "category": "Muffins & Danishes",
           "name": "ALMOND FINANCIER",
-          "displayPrice": "$6.00",
-          "basePrice": 6,
+          "displayPrice": "$6.50",
+          "basePrice": 6.5,
           "startingPrice": false,
           "kind": "food"
         },
         {
           "category": "Muffins & Danishes",
           "name": "BLUEBERRY MUFFIN",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
           "kind": "food"
         },
         {
-          "category": "Muffins & Danishes",
-          "name": "GF CARROT BANANA MUFFIN",
-          "displayPrice": "$7.25",
-          "basePrice": 7.25,
+          "category": "Tea & Other Beverages",
+          "name": "CHOCOLATE MILK",
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Prepared Foods",
-          "name": "GEORGE'S BACON BREAKFAST SANDWICH",
-          "displayPrice": "$12.99",
-          "basePrice": 12.99,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Prepared Foods",
-          "name": "GEORGE'S CHICKEN PANINI",
-          "displayPrice": "$15.99",
-          "basePrice": 15.99,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Prepared Foods",
-          "name": "GEORGE'S SAUSAGE BREAKFAST BURRITO",
-          "displayPrice": "$12.99",
-          "basePrice": 12.99,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Prepared Foods",
-          "name": "GEORGE'S VEGGIE BREAKFAST BURRITO",
-          "displayPrice": "$12.99",
-          "basePrice": 12.99,
-          "startingPrice": false,
-          "kind": "food"
+          "kind": "drinks"
         },
         {
           "category": "Tea & Other Beverages",
           "name": "COLD MILK",
-          "displayPrice": "$5.50",
-          "basePrice": 5.5,
+          "displayPrice": "$6.00",
+          "basePrice": 6.0,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Tea & Other Beverages",
           "name": "HOT CHOCOLATE",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Tea & Other Beverages",
           "name": "SPARKLING CASCARA SHRUB",
-          "displayPrice": "$7.00",
-          "basePrice": 7,
+          "displayPrice": "$7.50",
+          "basePrice": 7.5,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "12 oz"
         },
         {
           "category": "Tea & Other Beverages",
@@ -1068,91 +1072,124 @@
           "displayPrice": "$3.50",
           "basePrice": 3.5,
           "startingPrice": false,
-          "kind": "drinks"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "AUTUMNAL EQUINOX, 12 OZ",
-          "displayPrice": "$26.00",
-          "basePrice": 26,
-          "startingPrice": false,
-          "kind": "pantry"
+          "kind": "drinks",
+          "size": "10 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "BANNER DARK, 12OZ BAG",
-          "displayPrice": "$23.00",
-          "basePrice": 23,
+          "displayPrice": "$24.00",
+          "basePrice": 24.0,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "BLUEBOON BLEND, 12OZ BAG",
-          "displayPrice": "$22.00",
-          "basePrice": 22,
+          "displayPrice": "$23.00",
+          "basePrice": 23.0,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "COLOMBIA, FINCA ALCATRAZ, CATURRA 120Z BAG",
-          "displayPrice": "$29.00",
-          "basePrice": 29,
+          "displayPrice": "$30.00",
+          "basePrice": 30.0,
           "startingPrice": false,
           "kind": "pantry"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "COLOMBIA, FINCA ALCATRAZ, PINK BOURBON 120Z BAG",
-          "displayPrice": "$29.00",
-          "basePrice": 29,
+          "displayPrice": "$30.00",
+          "basePrice": 30.0,
           "startingPrice": false,
           "kind": "pantry"
         },
         {
           "category": "Whole Bean Coffee",
-          "name": "ETHIOPIA, TAGEL ALEMAYEHU, HAMBELA, 12 OZ BAG",
-          "displayPrice": "$28.50",
-          "basePrice": 28.5,
+          "name": "COLOMBIA, FINCA ALCATRAZ, PINK BOURBON NATURAL, 12OZ BAG",
+          "displayPrice": "$37.00",
+          "basePrice": 37.0,
+          "startingPrice": false,
+          "kind": "pantry",
+          "size": "12 oz"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "COSTA RICA, FINCA TERESA DON SABINO",
+          "displayPrice": "$32.00",
+          "basePrice": 32.0,
           "startingPrice": false,
           "kind": "pantry"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "ETHIOPIA, MUSA ABALULESA, 12 OZ BAG",
+          "displayPrice": "$30.50",
+          "basePrice": 30.5,
+          "startingPrice": false,
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "ETHIOPIA, WORKA CHELBESSA, YIRGACHEFFE, 12 OZ",
-          "displayPrice": "$29.00",
-          "basePrice": 29,
+          "displayPrice": "$30.00",
+          "basePrice": 30.0,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "GRIZZLY PEAK, REGENERATIVE ORGANIC, 12 OZ BAG",
-          "displayPrice": "$23.50",
-          "basePrice": 23.5,
+          "displayPrice": "$24.50",
+          "basePrice": 24.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "GUATEMALA, LA GUITARRA , 12 OZ BAG",
-          "displayPrice": "$29.50",
-          "basePrice": 29.5,
+          "displayPrice": "$32.00",
+          "basePrice": 32.0,
           "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "HONDURAS NUEVA ESPERANZA, 12OZ BAG",
-          "displayPrice": "$29.00",
-          "basePrice": 29,
-          "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
           "name": "HUNKY DORY DECAF BLEND, 12 OZ BAG",
+          "displayPrice": "$25.50",
+          "basePrice": 25.5,
+          "startingPrice": false,
+          "kind": "pantry",
+          "size": "12 oz"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "KENYA, FLORENCE & JESSICA MARIGI AB, KIAMBU",
+          "displayPrice": "$30.50",
+          "basePrice": 30.5,
+          "startingPrice": false,
+          "kind": "pantry"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "MEXICO, SILVIA HERRERA GESHA NATURAL",
+          "displayPrice": "$47.00",
+          "basePrice": 47.0,
+          "startingPrice": false,
+          "kind": "pantry"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "MICRODOSE BLEND, 12 0Z BAG",
           "displayPrice": "$24.50",
           "basePrice": 24.5,
           "startingPrice": false,
@@ -1160,62 +1197,57 @@
         },
         {
           "category": "Whole Bean Coffee",
-          "name": "KENYA, FLORENCE & JESSICA MARIGI AB, KIAMBU",
-          "displayPrice": "$29.50",
-          "basePrice": 29.5,
-          "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "KENYA, KIANGOI AA, KIRINYAGA",
-          "displayPrice": "$29.50",
-          "basePrice": 29.5,
-          "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "MEXICO, RANCHO LA PERLA, ANTONIA FUENTES",
-          "displayPrice": "$29.50",
-          "basePrice": 29.5,
-          "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "MEXICO, SILVIA HERRERA GESHA NATURAL",
-          "displayPrice": "$46.00",
-          "basePrice": 46,
-          "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
-          "name": "MICRODOSE BLEND, 12 0Z BAG",
-          "displayPrice": "$23.50",
-          "basePrice": 23.5,
-          "startingPrice": false,
-          "kind": "pantry"
-        },
-        {
-          "category": "Whole Bean Coffee",
           "name": "OWLS HOWL ESPRESSO BLEND, 12 OZ BAG",
-          "displayPrice": "$22.00",
-          "basePrice": 22,
+          "displayPrice": "$23.00",
+          "basePrice": 23.0,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
         },
         {
           "category": "Whole Bean Coffee",
-          "name": "WOMEN OF COFFEE, 10.9OZ BAG",
-          "displayPrice": "$26.00",
-          "basePrice": 26,
+          "name": "SENALDA ESPRESSO BLEND, 12OZ BAG",
+          "displayPrice": "$23.00",
+          "basePrice": 23.0,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "12 oz"
+        },
+        {
+          "category": "Whole Bean Coffee",
+          "name": "WINTER SOLSTICE 12OZ BAG",
+          "displayPrice": "$27.00",
+          "basePrice": 27.0,
+          "startingPrice": false,
+          "kind": "pantry",
+          "size": "12 oz"
         }
       ],
-      "capturedDate": "2026-10-31"
+      "capturedDate": "2026-12-11",
+      "notListed": [
+        "AUTUMNAL EQUINOX, 12 OZ",
+        "BROWN BUTTER CHOCOLATE CHIP COOKIE",
+        "BUTTER CROISSANT",
+        "CHOCOLATE HAZELNUT CROISSANT",
+        "Coconut Matcha Cloud",
+        "CURRY POTATO BOUREKA PUFF",
+        "ETHIOPIA, TAGEL ALEMAYEHU, HAMBELA, 12 OZ BAG",
+        "EVERYTHING CROISSANT",
+        "GEORGE'S BACON BREAKFAST SANDWICH",
+        "GEORGE'S CHICKEN PANINI",
+        "GEORGE'S CRULLER VANILLA BEAN",
+        "GEORGE'S SAUSAGE BREAKFAST BURRITO",
+        "GEORGE'S VEGGIE BREAKFAST BURRITO",
+        "GF CARROT BANANA MUFFIN",
+        "HONDURAS NUEVA ESPERANZA, 12OZ BAG",
+        "KENYA, KIANGOI AA, KIRINYAGA",
+        "MEXICO, RANCHO LA PERLA, ANTONIA FUENTES",
+        "MUSHROOM TART",
+        "PISTACHIO BLACKBERRY CROISSANT",
+        "RED TEA - ICED",
+        "UBE CROISSANT",
+        "WOMEN OF COFFEE, 10.9OZ BAG"
+      ]
     },
     {
       "id": "philz",
@@ -1223,6 +1255,22 @@
       "address": "1775 17th Street",
       "url": "https://www.doordash.com/store/philz-coffee-san-francisco-55374/?pickup=true",
       "items": [
+        {
+          "category": "Bakery Treats",
+          "name": "Chocolate Peppermint Cookie",
+          "displayPrice": "$4.15",
+          "basePrice": 4.15,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bakery Treats",
+          "name": "Dulce de Leche Kouign Amann",
+          "displayPrice": "$6.30",
+          "basePrice": 6.3,
+          "startingPrice": false,
+          "kind": "food"
+        },
         {
           "category": "Bakery Treats",
           "name": "Everything Bagel",
@@ -1241,9 +1289,25 @@
         },
         {
           "category": "Bakery Treats",
+          "name": "Mini Banana Loaf",
+          "displayPrice": "$4.75",
+          "basePrice": 4.75,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bakery Treats",
           "name": "Plain Bagel",
           "displayPrice": "$3.95",
           "basePrice": 3.95,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bakery Treats",
+          "name": "Pumpkin Bread Slice (V)",
+          "displayPrice": "$4.75",
+          "basePrice": 4.75,
           "startingPrice": false,
           "kind": "food"
         },
@@ -1253,7 +1317,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Dark Blend",
@@ -1261,7 +1326,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Dark Blend",
@@ -1269,7 +1335,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Dark Blend",
@@ -1277,7 +1344,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Decaf",
@@ -1285,7 +1353,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Lighter Blend",
@@ -1293,7 +1362,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Lighter Blend",
@@ -1301,7 +1371,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Lighter Blend",
@@ -1309,7 +1380,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Medium Blend",
@@ -1317,7 +1389,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Medium Blend",
@@ -1325,7 +1398,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Medium Blend",
@@ -1333,7 +1407,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Medium Blend",
@@ -1341,7 +1416,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Beans 1 LB Bag - Medium Blend",
@@ -1349,7 +1425,8 @@
           "displayPrice": "$22.50",
           "basePrice": 22.5,
           "startingPrice": false,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "1 lb"
         },
         {
           "category": "Coffee Carriers",
@@ -1357,7 +1434,8 @@
           "displayPrice": "$34.95+",
           "basePrice": 34.95,
           "startingPrice": true,
-          "kind": "pantry"
+          "kind": "pantry",
+          "size": "96 oz"
         },
         {
           "category": "Cold Brew Bottles",
@@ -1365,7 +1443,8 @@
           "displayPrice": "$14.25",
           "basePrice": 14.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "32 oz"
         },
         {
           "category": "Cold Brew Bottles",
@@ -1373,7 +1452,8 @@
           "displayPrice": "$14.25",
           "basePrice": 14.25,
           "startingPrice": false,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "32 oz"
         },
         {
           "category": "Featured Creations",
@@ -1413,7 +1493,22 @@
           "displayPrice": "$5.99+",
           "basePrice": 5.99,
           "startingPrice": true,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.99
+            },
+            {
+              "size": "Medium",
+              "price": 6.89
+            },
+            {
+              "size": "Large",
+              "price": 7.19
+            }
+          ]
         },
         {
           "category": "Featured Creations",
@@ -1422,6 +1517,7 @@
           "basePrice": 5.99,
           "startingPrice": true,
           "kind": "drinks",
+          "size": "Small",
           "variants": [
             {
               "size": "Small",
@@ -1468,6 +1564,7 @@
           "basePrice": 5.99,
           "startingPrice": true,
           "kind": "drinks",
+          "size": "Small",
           "variants": [
             {
               "size": "Small",
@@ -1489,7 +1586,22 @@
           "displayPrice": "$5.99+",
           "basePrice": 5.99,
           "startingPrice": true,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.99
+            },
+            {
+              "size": "Medium",
+              "price": 6.89
+            },
+            {
+              "size": "Large",
+              "price": 7.19
+            }
+          ]
         },
         {
           "category": "Featured Creations",
@@ -1497,7 +1609,22 @@
           "displayPrice": "$5.99+",
           "basePrice": 5.99,
           "startingPrice": true,
-          "kind": "drinks"
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.99
+            },
+            {
+              "size": "Medium",
+              "price": 6.89
+            },
+            {
+              "size": "Large",
+              "price": 7.19
+            }
+          ]
         },
         {
           "category": "Hot Breakfast",
@@ -1510,6 +1637,22 @@
         {
           "category": "Hot Breakfast",
           "name": "Bacon Burrito",
+          "displayPrice": "$7.15",
+          "basePrice": 7.15,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Hot Breakfast",
+          "name": "Focaccia Club",
+          "displayPrice": "$7.95",
+          "basePrice": 7.95,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Hot Breakfast",
+          "name": "Green Chile Burrito",
           "displayPrice": "$7.15",
           "basePrice": 7.15,
           "startingPrice": false,
@@ -1844,17 +1987,11 @@
           "kind": "drinks"
         }
       ],
-      "capturedDate": "2026-11-18",
+      "capturedDate": "2026-12-11",
       "notListed": [
         "Bacon Onion Pretzel Croissant",
         "Blueberry Muffin",
-        "Chocolate Peppermint Cookie",
-        "Dulce de Leche Kouign Amann",
-        "Focaccia Club",
-        "Green Chile Burrito",
         "Mexican Hot Chocolate Croissant",
-        "Mini Banana Loaf",
-        "Pumpkin Bread Slice (V)",
         "Twice Baked Almond Croissant"
       ]
     },
@@ -1862,8 +1999,32 @@
       "id": "binge",
       "name": "Binge Coffee House",
       "address": "530 Valencia Street",
-      "url": "https://www.doordash.com/store/binge-coffee-house-san-francisco-46435951/",
+      "url": "https://www.doordash.com/store/binge-coffee-house-san-francisco-46435951/?pickup=true",
       "items": [
+        {
+          "category": "Binge Birthday Club 🎂",
+          "name": "Birthday Cake Coffee",
+          "displayPrice": "$7.99",
+          "basePrice": 7.99,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Binge Birthday Club 🎂",
+          "name": "Birthday Cake Hojicha",
+          "displayPrice": "$7.99",
+          "basePrice": 7.99,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Binge Birthday Club 🎂",
+          "name": "Birthday Cake Matcha",
+          "displayPrice": "$8.20",
+          "basePrice": 8.2,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
         {
           "category": "Caffeine Free",
           "name": "Cloudy Mango",
@@ -1955,8 +2116,8 @@
         {
           "category": "Ceremonial Matcha",
           "name": "Matcha Latte",
-          "displayPrice": "$7.05",
-          "basePrice": 7.05,
+          "displayPrice": "$7.16",
+          "basePrice": 7.16,
           "startingPrice": false,
           "kind": "drinks"
         },
@@ -2027,8 +2188,8 @@
         {
           "category": "Classic Phin Drip",
           "name": "Binge House Coffee",
-          "displayPrice": "$6.80",
-          "basePrice": 6.8,
+          "displayPrice": "$7.05",
+          "basePrice": 7.05,
           "startingPrice": false,
           "kind": "drinks"
         },
@@ -2043,8 +2204,8 @@
         {
           "category": "Classic Phin Drip",
           "name": "Egg Coffee",
-          "displayPrice": "$7.26",
-          "basePrice": 7.26,
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
           "startingPrice": false,
           "kind": "drinks"
         },
@@ -2058,17 +2219,17 @@
         },
         {
           "category": "Fall at Binge",
-          "name": "Apple Matcha Cloud",
-          "displayPrice": "$7.83",
-          "basePrice": 7.83,
+          "name": "Apple Pie Matcha",
+          "displayPrice": "$8.09",
+          "basePrice": 8.09,
           "startingPrice": false,
           "kind": "drinks"
         },
         {
           "category": "Fall at Binge",
-          "name": "Apple Pie Matcha",
-          "displayPrice": "$8.09",
-          "basePrice": 8.09,
+          "name": "Osmanthus Matcha Latte",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
           "startingPrice": false,
           "kind": "drinks"
         },
@@ -2121,6 +2282,14 @@
           "kind": "drinks"
         },
         {
+          "category": "Freshly Brewed Tea",
+          "name": "Rose Lychee Tea",
+          "displayPrice": "$6.80",
+          "basePrice": 6.8,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
           "category": "Hojicha",
           "name": "Hojicha Latte",
           "displayPrice": "$6.80",
@@ -2145,18 +2314,130 @@
           "kind": "drinks"
         },
         {
-          "category": "Signature Coffee",
-          "name": "Banana Coffee",
+          "category": "Hot Drink",
+          "name": "HOT Binge House Coffee",
+          "displayPrice": "$7.05",
+          "basePrice": 7.05,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Black Sesame Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Black Sesame Matcha",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT COOKIE BUTTER COFFEE",
+          "displayPrice": "$8.09",
+          "basePrice": 8.09,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Cookie Butter Matcha",
+          "displayPrice": "$8.30",
+          "basePrice": 8.3,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Earl grey Matcha",
           "displayPrice": "$7.58",
           "basePrice": 7.58,
           "startingPrice": false,
           "kind": "drinks"
         },
         {
+          "category": "Hot Drink",
+          "name": "HOT Egg Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Matcha Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Matcha Latte",
+          "displayPrice": "$7.16",
+          "basePrice": 7.16,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Osmanthus Matcha Latte",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Pumpkin Pie Coffee",
+          "displayPrice": "$7.99",
+          "basePrice": 7.99,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Pumpkin Pie Matcha",
+          "displayPrice": "$8.09",
+          "basePrice": 8.09,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Ube Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Drink",
+          "name": "HOT Ube Matcha Latte",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Signature Coffee",
+          "name": "Banana Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
           "category": "Signature Coffee",
           "name": "Black Sesame Coffee",
-          "displayPrice": "$7.58",
-          "basePrice": 7.58,
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
           "startingPrice": false,
           "kind": "drinks"
         },
@@ -2179,125 +2460,44 @@
         {
           "category": "Signature Coffee",
           "name": "Matcha Coffee",
-          "displayPrice": "$7.58",
-          "basePrice": 7.58,
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
           "startingPrice": false,
           "kind": "drinks"
         },
         {
           "category": "Signature Coffee",
           "name": "Pandan Coffee",
-          "displayPrice": "$7.26",
-          "basePrice": 7.26,
-          "startingPrice": false,
-          "kind": "drinks"
-        },
-        {
-          "category": "Signature Coffee",
-          "name": "Ube Coffee",
           "displayPrice": "$7.58",
           "basePrice": 7.58,
           "startingPrice": false,
           "kind": "drinks"
         },
         {
-          "category": "Snack",
-          "name": "Pandan Waffle",
-          "displayPrice": "$6.80",
-          "basePrice": 6.8,
+          "category": "Signature Coffee",
+          "name": "Ube Coffee",
+          "displayPrice": "$7.83",
+          "basePrice": 7.83,
           "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Snack",
-          "name": "Popcorn Chicken",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B1. Combination Banh Mi(Dac Biet)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B2. Grilled Pork Banh Mi(Heo)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B3. Chicken Banh Mi (BM Gà)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B4. Grilled Beef Banh Mi(BM Bò)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B5. Vegan Ham Banh Mi(Ham Chay)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B6. Lemongrass Tofu Banh Mi(BM Đậu Hũ)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B7. Pork Loaf & Pate Banh Mi(Pate Chả Lụa)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B8. Meatball Banh Mi(Xíu Mại)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "B9. Meatball & Egg Banh Mi(Xiu Mại Trứng)",
-          "displayPrice": "$14.10",
-          "basePrice": 14.1,
-          "startingPrice": false,
-          "kind": "food"
-        },
-        {
-          "category": "Vietnamese Sandwiches ( Banh Mi)",
-          "name": "BBQ Pork Banh Mi (Char Siu)",
-          "displayPrice": "$11.44",
-          "basePrice": 11.44,
-          "startingPrice": false,
-          "kind": "food"
+          "kind": "drinks"
         }
       ],
-      "capturedDate": "2026-10-31"
+      "capturedDate": "2026-12-11",
+      "notListed": [
+        "Apple Matcha Cloud",
+        "B1. Combination Banh Mi(Dac Biet)",
+        "B2. Grilled Pork Banh Mi(Heo)",
+        "B3. Chicken Banh Mi (BM Gà)",
+        "B4. Grilled Beef Banh Mi(BM Bò)",
+        "B5. Vegan Ham Banh Mi(Ham Chay)",
+        "B6. Lemongrass Tofu Banh Mi(BM Đậu Hũ)",
+        "B7. Pork Loaf & Pate Banh Mi(Pate Chả Lụa)",
+        "B8. Meatball Banh Mi(Xíu Mại)",
+        "B9. Meatball & Egg Banh Mi(Xiu Mại Trứng)",
+        "BBQ Pork Banh Mi (Char Siu)",
+        "Pandan Waffle",
+        "Popcorn Chicken"
+      ]
     }
   ],
   "unresolved": [
@@ -2312,5 +2512,5 @@
       "status": "Exact-branch DoorDash menu not confirmed; found listing is 1998 Polk Street"
     }
   ],
-  "priceNotes": "Public pickup base menu prices, before tax, fees, tips and customizations. Plus signs indicate starting prices. Availability and personal coupon eligibility require checkout verification. One-time snapshot, no automatic refresh."
+  "priceNotes": "DoorDash pickup menu prices before tax, fees, tips and customizations. A plus sign indicates a starting price. Some prices come from required size or flavor choices. Availability and personal offer eligibility require checkout verification. Items marked notListed were absent from this snapshot. No automatic refresh."
 }
