@@ -1,6 +1,24 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin />
+    <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin />
+    <script
+      defer
+      fetchpriority="high"
+      crossorigin="anonymous"
+      src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"
+      type="text/javascript"
+    ></script>
+    <script
+      defer
+      fetchpriority="high"
+      crossorigin="anonymous"
+      data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k"
+      src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
+      type="text/javascript"
+    ></script>
     <script
       defer
       src="/assets/js/analytics.js?v=20261019-1"
@@ -11,7 +29,6 @@
         window.location.replace("https://www.john-ta.com/tools/sleep/");
       }
     </script>
-    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#ffffff" />
@@ -25,10 +42,10 @@
     <link rel="stylesheet" href="./scorecard.css?v=20261211-full-2" />
     <link rel="stylesheet" href="./group-extras.css?v=20261211-full-2" />
     <link rel="stylesheet" href="./journal.css?v=20261211-full-2" />
-    <link rel="stylesheet" href="./connections.css?v=20261211-full-2" />
+    <link rel="stylesheet" href="./connections.css?v=20261212-open-1" />
 <style>.group-provider{display:inline-block;font-size:10px;font-weight:600;line-height:1.5;padding:1px 5px;border-radius:4px;background:#eef3f1;color:#52665e;white-space:nowrap;margin-left:5px}.group-member-name{flex-wrap:wrap}.sharing-category[hidden]{display:none}</style></head>
   <body>
-    <section data-auth-screen="sleep" id="accessGate" class="access-gate" aria-labelledby="gateTitle">
+    <section data-auth-screen="sleep" id="accessGate" data-opening class="access-gate" aria-labelledby="gateTitle">
       <div class="gate-card">
         <h1 id="gateTitle">
           <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
@@ -40,7 +57,7 @@
         <div class="gate-entry">
           <button id="reviewInviteButton" type="button" class="primary-button" hidden>Review invitation</button>
           <div id="clerkSignIn" data-clerk-mount class="clerk-sign-in" aria-live="polite"></div>
-          <p id="authStatus" class="auth-status" role="status">Loading secure sign-in…</p>
+          <p id="authStatus" class="auth-status" role="status">Opening Sleepington…</p>
           <button id="authSignOut" type="button" class="secondary-button auth-sign-out" hidden>Use a different email</button>
         </div>
         <div class="gate-links">
@@ -79,6 +96,7 @@
           ><a id="openPrivateWorkspace" href="./">Sign in to your data ↗</a>
         </div>
         <main id="mainContent" tabindex="-1">
+          <p id="viewLoading" role="status" hidden>Loading your data…</p>
           <div id="loadError" class="error-banner" role="alert" hidden>
             Could not load your data.
             <button type="button" id="retryLoad">Try again</button>
@@ -306,7 +324,7 @@
                   </div>
                   <div class="source-readout"><strong id="whoopScore">—</strong><span id="whoopStatus">No nights imported</span></div>
                   <div class="source-controls">
-                    <button id="whoopAction" class="primary-button" type="button">Connect WHOOP</button>
+                    <button id="whoopAction" class="primary-button" type="button" disabled>Checking WHOOP…</button>
                     <button id="whoopDisconnect" class="text-button" type="button" hidden>Disconnect</button>
                   </div>
                   <p id="whoopMessage" class="source-feedback" role="status"></p>
@@ -321,7 +339,7 @@
                       <p>Manually sync sleep scores, stages, overnight HRV, resting heart rate and workouts.</p>
                     </div>
                   </div>
-                  <div class="source-readout"><span id="garminStatus">Not connected</span></div>
+                  <div class="source-readout"><span id="garminStatus">Checking Garmin…</span></div>
                   <div class="source-controls">
                     <button id="garminSync" type="button" class="primary-button" hidden>Sync now</button>
                     <button id="garminDisconnect" type="button" class="text-button" hidden>Disconnect</button>
@@ -507,19 +525,6 @@
       </form>
     </dialog>
 
-    <script
-      defer
-      crossorigin="anonymous"
-      src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"
-      type="text/javascript"
-    ></script>
-    <script
-      defer
-      crossorigin="anonymous"
-      data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k"
-      src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
-      type="text/javascript"
-    ></script>
     <script defer src="/assets/js/searchable-select.js"></script>
     <dialog id="standingsDialog" class="group-dialog standings-dialog" aria-labelledby="standingsDialogTitle">
       <form id="standingsForm">
@@ -563,9 +568,9 @@
     <script defer src="./scorecard-model.js?v=20261211-full-2"></script>
     <script defer src="./scorecard.js?v=20261211-full-2"></script>
     <script defer src="./journal.js?v=20261211-full-2"></script>
-    <script defer src="./groups.js?v=20261211-full-3"></script>
-    <script defer src="./garmin.js?v=20261211-home-1"></script>
+    <script defer src="./groups.js?v=20261212-open-1"></script>
+    <script defer src="./garmin.js?v=20261212-open-1"></script>
     <script defer src="./mobile-filters.js?v=20261211-full-2"></script>
-    <script defer src="./app.js?v=20261211-full-2"></script>
+    <script defer src="./app.js?v=20261212-open-1"></script>
   </body>
 </html>

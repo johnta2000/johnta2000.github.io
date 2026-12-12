@@ -16,6 +16,11 @@ function load() {
     style: { setProperty() {} },
     classList: { add() {}, remove() {}, toggle() {} },
     setAttribute() {},
+    removeAttribute() {},
+    addEventListener() {},
+    prepend() {},
+    closest() {return this;},
+    querySelector() {return element();},
     querySelectorAll() {
       return [];
     },
@@ -28,10 +33,12 @@ function load() {
   const context = vm.createContext({
     Daylight,
     URLSearchParams,
+    ResizeObserver: class { observe() {} },
     location: { search: "" },
     setTimeout,
     clearTimeout,
     document: {
+      getElementById(id) { return this.querySelector("#" + id); },
       querySelector(selector) {
         if (!elements.has(selector)) elements.set(selector, element());
         return elements.get(selector);
@@ -53,6 +60,7 @@ function load() {
       .replace("init().catch((error) => showAuthError(error));", ""),
     context,
   );
+  vm.runInContext(fs.readFileSync(require.resolve("../journal.js"), "utf8"), context);
   return { run: (code) => vm.runInContext(code, context), elements, context };
 }
 test("CSV duration is not divided by milliseconds just because an HRV field exists", () => {
@@ -108,9 +116,10 @@ test("load errors reveal a retry state and preserve current data", async () => {
 });
 test("empty dashboard renders missing values and source-aware empty states", () => {
   const app = load();
-  app.elements.get("#app").hidden = true;
-  app.run("renderDashboard()");
+  app.elements.get("#app").hidden = false;
+  app.run("setDashboard({}); activeView='connections'; renderDashboard()");
   assert.equal(app.elements.get("#whoopScore").textContent, "—");
+  app.run("activeView='trends'; renderDashboard()");
   assert.equal(app.elements.get("#historyEmpty").hidden, false);
   assert.match(
     app.elements.get("#deviceComparison").innerHTML,
@@ -188,4 +197,82 @@ test("dashboard requests complete owned history rather than truncating imports t
   app.run(`renderDashboard=()=>{}; convexQuery=async(path,args)=>{window.requestedRange=args; return {nights:[],whoopDays:[],alertness:[]}}`);
   await app.run("loadDashboard()");
   assert.equal(app.run("window.requestedRange.startDate"),"0001-01-01");
+});
+
+function signedEntry(view = "overview") {
+  const app = load();
+  app.elements.get("#app").hidden = true;
+  app.context.calls = [];
+  app.context.window.Clerk = {session: {id: "current"}, isSignedIn: true};
+  app.run(`
+    activeView = "${view}";
+    var pendingSleepInvite = null;
+    var reviewSleepInvite = async () => calls.push("review");
+    var requestGroupIndex = () => ({list: convexQuery("sleepGroups:list", {})});
+    var initializeGroups = async list => calls.push("groups " + list.length);
+    var initializeGarmin = async () => calls.push("garmin");
+    initializeWhoop = async () => calls.push("whoop");
+    renderDashboard = () => calls.push("render " + activeView);
+    convexQuery = async path => {
+      calls.push(path);
+      return path === "sleepGroups:list" ? [] : {nights: [{sleepDate: "2026-12-01"}]};
+    };
+  `);
+  return app;
+}
+test("Home opens with its authorized data in one query and defers providers until Connections", async () => {
+  const app = signedEntry();
+  await app.run("unlockDashboard()");
+  assert.deepEqual(app.context.calls, ["sleep:dashboard", "render overview"]);
+  assert.equal(app.elements.get("#app").hidden, false);
+  assert.equal(app.run("sleepNights.length"), 1);
+  app.run("activeView='connections'; openCurrentView(); openCurrentView()");
+  assert.equal(app.context.calls.filter(x => x === "whoop").length, 1);
+  assert.equal(app.context.calls.filter(x => x === "garmin").length, 1);
+});
+test("Groups reuses its authorized list and does not wait for personal history", async () => {
+  const app = signedEntry("friends");
+  await app.run("unlockDashboard()");
+  assert.deepEqual(app.context.calls, ["sleepGroups:list", "groups 0", "render friends"]);
+  assert.equal(app.run("dashboardReady"), false);
+  assert.equal(app.elements.get("#app").hidden, false);
+});
+test("invites take priority, denied accounts and transient failures stay gated", async () => {
+  const invite = signedEntry("friends");
+  await invite.run("pendingSleepInvite='pending'; unlockDashboard()");
+  assert.deepEqual(invite.context.calls, ["review"]);
+  assert.equal(invite.elements.get("#app").hidden, true);
+  for (const view of ["overview", "friends"]) {
+    for (const message of ["An invitation is required", "Service unavailable"]) {
+      const app = signedEntry(view);
+      app.context.failure = new Error(message);
+      await app.run("convexQuery=async()=>{throw failure}; unlockDashboard()");
+      assert.equal(app.elements.get("#app").hidden, true);
+      assert.equal(app.elements.get("#accessGate").hidden, false);
+      assert.equal(app.elements.get("#loadError").hidden, message !== "Service unavailable");
+      assert.deepEqual(app.context.calls, []);
+    }
+  }
+});
+test("late results cannot populate a preview, a signed-out page or another session", async () => {
+  for (const change of ["isDemo=true", "signingOut=true", "window.Clerk.session={id:'next'}"]) {
+    const app = signedEntry();
+    await app.run(`
+      convexQuery=async()=>{ ${change}; return {nights:[{}]}; };
+      unlockDashboard()
+    `);
+    assert.equal(app.run("sleepNights.length"), 0);
+    assert.equal(app.elements.get("#app").hidden, true);
+  }
+});
+test("only simultaneous requests from one session share a token lookup", async () => {
+  const app = signedEntry();
+  let count = 0;
+  const getToken = async () => {count++;return "header.eyJhdWQiOiJjb252ZXgifQ.signature"};
+  app.context.atob = atob;
+  app.context.window.Clerk.session.getToken = getToken;
+  await app.run("Promise.all([getConvexToken(),getConvexToken()])");
+  assert.equal(count,1);
+  await app.run("getConvexToken()");
+  assert.equal(count,2);
 });

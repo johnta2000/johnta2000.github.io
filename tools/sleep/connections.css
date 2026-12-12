@@ -223,3 +223,31 @@
 @media (max-width: 360px) {
   #app .sources #garminForm {grid-template-columns: minmax(0, 1fr)}
 }
+
+/* Returning members see a single light loading state while their private
+   view opens. Sign-in controls and account messages appear only when needed. */
+#accessGate[data-opening] .gate-entry {
+  background: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+#accessGate[data-opening] .gate-card {position:relative}
+#accessGate[data-opening] .gate-links {position:absolute;inset:auto 0;top:calc(100% + 28px)}
+#accessGate[data-opening] #gateTitle {margin-bottom:16px}
+#accessGate[data-opening] #authStatus {font-size:13px;letter-spacing:0}
+#accessGate[data-opening] #authStatus::before {
+  content:"";display:block;width:96px;height:3px;border-radius:3px;
+  background:linear-gradient(90deg,var(--line) 20%,var(--brand),var(--line) 80%) 100% 0 / 200% 100%;
+  margin:0 auto 15px;
+}
+#accessGate #loadError {display:grid;justify-items:center;gap:12px;background:none;color:var(--ink);padding:0;margin:0}
+#accessGate #retryLoad {font-weight:600;color:var(--brand);min-height:44px}
+#viewLoading {font-size:14px;color:var(--muted);margin:36px auto;text-align:center}
+.s-study.waiting-for-data :is(.j-page,.h-page,.sources,.page-heading) {display:none}
+@media(prefers-reduced-motion:no-preference){
+  #accessGate[data-opening] #authStatus::before {animation:sleep-open 1.3s ease-in-out alternate infinite}
+  #accessGate[data-opening] :is(.gate-links,#authStatus) {animation:sleep-reveal .16s ease-out .6s backwards}
+  @keyframes sleep-open {to{background-position:0 0}}
+  @keyframes sleep-reveal {from{opacity:0}}
+}

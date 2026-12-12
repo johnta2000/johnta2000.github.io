@@ -145,7 +145,9 @@ async function reviewSleepInvite() {
   els.authSignOut.hidden = false;
   els.authStatus.textContent = 'Checking your group invitation…';
   try {
+    const session = window.Clerk?.session;
     const invite = await convexQuery('sleepGroups:previewInvite', {token: pendingSleepInvite});
+    if (!currentSession(session)) return;
     if (invite.alreadyMember) {
       sessionStorage.removeItem('daylightInvite'); pendingSleepInvite = null;
       $('#reviewInviteButton').hidden = true;
@@ -155,6 +157,7 @@ async function reviewSleepInvite() {
     els.authStatus.textContent = `You’re invited to ${invite.name}. Review what you want to share before joining.`;
     openGroupForm('join', invite);
   } catch (error) {
+    if (isDemo || signingOut) return;
     els.authStatus.textContent = groupError(error);
     if (/invalid|used|expired|no longer available/i.test(String(error.message))) {
       $('#reviewInviteButton').hidden = true;
@@ -206,29 +209,56 @@ async function saveGroupForm(event) {
   } catch (error) { $('#groupFormError').textContent = groupError(error); }
   finally { button.disabled = false; }
 }
-async function initializeGroups() {
-  if (isDemo) return;
-  $('#groupToolbar').hidden = false;
+// A remembered group can load alongside the list on repeat visits. The history
+// endpoint enforces membership too. Never apply it until the fresh list agrees.
+function requestGroupIndex() {
+  const remembered = sessionStorage.getItem('daylightActiveGroup');
+  const id = activeGroupId || new URLSearchParams(location.search).get('group') || remembered;
+  const list = convexQuery('sleepGroups:list', {});
+  const history = id && id === remembered
+    ? convexQuery('sleepGroups:history', {groupId:id}).then(data=>({data}),error=>({error}))
+    : null;
+  return {list, id, history};
+}
+let groupIndexRequest = 0;
+async function initializeGroups(authorizedList, pending) {
+  if (isDemo || signingOut) return;
+  const session = window.Clerk?.session;
+  const indexRequest = ++groupIndexRequest;
+  const stale = () => !currentSession(session) || indexRequest !== groupIndexRequest;
+  groupsStarted = true;
+  if (!liveGroup) $('#groupMessage').textContent = 'Loading groups…';
+  $('#groupToolbar').hidden = !authorizedList && !liveGroup;
   $('.group-preview-label').hidden = true;
   $('#groupsPreviewBadge').hidden = true;
   $('.group-onboarding').hidden = false;
   try {
-    const groups = await convexQuery('sleepGroups:list', {});
+    const request = pending || (authorizedList ? null : requestGroupIndex());
+    const groups = authorizedList ?? await request.list;
+    if (stale()) return;
+    $('#groupMessage').textContent = '';
     const requestedGroup = new URLSearchParams(location.search).get('group');
     const unavailableLink = !activeGroupId && requestedGroup && !groups.some(group => group.id === requestedGroup);
     activeGroupId = unavailableLink ? null : activeGroupId || requestedGroup || sessionStorage.getItem('daylightActiveGroup');
     if (!unavailableLink && !groups.some(group => group.id === activeGroupId)) activeGroupId = groups[0]?.id || null;
+    $('#groupToolbar').hidden = false;
     const select = $('#groupSelect');
     select.innerHTML = (unavailableLink ? '<option value="" disabled>Choose a group</option>' : '') + groups.map(group => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}</option>`).join('') + '<option value="__create__">＋ New group</option>';
     select.disabled = !groups.length;
     select.value = activeGroupId || '';
     SearchableSelect.enhance(select).sync();
     $('#groupEmptyState').hidden = groups.length > 0;
-    await refreshLiveGroup();
+    await refreshLiveGroup(request?.id === activeGroupId ? request.history : null);
+    if (stale()) return;
     if (unavailableLink) $('#groupMessage').textContent = 'This group is not available to your account. Choose one of your groups or ask its owner for an invitation.';
     clearInterval(groupPoll);
     groupPoll = setInterval(() => { if (!document.hidden && activeView === 'friends' && activeGroupId) refreshLiveGroup(); }, 5 * 60 * 1000);
-  } catch (error) { clearLiveGroup(); $('#groupMessage').textContent = groupError(error); }
+  } catch (error) {
+    if (stale()) return;
+    groupsStarted = false;
+    clearLiveGroup();
+    $('#groupMessage').textContent = groupError(error);
+  }
 }
 function updateGroupPageIdentity() {
   if (activeView !== 'friends') return;
@@ -255,14 +285,20 @@ function clearLiveGroup() {
   $('#inviteFriend').hidden = true;
   $('#groupPlot').replaceChildren(); $('#groupSummaryRows').replaceChildren(); $('#groupMembers').replaceChildren();
 }
-async function refreshLiveGroup() {
-  if (isDemo) return;
+async function refreshLiveGroup(prefetch = null) {
+  if (isDemo || signingOut) return;
+  const session = window.Clerk?.session;
   const request = ++groupsRequest, id = activeGroupId;
   if (!id) { clearLiveGroup(); restoreGroupRoute(); return; }
-  if (liveGroup?.id !== id) clearLiveGroup();
+  if (liveGroup?.id !== id) {
+    clearLiveGroup();
+    $('#groupMessage').textContent = 'Loading your group…';
+  }
   try {
-    const data = await convexQuery('sleepGroups:history', {groupId: id});
-    if (request !== groupsRequest || activeGroupId !== id || isDemo) return;
+    const early = prefetch && await prefetch;
+    if (early?.error) throw early.error;
+    const data = early ? early.data : await convexQuery('sleepGroups:history', {groupId: id});
+    if (request !== groupsRequest || activeGroupId !== id || !currentSession(session)) return;
     const oldIds = new Set(groupSample?.map(member => member.id) || []);
     liveGroup = data;
     updateGroupPageIdentity();
@@ -283,7 +319,7 @@ async function refreshLiveGroup() {
     restoreGroupRoute();
     drawGroupChart();
   } catch (error) {
-    if (request !== groupsRequest) return;
+    if (request !== groupsRequest || activeGroupId !== id || !currentSession(session)) return;
     clearLiveGroup(); $('#newInvite').hidden = true;
     $('#groupMessage').textContent = groupError(error);
   }

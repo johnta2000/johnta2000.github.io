@@ -84,7 +84,15 @@ let isDemo = ["1", "empty"].includes(
 let demoData;
 const $ = (selector) => document.querySelector(selector);
 
-init().catch((error) => { console.error(error); showAuthError(error); });
+let dashboardReady = false;
+let dashboardPending = false;
+let dashboardRequest = 0;
+let groupsStarted = false;
+let providersStarted = false;
+let signingOut = false;
+let tokenRequest;
+
+init().catch((error) => showAuthError(error));
 
 async function init() {
   captureSleepInvite();
@@ -93,6 +101,8 @@ async function init() {
     cleanUrl.searchParams.delete("release");
     history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   }
+  // Start the session handshake while the local controls are being prepared.
+  const clerkReady = !isDemo && window.Clerk?.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   buildRatingScale();
   els.manualDate.value = todayPacific();
   els.heroDate.textContent = formatLongDate(todayPacific());
@@ -110,7 +120,7 @@ async function init() {
     restoreGroupRoute();
     return startPreview();
   }
-  await initializeClerk();
+  await initializeClerk(clerkReady);
 }
 
 function bindEvents() {
@@ -131,7 +141,10 @@ function bindEvents() {
   arrangeMobile();
   mobileLayout.addEventListener("change", arrangeMobile);
   $("#previewButton").addEventListener("click", startPreview);
-  $("#retryLoad").addEventListener("click", loadDashboard);
+  $("#retryLoad").addEventListener("click", () => {
+    if (els.app.hidden) return unlockDashboard();
+    loadDashboard();
+  });
   document
     .querySelectorAll("[data-view], [data-go]")
     .forEach((button) =>
@@ -153,7 +166,7 @@ function bindEvents() {
   window.addEventListener("popstate", () => {
     const route = new URLSearchParams(location.search);
     const view = route.get("view");
-    if (view === "groups" && route.get("group") && route.get("group") !== activeGroupId) {
+    if (view === "groups" && groupsStarted && !isDemo && route.get("group") && route.get("group") !== activeGroupId) {
       activeGroupId = route.get("group");
       clearLiveGroup();
       $('#groupSelect').value = activeGroupId;
@@ -204,13 +217,13 @@ function bindEvents() {
   });
 }
 
-async function initializeClerk() {
+async function initializeClerk(clerkReady) {
   try {
     if (!window.Clerk)
       throw new Error(
         "Secure sign-in did not load. Check your connection and try again.",
       );
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+    await clerkReady;
 
     if (isDemo) return;
     if (window.Clerk.isSignedIn) {
@@ -218,6 +231,7 @@ async function initializeClerk() {
       return;
     }
 
+    els.gate.removeAttribute("data-opening");
     els.authStatus.hidden = true;
     window.Clerk.mountSignIn(els.clerkSignIn, {
       routing: "hash",
@@ -243,24 +257,75 @@ async function initializeClerk() {
   }
 }
 
+// Each entry query enforces requireSleepUser on the server. Only its successful
+// response can open the workspace. An invite must be reviewed before either read.
 async function unlockDashboard() {
+  if (isDemo || signingOut) return;
+  const session = window.Clerk?.session;
+  const retry = $("#loadError");
+  retry.hidden = true;
   els.authStatus.hidden = false;
-  els.authStatus.textContent = "Verifying your account…";
+  if (pendingSleepInvite) {
+    els.gate.removeAttribute("data-opening");
+    return reviewSleepInvite();
+  }
+  els.gate.setAttribute("data-opening", "");
+  els.authStatus.textContent = "Opening Sleepington…";
+  const groupEntry = activeView === "friends";
   try {
-    if (pendingSleepInvite) { await reviewSleepInvite(); return; }
-    await convexQuery("sleep:verify", {});
-    if (isDemo) return;
-    els.lastUpdated.textContent = "Private workspace";
+    const request = groupEntry ? requestGroupIndex() : null;
+    const data = await (groupEntry ? request.list : fetchDashboard());
+    if (!currentSession(session)) return;
+    if (groupEntry) {
+      groupsStarted = true;
+      // Use the authorized list and any already-requested group history.
+      void initializeGroups(data, request);
+    } else {
+      setDashboard(data);
+    }
+    $("#mainContent").prepend(retry);
     els.gate.hidden = true;
     els.app.hidden = false;
-    await loadDashboard();
-    await initializeWhoop();
-    await initializeGarmin();
-    await initializeGroups();
+    els.lastUpdated.textContent = "Private workspace";
+    openCurrentView();
   } catch (error) {
-    console.error(error);
+    if (!currentSession(session)) return;
     showAuthError(error);
+    if (!accessError(error)) {
+      els.authStatus.hidden = true;
+      els.gate.querySelector(".gate-entry").append(retry);
+      retry.hidden = false;
+    }
   }
+}
+
+function currentSession(session) {
+  const current = window.Clerk?.session;
+  return !isDemo && !signingOut && (current === session || (!!session?.id && session.id === current?.id));
+}
+
+function accessError(error) {
+  return /invitation is required|authorized|authenticated|verified email|auth provider|jwt|token|invalidauthheader/i.test(error?.message || "");
+}
+
+function openCurrentView() {
+  if (els.app.hidden || signingOut) return;
+  const groups = activeView === "friends";
+  if (!isDemo) {
+    if (groups && !groupsStarted) {
+      groupsStarted = true;
+      void initializeGroups();
+    }
+    // A return from WHOOP needs processing even when the link opens another tab.
+    const callback = new URLSearchParams(location.search).has("whoop");
+    if (!providersStarted && (activeView === "connections" || callback)) {
+      providersStarted = true;
+      void initializeWhoop();
+      void initializeGarmin();
+    }
+    if (!groups && !dashboardReady && !dashboardPending) void loadDashboard();
+  }
+  renderDashboard();
 }
 
 async function signOut() {
@@ -268,18 +333,35 @@ async function signOut() {
     window.location.assign(location.pathname);
     return;
   }
+  signingOut = true;
+  els.app.hidden = true;
+  els.gate.hidden = false;
+  els.authStatus.textContent = "Signing out…";
+  els.authStatus.hidden = false;
+  clearInterval(groupPoll);
   sleepNights = [];
+  whoopDays = [];
   alertnessRatings = [];
   sessionStorage.removeItem("daylightInviteLinks");
   for(const key of Object.keys(sessionStorage)){
     if(key.startsWith("sleepington-checkin:") || key.startsWith("sleepington-invite:"))sessionStorage.removeItem(key);
   }
-  if (window.Clerk?.isSignedIn) await window.Clerk.signOut();
+  if (window.Clerk?.isSignedIn) {
+    try { await window.Clerk.signOut(); }
+    catch {
+      signingOut = false;
+      els.gate.removeAttribute("data-opening");
+      els.authStatus.textContent = "Sign-out failed. Try again.";
+      els.authSignOut.hidden = false;
+      return;
+    }
+  }
   window.location.assign(window.location.href.split("#")[0]);
 }
 
 function showAuthError(error) {
-  if (isDemo) return;
+  if (isDemo || signingOut) return;
+  els.gate.removeAttribute("data-opening");
   const message = String(error?.message || error || "");
   els.app.hidden = true;
   els.gate.hidden = false;
@@ -303,38 +385,65 @@ function showAuthError(error) {
   }
 }
 
+function fetchDashboard() {
+  // Keep All and older linked nights intact, including imports older than a year.
+  return convexQuery("sleep:dashboard", {startDate: "0001-01-01", endDate: todayPacific()});
+}
+
+function setDashboard(data) {
+  sleepNights = data.nights || [];
+  whoopDays = data.whoopDays || [];
+  alertnessRatings = data.alertness || [];
+  dashboardReady = true;
+}
+
 async function loadDashboard() {
+  const request = ++dashboardRequest;
+  const session = window.Clerk?.session;
   const startedInDemo = isDemo;
+  const stale = () => request !== dashboardRequest || (startedInDemo ? !isDemo : !currentSession(session));
+  dashboardPending = true;
   els.lastUpdated.textContent = "Refreshing…";
   $("#loadError").hidden = true;
-  const endDate = todayPacific();
-  // Read the signed-in owner’s stored history, including imports older than a year.
-  const startDate = "0001-01-01";
-
   try {
-    const data = await convexQuery("sleep:dashboard", { startDate, endDate });
-    if (startedInDemo !== isDemo) return;
-    sleepNights = data.nights || [];
-    whoopDays = data.whoopDays || [];
-    alertnessRatings = data.alertness || [];
-    renderDashboard();
+    const data = await fetchDashboard();
+    if (stale()) return;
+    setDashboard(data);
+    if (activeView !== "friends") renderDashboard();
     els.lastUpdated.textContent = isDemo
       ? "Sample data"
       : `Updated ${formatTime(new Date())}`;
   } catch (error) {
-    console.error(error);
-    if (/authorized|authenticated|token|verified email/i.test(error.message)) {
+    if (stale()) return;
+    if (accessError(error)) {
       showAuthError(error);
       return;
     }
     els.lastUpdated.textContent = "Could not refresh";
     $("#loadError").hidden = false;
+  } finally {
+    if (request === dashboardRequest) {
+      dashboardPending = false;
+      if (!stale() && !dashboardReady && !els.app.hidden) updateLoadingState();
+    }
   }
 }
 
 async function initializeWhoop() {
-  const params = new URLSearchParams(window.location.search);
-  const callbackStatus = params.get("whoop");
+  const session = window.Clerk?.session;
+  const url = new URL(window.location.href);
+  const callbackStatus = url.searchParams.get("whoop");
+  if (callbackStatus) {
+    // Consume the return parameters now. A long sync must never undo navigation.
+    url.searchParams.delete("whoop");
+    url.searchParams.delete("reason");
+    history.replaceState(history.state, "", url);
+  }
+  els.whoopAction.disabled = true;
+  if (els.whoopAction.dataset.retryStatus) {
+    els.whoopMessage.textContent = "";
+    els.whoopAction.textContent = "Checking WHOOP…";
+  }
   if (callbackStatus === "error") {
     els.whoopMessage.textContent =
       "WHOOP authorization did not finish. Try connecting again.";
@@ -342,6 +451,7 @@ async function initializeWhoop() {
 
   try {
     const status = await convexQuery("whoopData:status", {});
+    if (!currentSession(session)) return;
     setWhoopConnectionState(status);
     if (callbackStatus === "connected") {
       els.whoopMessage.textContent =
@@ -349,23 +459,17 @@ async function initializeWhoop() {
       await syncWhoop();
     }
   } catch (error) {
-    console.error(error);
+    if (!currentSession(session)) return;
     els.whoopMessage.textContent = readableWhoopError(error);
+    els.whoopAction.dataset.retryStatus = "true";
+    els.whoopAction.textContent = "Retry WHOOP status";
   } finally {
-    if (callbackStatus) {
-      params.delete("whoop");
-      params.delete("reason");
-      const query = params.toString();
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${query ? `?${query}` : ""}`,
-      );
-    }
+    if (currentSession(session)) els.whoopAction.disabled = false;
   }
 }
 
 function setWhoopConnectionState(status) {
+  delete els.whoopAction.dataset.retryStatus;
   if (isDemo) {
     els.whoopAction.disabled = true;
     els.whoopAction.textContent = "Sample connection";
@@ -392,7 +496,6 @@ async function disconnectWhoop() {
   try {
     await convexAction("whoop:disconnect", {});
     setWhoopConnectionState({ connected: false });
-  initializeGarmin();
     els.whoopMessage.textContent =
       "WHOOP disconnected. Imported history remains in your dashboard.";
   } catch (error) {
@@ -405,6 +508,7 @@ async function disconnectWhoop() {
 }
 
 async function handleWhoopAction() {
+  if (els.whoopAction.dataset.retryStatus) return initializeWhoop();
   if (els.whoopAction.dataset.connected === "true") {
     await syncWhoop();
     return;
@@ -452,6 +556,8 @@ function readableWhoopError(error) {
 function startPreview() {
   resetGroupsPreview();
   isDemo = true;
+  $("#loadError").hidden = true;
+  $("#mainContent").prepend($("#loadError"));
   updateGroupPageIdentity();
   demoData =
     new URLSearchParams(location.search).get("demo") === "empty"
@@ -570,7 +676,7 @@ function switchView(view, historyMode = "push") {
   });
   syncNavigation();
   $("#rangeControl").hidden = !["trends", "friends"].includes(view);
-  renderDashboard();
+  openCurrentView();
 }
 
 function readRangeFromUrl() {
@@ -604,21 +710,34 @@ function whoopGrouped() {
   );
 }
 
+function updateLoadingState() {
+  const pending = !isDemo && !dashboardReady && activeView !== "friends";
+  els.app.classList.toggle("waiting-for-data", pending);
+  $("#viewLoading").hidden = !pending || !dashboardPending;
+  $("#app [data-copy]").disabled = pending;
+  $("#app [data-appearance]").disabled = pending;
+  return pending;
+}
+
 function renderDashboard() {
+  if (updateLoadingState()) return;
   updateSelectedDays();
-  const records = sleepNights
-    .filter((row) => row.source === "whoop" && row.sleepDate <= todayPacific())
-    .sort((a, b) => a.sleepDate.localeCompare(b.sleepDate));
-  const latest = records.at(-1);
-  renderMetrics();
-  renderNight(latest);
-  renderDeviceComparison();
-  renderSourceCard("whoop", els.whoopScore, els.whoopStatus);
-  renderSourceCard("apple_health", els.appleScore, els.appleStatus);
-  renderSourceCard("eightsleep", els.eightScore, els.eightStatus);
-  renderCheckin();
+  // Avoid building hidden charts, check-ins and history tables on every visit.
+  if (activeView === "trends") {
+    const today = todayPacific();
+    const latest = sleepNights
+      .filter((row) => row.source === "whoop" && row.sleepDate <= today)
+      .sort((a, b) => a.sleepDate.localeCompare(b.sleepDate)).at(-1);
+    renderNight(latest);
+    renderDeviceComparison();
+    renderCheckin();
+    renderHistory(groupNightsByDate(currentRows()));
+  } else if (activeView === "connections") {
+    renderSourceCard("whoop", els.whoopScore, els.whoopStatus);
+    renderSourceCard("apple_health", els.appleScore, els.appleStatus);
+    renderSourceCard("eightsleep", els.eightScore, els.eightStatus);
+  }
   renderCharts();
-  renderHistory(groupNightsByDate(currentRows()));
   window.SleepFilters?.sync();
   window.restoreWorkspaceDialogs?.();
 }
@@ -714,8 +833,9 @@ function renderDeviceComparison() {
 }
 
 function renderSourceCard(source, scoreElement, statusElement) {
+  const today = todayPacific();
   const latest = sleepNights
-    .filter((row) => row.source === source && row.sleepDate <= todayPacific())
+    .filter((row) => row.source === source && row.sleepDate <= today)
     .sort((a, b) => a.sleepDate.localeCompare(b.sleepDate))
     .at(-1);
   scoreElement.textContent = latest
@@ -870,7 +990,7 @@ async function saveTodayAlertness() {
 }
 
 function renderCharts() {
-  if (els.app.hidden) return;
+  if (els.app.hidden || (!isDemo && !dashboardReady && activeView !== "friends")) return;
   updateSelectedDays();
   if (activeView === "friends") return drawGroupChart();
   if (activeView === "overview") {
@@ -1776,9 +1896,20 @@ async function convexCall(kind, path, args) {
   return result.value;
 }
 
+// Concurrent requests share one in-flight token lookup. Clerk remains the only
+// token cache and a different session never reuses the previous lookup.
 async function getConvexToken() {
   const session = window.Clerk?.session;
   if (!session) return null;
+  if (tokenRequest?.session === session) return tokenRequest.promise;
+  const promise = readSessionToken(session).finally(() => {
+    if (tokenRequest?.promise === promise) tokenRequest = undefined;
+  });
+  tokenRequest = { session, promise };
+  return promise;
+}
+
+async function readSessionToken(session) {
 
   const sessionToken = await session.getToken();
   const audience = readJwtPayload(sessionToken)?.aud;

@@ -14,7 +14,13 @@ function bindGarminControls() {
   }
   window.addEventListener('beforeunload',event=>{if(form.elements.apiKey.value){event.preventDefault();event.returnValue='';}});
   form.addEventListener('submit',event=>{event.preventDefault();if(!isDemo)sync(form.elements.apiKey.value.trim());});
-  document.querySelector('#garminSync').addEventListener('click',()=>{if(!isDemo)sync();});
+  document.querySelector('#garminSync').addEventListener('click',async event=>{
+    if (isDemo) return;
+    const button = event.currentTarget;
+    if (!button.dataset.retryStatus) return sync();
+    button.disabled = true;
+    try { await initializeGarmin(); } finally { button.disabled = false; }
+  });
   document.querySelector('#garminDisconnect').addEventListener('click',async()=>{
     if(isDemo)return;
     const button=document.querySelector('#garminDisconnect');button.disabled=true;
@@ -33,10 +39,15 @@ async function initializeGarmin() {
     return;
   }
   const message=document.querySelector('#garminMessage');
+  const session = window.Clerk?.session;
+  const button = document.querySelector('#garminSync');
   try {
     const status=await convexQuery('garminData:status',{});
+    if (!currentSession(session)) return;
     document.querySelector('#garminForm').hidden=!status.configured || status.connected;
-    document.querySelector('#garminSync').hidden=!status.configured || !status.connected;
+    delete button.dataset.retryStatus;
+    button.textContent = 'Sync now';
+    button.hidden=!status.configured || !status.connected;
     document.querySelector('#garminDisconnect').hidden=!status.connected;
     document.querySelector('#garminStatus').textContent=status.connected?(status.complete===false?'Connected · Sync incomplete':'Connected · Manual sync'):'Not connected';
     const syncHint = !status.activityReady
@@ -50,7 +61,14 @@ async function initializeGarmin() {
       : status.lastSyncedAt
         ? `${status.complete === false ? 'Last checked' : 'Last synced'} ${new Date(status.lastSyncedAt).toLocaleString()}. ${warnings} ${syncHint}`
         : 'Use a Personal API key from your own Garmin account. Your first sync imports the last 28 days.';
-  } catch {message.textContent='Garmin setup is not available yet. Your other connections are unaffected.';}
+  } catch {
+    if (!currentSession(session)) return;
+    document.querySelector('#garminStatus').textContent = 'Status unavailable';
+    message.textContent = 'Couldn’t check Garmin. Your other connections are unaffected.';
+    button.dataset.retryStatus = 'true';
+    button.textContent = 'Retry Garmin status';
+    button.hidden = false;
+  }
 }
 
 function garminSyncSummary(result) {
