@@ -3,7 +3,7 @@ import {days,records,fields,devices,sources,stats,display,diff,sleepStages,phase
 
 const main=document.querySelector('#content');
 const dark=matchMedia('(prefers-color-scheme: dark)');
-const panels=[['readings','All metrics','readings'],['stages','Sleep stages','stages'],['trends','Trend summary','trend']];
+const dayLabel=day=>dateText(day,{weekday:'long',month:'short',day:'numeric'});
 const sourceIds=Object.keys(sources);
 const metrics=Object.keys(fields);
 const durations=['7','28','90','all'];
@@ -15,7 +15,7 @@ function parse(){
   const hide=devices[metric].filter(id=>q.get('hide')?.split(',').includes(id));
   return {
     view:pick(views,q.get('view')),metric,
-    panel:pick(['',...panels.map(([id])=>id)],q.get('panel')),
+    panel:pick(['','readings','stages','trends'],q.get('panel')),
     night:days.includes(q.get('night'))?q.get('night'):days.at(-1),
     stage:pick(sourceIds,q.get('stage')),duration:pick(durations,q.get('duration')),
     hide:hide.length<devices[metric].length?hide:[],baseline:q.get('baseline')==='1',
@@ -150,7 +150,7 @@ function rangeLabel(series) {
 function fieldTitle(key){
   return fields[key][key==='hrv'||key==='pulse'?1:0];
 }
-function chart(){
+function dashboard(){
   const {metric,duration,night}=state;
   const series=period(index(),duration);
   const periods=durations.map(d=>link({duration:d},d==='all'?'All':d+'D',`data-duration="${d}" aria-label="${d==='all'?'All available':d+' days'}"`,d===duration)).join('');
@@ -158,18 +158,25 @@ function chart(){
   const canReverse=series[0]!==records[0];
   const week=duration==='7';
   const earlier=canReverse?-Math.min(index(),step):-step;
-  return `<div class="h-focus-head">
-      <h1 tabindex="-1">${fieldTitle(metric)}</h1>
-      <nav class="s-week h-date" aria-label="Choose day">${move(-1,'Previous day')}<b data-chosen-date>${fullDay(night)}</b>${move(1,'Next day')}</nav>
+  const summary=state.panel==='trends';
+  const toggle=link({panel:summary?'':'trends'},icon(summary?'trend':'readings')+(summary?'Chart':'Stats'),
+    `class="h-open" data-panel="trends" aria-label="${summary?'Show chart':'Show trend summary'}"`);
+  return `<div class="h-dashboard">
+    <nav class="s-week h-date" aria-label="Choose day">
+      <h1 tabindex="-1" data-chosen-date>${dayLabel(night)}</h1>
+      ${move(-1,'Previous day')}${move(1,'Next day')}
+    </nav>
+    <div class="h-controls">
+      <nav class="s-week h-span" aria-label="Browse periods">${duration==='all'?'':move(earlier,week?'Previous week':'Previous period')}${rangeLabel(series)}${duration==='all'?'':move(step,week?'Next week':'Next period')}</nav>
+      <nav class="h-ranges" aria-label="Chart range">${periods}</nav>
     </div>
-    <section class="h-trend" aria-label="Compare sources">
-      <div class="h-legend">${readouts(night)}</div>
-      ${plot(series)}
-      <div class="h-controls">
-        <nav class="s-week h-span" aria-label="Browse periods">${duration==='all'?'':move(earlier,week?'Previous week':'Previous period')}${rangeLabel(series)}${duration==='all'?'':move(step,week?'Next week':'Next period')}</nav>
-        <nav class="h-ranges" aria-label="Chart range">${periods}</nav>
-      </div>
-    </section>`;
+    <section class="h-card h-trend" aria-label="Compare sources">
+      <div class="h-title"><h2>${fieldTitle(metric)}</h2>${toggle}</div>
+      ${summary?trends():`<div class="h-legend">${readouts(night)}</div>${plot(series)}`}
+    </section>
+    ${matrix()}
+    ${stages(night)}
+  </div>`;
 }
 function trends() {
   const series=period(index(),state.duration),key=state.metric;
@@ -179,7 +186,7 @@ function trends() {
       <td>${display(key,mean)}</td><td>${display(key,low)}</td><td>${display(key,high)}</td><td>${magnitude(key,swing)}</td></tr>`;
   }).join('');
   return `<section class="h-summary">
-    <table><caption>${fieldTitle(key)} · ${dateRange(series)}</caption>
+    <table><caption>${dateRange(series)}</caption>
       <thead><tr><th scope="col">Source</th><th scope="col">Avg</th><th scope="col">Low</th><th scope="col">High</th><th scope="col">Swing</th></tr></thead>
       <tbody>${rows}</tbody>
     </table><p>Swing is the average size of the change between consecutive tracked days.</p></section>`;
@@ -203,11 +210,12 @@ function baselineLabel(day){
 }
 function matrix(){
   const mode=state.baseline;
-  return `<section class="h-matrix">
+  return `<section class="h-card h-matrix">
     <div class="h-title">
-      <span data-table-note>${mode?baselineLabel(state.night):'Select a metric to chart'}</span>
+      <h2>Daily readings</h2>
       ${link({baseline:!mode},icon('compare')+(mode?'Sources':'Vs. usual'),'data-baseline')}
     </div>
+    ${mode?`<div class="h-sub" data-table-note>${baselineLabel(state.night)}</div>`:''}
     <div class="h-table">
       <div class="h-table-top"><span>Metric</span>${mode?'<span>Day</span><span>Usual</span><span>Change</span>':sourceIds.map(sourceLabel).join('')}</div>
       <div class="h-table-body">${matrixRows(state.night)}</div>
@@ -219,38 +227,45 @@ function clock(minutes) {
   const n=(minutes+1440)%1440;
   return (Math.floor(n/60)%12 || 12)+':'+String(n%60).padStart(2,'0')+(n<720?' am':' pm');
 }
-function stages(){
-  const {night,stage}=state;
+function stageRing(totals,total){
+  let offset=0;
+  const parts=totals.map((n,i)=>{
+    const pct=n/total*100;
+    const mark=`<circle data-phase="${i}" cx="60" cy="60" r="53" pathLength="100"
+      stroke-dasharray="${Math.max(0,pct-.65)} 100" stroke-dashoffset="${-offset}" />`;
+    offset+=pct;
+    return mark;
+  });
+  return `<div class="h-ring" aria-hidden="true">
+    <svg viewBox="0 0 120 120">${parts.join('')}</svg>
+    <b>${display('sleep',total)}</b><small>In bed</small>
+  </div>`;
+}
+function stages(night){
+  const {stage}=state;
   const sleep=sleepStages(night,stage);
   const switches=sourceIds.map(id=>link({stage:id},sources[id],`data-stage="${id}"`,stage===id)).join('');
-  const header=`<div class="h-title"><span>${dateText(night)}</span><nav class="h-stages" aria-label="Stage source">${switches}</nav></div>`;
-  if(!sleep)return `<section class="h-sleep">${header}<p class="h-none">No ${sources[stage]} stages for ${fullDay(night)}.</p></section>`;
+  const header=`<div class="h-title"><h2>Sleep stages</h2><nav class="h-stages" aria-label="Stage source">${switches}</nav></div>`;
+  if(!sleep)return `<section class="h-card h-sleep">${header}<p class="h-none">No ${sources[stage]} stages for ${fullDay(night)}.</p></section>`;
   const {blocks,total,totals,start,wake}=sleep;
   const rows=phases.map((phase,i)=>`<div data-phase="${i}"><span>${phase}</span><i></i><b>${display('sleep',totals[i])}</b></div>`).join('');
   const pieces=blocks.map(({stage,offset,length},i)=>{
     const prev=blocks[i-1]?.stage;
     const connector=i?`<i class="h-bridge" style="left:${offset/total*100}%;top:${12.5+25*Math.min(stage,prev)}%;height:${Math.abs(stage-prev)*25}%"></i>`:'';
     const label=`${phases[stage]} · ${clock(start+offset)} – ${clock(start+offset+length)} · ${display('sleep',length)}`;
-    return connector+`<span data-block="${i}" data-phase="${stage}" aria-label="${label}" style="width:${100*length/total}%;left:${100*offset/total}%;top:${25*stage}%"><i></i></span>`;
+    return connector+`<span data-block="${i}" data-phase="${stage}" aria-label="${label}" style="width:${100*length/total}%;left:${100*offset/total}%;--level:${25*stage}%"><i></i></span>`;
   }).join('');
-  const times=[0,.33,.67,1].map(f=>`<span>${clock(start+Math.round(total*f))}</span>`).join('');
-  return `<section class="h-sleep">${header}
-    <div class="h-sub"><span class="h-stage-caption">${clock(start)} – ${clock(wake)} · ${display('sleep',total)} in bed</span></div>
-    <div class="h-hypno"><div class="h-phase-list">${rows}</div>
-      <div class="h-blocks" tabindex="0" role="group" aria-label="Sleep stages. Use the arrow keys to inspect intervals.">${pieces}</div>
-    </div><div class="h-times">${times}</div></section>`;
-}
-function details(){
-  const content={readings:matrix,stages,trends};
-  const rows=panels.map(([id,title,symbol])=>{
-    const open=state.panel===id;
-    const label=link({panel:open?'':id},icon(symbol)+title+icon('right'),
-      `id="show-${id}" data-panel="${id}" aria-expanded="${open}" aria-controls="panel-${id}"`);
-    return `<section class="h-disclosure"><h2>${label}</h2>
-      <div id="panel-${id}" aria-labelledby="show-${id}"${open?'':' hidden'}>${open?content[id]():''}</div>
-    </section>`;
-  });
-  return `<div class="h-details">${rows.join('')}</div>`;
+  const times=[0,1/3,2/3,1].map(f=>`<span>${clock(start+Math.round(total*f))}</span>`).join('');
+  return `<section class="h-card h-sleep">${header}
+    <div class="h-sub"><span class="h-stage-caption">${clock(start)} – ${clock(wake)}<span class="h-bedtime"> · ${display('sleep',total)} in bed</span></span></div>
+    <div class="h-night">
+      ${stageRing(totals,total)}
+      <div class="h-timeline">
+        <div class="h-hypno"><div class="h-phase-list">${rows}</div>
+          <div class="h-blocks" tabindex="0" role="group" aria-label="Sleep stages. Use the arrow keys to inspect intervals.">${pieces}</div>
+        </div><div class="h-times">${times}</div>
+      </div>
+    </div></section>`;
 }
 function journal(){
   const day=records[index()];
@@ -274,9 +289,9 @@ function render(){
   document.documentElement.dataset.scheme=theme==='auto'?(dark.matches?'dark':'light'):theme;
   document.body.classList.add('s-study','with-nav','personal');
   const home=view==='home';
-  document.body.classList.toggle('focus-home',home);
+  document.body.classList.toggle('day-home',home);
   document.title=(home?fieldTitle(state.metric):titles[view])+' · Sleepington';
-  main.innerHTML=header()+`<section class="s-space h-page">${home?chart()+details():heading(titles[view])+(view==='journal'?journal():connections())}
+  main.innerHTML=header()+`<section class="s-space h-page">${home?dashboard():heading(titles[view])+(view==='journal'?journal():connections())}
     <footer><span>Fictional readings · ${dateText(days[0])} – ${dateText(days.at(-1))}, 2026</span>
     <a href="?gallery=1">Earlier designs ${icon('right')}</a></footer></section>`;
   document.querySelector('#share-fallback').hidden=true;
@@ -285,15 +300,26 @@ function render(){
 function mountStages() {
   const zone=main.querySelector('.h-blocks');
   if(!zone)return;
-  const caption=main.querySelector('.h-stage-caption'),initial=caption.textContent;
+  const caption=main.querySelector('.h-stage-caption'),initial=caption.innerHTML;
+  const night=main.querySelector('.h-night'),ring=night.querySelector('.h-ring');
+  const total=ring.querySelector('b').textContent;
+  const lengths=[...night.querySelectorAll('.h-phase-list b')].map(el=>el.textContent);
   const blocks=[...zone.querySelectorAll('[data-block]')];
   let current;
-  function inspect(block){
+  function inspect(block,phase=block?.dataset.phase){
     current?.removeAttribute('data-active');
     current=block;
     current?.setAttribute('data-active','');
-    caption.textContent=current?.getAttribute('aria-label') || initial;
+    if(current)caption.textContent=current.getAttribute('aria-label');
+    else caption.innerHTML=initial;
+    ring.querySelector('b').textContent=lengths[phase]||total;
+    ring.querySelector('small').textContent=phases[phase]||'In bed';
+    for(const el of night.querySelectorAll('[data-phase]')){
+      el.toggleAttribute('data-muted',phase!==undefined && el.dataset.phase!==phase);
+    }
   }
+  ring.addEventListener('pointerover',e=>inspect(null,e.target.dataset.phase));
+  ring.addEventListener('pointerleave',()=>inspect(null));
   zone.addEventListener('pointerover',e=>inspect(e.target.closest('[data-block]')));
   zone.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')inspect(null);});
   zone.addEventListener('click',e=>inspect(e.target.closest('[data-block]')));
@@ -308,6 +334,7 @@ function mountStages() {
 
 function mountChart(){
   const zone=main.querySelector('.h-plot-zone');
+  if(!zone)return;
   const targets=[...zone.querySelectorAll('[data-night]')];
   const original=zone.querySelector('[aria-current]');
   let selected=original,drag;
@@ -322,11 +349,11 @@ function mountChart(){
     target.setAttribute('aria-current','true');
     selected=target;
     const day=target.dataset.night,record=records[days.indexOf(day)];
-    main.querySelector('[data-chosen-date]').textContent=fullDay(day);
-    if(state.panel==='readings'){
-      if(state.baseline)main.querySelector('[data-table-note]').textContent=baselineLabel(day);
-      main.querySelector('.h-table-body').innerHTML=matrixRows(day);
-    }
+    main.querySelector('[data-chosen-date]').textContent=dayLabel(day);
+    if(state.baseline)main.querySelector('[data-table-note]').textContent=baselineLabel(day);
+    main.querySelector('.h-table-body').innerHTML=matrixRows(day);
+    main.querySelector('.h-sleep').outerHTML=stages(day);
+    mountStages();
     for(const label of main.querySelectorAll('[data-legend]')) {
       const reading=record[label.dataset.legend][state.metric];
       label.querySelector('strong').innerHTML=pretty(state.metric,reading);
@@ -359,11 +386,10 @@ function mountChart(){
     targets[targets.indexOf(e.target)+(e.key==='ArrowLeft'?-1:1)]?.focus({preventScroll:true});
   });
 }
-function revealPanel(){
-  const active=main.querySelector('.h-disclosure:has([aria-expanded="true"])');
-  if(!active)return;
-  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
-  active.scrollIntoView({block:'nearest',behavior:motion});
+// Older shared links opened one detail at a time. Keep their target in view.
+function revealSection(){
+  const selector={readings:'.h-matrix',stages:'.h-sleep'}[state.panel];
+  if(selector && state.view==='home')main.querySelector(selector)?.scrollIntoView({block:'nearest'});
 }
 function visit(target,anchor,keyboard=false){
   const last=state,scroll=scrollY;
@@ -380,7 +406,7 @@ function visit(target,anchor,keyboard=false){
     if(keyboard)main.querySelector('h1').focus({preventScroll:true});
     return;
   }
-  if(anchor?.hasAttribute('data-panel') && state.panel)revealPanel();
+  if(anchor?.hasAttribute('data-panel'))main.querySelector('.h-trend').scrollIntoView({block:'nearest'});
   if(keyboard && anchor){
     const key=Object.keys(anchor.dataset).find(k=>!['local','key'].includes(k));
     const match=[...main.querySelectorAll('a[data-local]')].find(a=>key&&a.dataset[key]===anchor.dataset[key]&&a.getClientRects().length);
@@ -421,4 +447,4 @@ dark.addEventListener('change',()=>{if(state.theme==='auto')render();});
 history.scrollRestoration='manual';
 window.addEventListener('popstate',()=>visit());
 render();
-if(state.panel && !history.state?.scroll)revealPanel();
+if(state.panel && !history.state?.scroll)revealSection();
