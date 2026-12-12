@@ -1,9 +1,9 @@
-import {icon,navigation,sectionUrl} from './navigation.mjs?v=personal-1';
-import {days,records,fields,devices,sources,stats,display,diff,group,sleepStages,phases,period,tick,fullDay,dateText} from './home-data.mjs?v=personal-1';
+import {icon,navigation,sectionUrl} from './navigation.mjs?v=focus-2';
+import {days,records,fields,devices,sources,stats,display,diff,sleepStages,phases,period,tick,fullDay,dateText} from './home-data.mjs?v=focus-2';
 
 const main=document.querySelector('#content');
 const dark=matchMedia('(prefers-color-scheme: dark)');
-const narrow=matchMedia('(max-width: 880px)');
+const panels=[['readings','All metrics','readings'],['stages','Sleep stages','stages'],['trends','Trend summary','trend']];
 const sourceIds=Object.keys(sources);
 const metrics=Object.keys(fields);
 const durations=['7','28','90','all'];
@@ -15,6 +15,7 @@ function parse(){
   const hide=devices[metric].filter(id=>q.get('hide')?.split(',').includes(id));
   return {
     view:pick(views,q.get('view')),metric,
+    panel:pick(['',...panels.map(([id])=>id)],q.get('panel')),
     night:days.includes(q.get('night'))?q.get('night'):days.at(-1),
     stage:pick(sourceIds,q.get('stage')),duration:pick(durations,q.get('duration')),
     hide:hide.length<devices[metric].length?hide:[],baseline:q.get('baseline')==='1',
@@ -30,7 +31,6 @@ const urls=(change={})=>{
 function link(change,body,attrs='',active=false){
   return `<a href="${urls(change)}" data-local ${attrs}${active?' aria-current="true"':''}>${body}</a>`;
 }
-const dayTitle=day=>dateText(day,{weekday:'long',month:'short',day:'numeric'});
 function header(){
   return `<header class="s-top"><div>
     <a href="${sectionUrl('home',state)}" class="s-logo" aria-label="Sleepington home">${icon('moon')}<span>sleepington</span><small>Sample</small></a>
@@ -62,19 +62,11 @@ function metricLabel(key) {
   return `<span class="h-key">${icon(key)}<span>${key==='hrv'?'HRV':key==='pulse'?'Resting HR':name}</span><span>${short}</span></span>`;
 }
 const sourceLabel=id=>`<span data-src="${id}" class="h-source"><i></i>${sources[id]}</span>`;
-const pretty=(key,value)=>display(key,value).replace(/ (ms|bpm)$/,' <small>$1</small>');
+const pretty=(key,value)=>display(key,value).replace(/(ms|bpm|h|m|%)/g,'<small>$1</small>');
 function magnitude(key,n) {
   if(!Number.isFinite(n))return '—';
   if(key==='recovery'||key==='score')return Math.round(n)+(Math.round(n)===1?' pt':' pts');
   return display(key,n);
-}
-function spread(record){
-  const key=state.metric;
-  const values=devices[key].filter(id=>!state.hide.includes(id)).map(id=>record[id][key]).filter(Number.isFinite);
-  if(!values.length)return 'No readings';
-  if(values.length===1)return '1 reading';
-  const gap=Math.max(...values)-Math.min(...values);
-  return gap?magnitude(key,gap)+' between trackers':'Trackers agree';
 }
 function readouts(day){
   const row=records[days.indexOf(day)],key=state.metric;
@@ -103,17 +95,21 @@ function scale(key,all){
   for(let n=top;n>=bottom;n-=step)marks.push({value:n,label:isTime?n/60+'h':n+(key==='recovery'?'%':'')});
   return {marks,at:n=>6+88*(top-n)/(top-bottom)};
 }
+// Use the slope on both sides of each point. Flatten local extrema and keep gaps.
 function path(points){
-  let prev;
-  return points.map(p=>{
-    let part='';
-    if(p){
-      const [x,y]=p;
-      const bend=prev?(x-prev[0])*.34:0;
-      part=prev?`C${prev[0]+bend} ${prev[1]} ${x-bend} ${y} ${x} ${y}`:`M${x} ${y}`;
-    }
-    prev=p;
-    return part;
+  function tangent(i) {
+    const a=points[i-1],b=points[i],c=points[i+1];
+    if(!a)return c?c[1]-b[1]:0;
+    if(!c)return b[1]-a[1];
+    const left=b[1]-a[1],right=c[1]-b[1];
+    return left*right<=0?0:2*left*right/(left+right);
+  }
+  return points.map((p,i)=>{
+    if(!p)return '';
+    const [x,y]=p,prev=points[i-1];
+    if(!prev)return `M${x} ${y}`;
+    const dx=(x-prev[0])/3;
+    return `C${prev[0]+dx} ${prev[1]+tangent(i-1)/3} ${x-dx} ${y-tangent(i)/3} ${x} ${y}`;
   }).join(' ');
 }
 function plot(series) {
@@ -128,7 +124,11 @@ function plot(series) {
   }).join('');
   const labels=new Set(Array.from({length:5},(_,n)=>Math.round(n*(len-1)/4)));
   const zones=series.map((r,i)=>{
-    const dots=ids.map(id=>Number.isFinite(r[id][key])?`<i data-src="${id}" style="top:${axis.at(r[id][key])}%"></i>`:'').join('');
+    const dots=ids.map(id=>{
+      if(!Number.isFinite(r[id][key]))return '';
+      const isolated=![series[i-1],series[i+1]].some(neighbor=>Number.isFinite(neighbor?.[id][key]));
+      return `<i data-src="${id}" ${isolated?'data-isolated':''} style="top:${axis.at(r[id][key])}%"></i>`;
+    }).join('');
     const desc=ids.map(id=>sources[id]+' '+display(key,r[id][key])).join(', ');
     const day=len===7?tick(r.day):labels.has(i)?dateText(r.day):'';
     const date=day?`<span>${day}</span>`:'';
@@ -138,22 +138,51 @@ function plot(series) {
     ${guides}<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
     <div class="h-plot-zone">${zones}</div></div>`;
 }
+function dateRange(series) {
+  const a=series[0].day,b=series.at(-1).day;
+  return dateText(a)+' – '+(a.slice(0,7)===b.slice(0,7)?Number(b.slice(-2)):dateText(b));
+}
+function rangeLabel(series) {
+  const shortDate=day=>dateText(day,{month:'numeric',day:'numeric'});
+  const compact=shortDate(series[0].day)+'–'+shortDate(series.at(-1).day);
+  return `<b><span>${dateRange(series)}</span><span>${compact}</span></b>`;
+}
+function fieldTitle(key){
+  return fields[key][key==='hrv'||key==='pulse'?1:0];
+}
 function chart(){
   const {metric,duration,night}=state;
   const series=period(index(),duration);
-  const source=devices[metric].find(id=>!state.hide.includes(id));
-  const values=stats(series,metric,source);
   const periods=durations.map(d=>link({duration:d},d==='all'?'All':d+'D',`data-duration="${d}" aria-label="${d==='all'?'All available':d+' days'}"`,d===duration)).join('');
-  const info=[['Average',display(metric,values.mean)],['Low – high',display(metric,values.low)+' – '+display(metric,values.high)],['Daily swing',magnitude(metric,values.swing)]];
-  return `<section class="h-card h-trend">
-    <div class="h-title"><h2>${fields[metric][metric==='hrv'||metric==='pulse'?1:0]}</h2><nav class="h-ranges" aria-label="Chart range">${periods}</nav></div>
-    <div class="h-sub"><span data-inspect>${spread(records[index()])}</span><span>${dateText(series[0].day)} – ${dateText(series.at(-1).day)}</span></div>
-    <div class="h-legend">${readouts(night)}</div>
-    ${plot(series)}
-    <div class="h-stats" data-src="${source}" role="group" aria-label="${sources[source]} statistics over ${values.count} days" title="${sources[source]} · ${values.count} days tracked. Daily swing is the average absolute change between consecutive days.">
-      ${info.map(([title,num],i)=>`<div><span>${i?'':sources[source]+' '}${title.toLowerCase()}</span><b>${num}</b></div>`).join('')}
+  const step=duration==='all'?days.length:Number(duration);
+  const canReverse=series[0]!==records[0];
+  const week=duration==='7';
+  const earlier=canReverse?-Math.min(index(),step):-step;
+  return `<div class="h-focus-head">
+      <h1 tabindex="-1">${fieldTitle(metric)}</h1>
+      <nav class="s-week h-date" aria-label="Choose day">${move(-1,'Previous day')}<b data-chosen-date>${fullDay(night)}</b>${move(1,'Next day')}</nav>
     </div>
-  </section>`;
+    <section class="h-trend" aria-label="Compare sources">
+      <div class="h-legend">${readouts(night)}</div>
+      ${plot(series)}
+      <div class="h-controls">
+        <nav class="s-week h-span" aria-label="Browse periods">${duration==='all'?'':move(earlier,week?'Previous week':'Previous period')}${rangeLabel(series)}${duration==='all'?'':move(step,week?'Next week':'Next period')}</nav>
+        <nav class="h-ranges" aria-label="Chart range">${periods}</nav>
+      </div>
+    </section>`;
+}
+function trends() {
+  const series=period(index(),state.duration),key=state.metric;
+  const rows=devices[key].map(id=>{
+    const {mean,low,high,swing,count}=stats(series,key,id);
+    return `<tr><th scope="row">${sourceLabel(id)}<small>${count} of ${series.length} days</small></th>
+      <td>${display(key,mean)}</td><td>${display(key,low)}</td><td>${display(key,high)}</td><td>${magnitude(key,swing)}</td></tr>`;
+  }).join('');
+  return `<section class="h-summary">
+    <table><caption>${fieldTitle(key)} · ${dateRange(series)}</caption>
+      <thead><tr><th scope="col">Source</th><th scope="col">Avg</th><th scope="col">Low</th><th scope="col">High</th><th scope="col">Swing</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table><p>Swing is the average size of the change between consecutive tracked days.</p></section>`;
 }
 function matrixRows(day) {
   const i=days.indexOf(day),record=records[i];
@@ -164,7 +193,7 @@ function matrixRows(day) {
     const description=state.baseline
       ? ['Day '+display(key,record.whoop[key]),'Usual '+display(key,mean),'Change '+diff(key,record.whoop[key],mean)]
       : sourceIds.map(id=>sources[id]+' '+display(key,record[id][key]));
-    return link({metric:key,hide:[]},metricLabel(key)+(state.baseline?usual:row),
+    return link({metric:key,hide:[],panel:''},metricLabel(key)+(state.baseline?usual:row),
       `data-stat="${key}" data-key="${key}" aria-label="Chart ${fields[key][0]}, ${description.join(', ')}"`,key===state.metric);
   }).join('');
 }
@@ -174,9 +203,11 @@ function baselineLabel(day){
 }
 function matrix(){
   const mode=state.baseline;
-  return `<section class="h-card h-matrix">
-    <div class="h-title"><h2>Daily readings</h2>${link({baseline:!mode},icon('compare')+(mode?'Sources':'Vs. usual'),'data-baseline')}</div>
-    <div class="h-sub"><span data-table-day>${dayTitle(state.night)}</span><span data-table-note>${mode?baselineLabel(state.night):'Select a row to chart it'}</span></div>
+  return `<section class="h-matrix">
+    <div class="h-title">
+      <span data-table-note>${mode?baselineLabel(state.night):'Select a metric to chart'}</span>
+      ${link({baseline:!mode},icon('compare')+(mode?'Sources':'Vs. usual'),'data-baseline')}
+    </div>
     <div class="h-table">
       <div class="h-table-top"><span>Metric</span>${mode?'<span>Day</span><span>Usual</span><span>Change</span>':sourceIds.map(sourceLabel).join('')}</div>
       <div class="h-table-body">${matrixRows(state.night)}</div>
@@ -192,8 +223,8 @@ function stages(){
   const {night,stage}=state;
   const sleep=sleepStages(night,stage);
   const switches=sourceIds.map(id=>link({stage:id},sources[id],`data-stage="${id}"`,stage===id)).join('');
-  const header=`<div class="h-title"><h2>Sleep stages</h2><nav class="h-stages" aria-label="Stage source">${switches}</nav></div>`;
-  if(!sleep)return `<section class="h-card h-sleep">${header}<p class="h-none">No ${sources[stage]} stages for ${fullDay(night)}.</p></section>`;
+  const header=`<div class="h-title"><span>${dateText(night)}</span><nav class="h-stages" aria-label="Stage source">${switches}</nav></div>`;
+  if(!sleep)return `<section class="h-sleep">${header}<p class="h-none">No ${sources[stage]} stages for ${fullDay(night)}.</p></section>`;
   const {blocks,total,totals,start,wake}=sleep;
   const rows=phases.map((phase,i)=>`<div data-phase="${i}"><span>${phase}</span><i></i><b>${display('sleep',totals[i])}</b></div>`).join('');
   const pieces=blocks.map(({stage,offset,length},i)=>{
@@ -203,28 +234,27 @@ function stages(){
     return connector+`<span data-block="${i}" data-phase="${stage}" aria-label="${label}" style="width:${100*length/total}%;left:${100*offset/total}%;top:${25*stage}%"><i></i></span>`;
   }).join('');
   const times=[0,.33,.67,1].map(f=>`<span>${clock(start+Math.round(total*f))}</span>`).join('');
-  return `<section class="h-card h-sleep">${header}
+  return `<section class="h-sleep">${header}
     <div class="h-sub"><span class="h-stage-caption">${clock(start)} – ${clock(wake)} · ${display('sleep',total)} in bed</span></div>
     <div class="h-hypno"><div class="h-phase-list">${rows}</div>
       <div class="h-blocks" tabindex="0" role="group" aria-label="Sleep stages. Use the arrow keys to inspect intervals.">${pieces}</div>
     </div><div class="h-times">${times}</div></section>`;
 }
-function friendos(){
-  const rows=group(state.night);
-  const title=`<div class="h-title"><h2>Friendos</h2><a class="h-open" href="${sectionUrl('scorecard',state)}">${rows?'Scorecard':'Recent standings'} ${icon('right')}</a></div>`;
-  if(!rows)return `<section class="h-card h-friends">${title}<div class="h-none">Group readings start Oct 29 in this preview.</div></section>`;
-  const items=rows.map(({key,rank,eligible,value,median})=>{
-    const url=sectionUrl('scorecard',{...state,metric:key});
-    return `<a href="${url}&member=you" data-key="${key}" data-place="${key}">${metricLabel(key)}
-      <b>${display(key,value)}</b><span>${display(key,median)}</span><span><b>#${rank}</b> of ${eligible}</span>${icon('right')}</a>`;
-  }).join('');
-  return `<section class="h-card h-friends">${title}<div class="h-sub">${fullDay(state.night)} · WHOOP</div>
-    <div class="h-ranks"><div><span>Metric</span><span>You</span><span>Median</span><span>Rank</span></div>${items}</div>
-  </section>`;
+function details(){
+  const content={readings:matrix,stages,trends};
+  const rows=panels.map(([id,title,symbol])=>{
+    const open=state.panel===id;
+    const label=link({panel:open?'':id},icon(symbol)+title+icon('right'),
+      `id="show-${id}" data-panel="${id}" aria-expanded="${open}" aria-controls="panel-${id}"`);
+    return `<section class="h-disclosure"><h2>${label}</h2>
+      <div id="panel-${id}" aria-labelledby="show-${id}"${open?'':' hidden'}>${open?content[id]():''}</div>
+    </section>`;
+  });
+  return `<div class="h-details">${rows.join('')}</div>`;
 }
 function journal(){
   const day=records[index()];
-  const rows=period(index(),'7').slice().reverse().map(row=>link({view:'home',night:row.day},
+  const rows=period(index(),'7').slice().reverse().map(row=>link({view:'home',night:row.day,panel:''},
     `<span>${fullDay(row.day)}</span>${['sleep','score','recovery','workout'].map(key=>`<b>${display(key,row.whoop[key])}</b>`).join('')}${icon('right')}`,
     `data-entry="${row.day}"`,row===day)).join('');
   return `<section class="h-card h-journal"><div class="h-title"><h2>Week in review</h2>${link({view:'home'},'View day '+icon('right'),'class="h-open"')}</div>
@@ -234,7 +264,7 @@ function connections(){
   return `<section class="h-card h-links"><h2>Your sources</h2><div class="h-sub">Fictional readings for this preview</div>${sourceIds.map(id=>{
     const labels=metrics.filter(key=>devices[key].includes(id)).map(key=>fields[key][1]);
     const count=records.filter(r=>Number.isFinite(r[id].sleep)).length;
-    return link({view:'home',metric:'sleep',stage:id,hide:sourceIds.filter(v=>v!==id)},
+    return link({view:'home',metric:'sleep',stage:id,panel:'',hide:sourceIds.filter(v=>v!==id)},
       `<div>${sourceLabel(id)}<p>${labels.join(' · ')}</p></div><small>${count} nights</small>${icon('right')}`,`data-device="${id}"`);
   }).join('')}</section>`;
 }
@@ -243,10 +273,10 @@ function render(){
   const {view,theme}=state;
   document.documentElement.dataset.scheme=theme==='auto'?(dark.matches?'dark':'light'):theme;
   document.body.classList.add('s-study','with-nav','personal');
-  document.title=titles[view]+' · Sleepington';
-  main.innerHTML=header()+`<section class="s-space h-page">${heading(titles[view])}
-    ${view==='journal'?journal():view==='connections'?connections():
-      `<div class="h-grid">${chart()}${matrix()}${stages()}${friendos()}</div>`}
+  const home=view==='home';
+  document.body.classList.toggle('focus-home',home);
+  document.title=(home?fieldTitle(state.metric):titles[view])+' · Sleepington';
+  main.innerHTML=header()+`<section class="s-space h-page">${home?chart()+details():heading(titles[view])+(view==='journal'?journal():connections())}
     <footer><span>Fictional readings · ${dateText(days[0])} – ${dateText(days.at(-1))}, 2026</span>
     <a href="?gallery=1">Earlier designs ${icon('right')}</a></footer></section>`;
   document.querySelector('#share-fallback').hidden=true;
@@ -292,16 +322,16 @@ function mountChart(){
     target.setAttribute('aria-current','true');
     selected=target;
     const day=target.dataset.night,record=records[days.indexOf(day)];
-    main.querySelector('[data-inspect]').textContent=spread(record);
     main.querySelector('[data-chosen-date]').textContent=fullDay(day);
-    if(state.baseline)main.querySelector('[data-table-note]').textContent=baselineLabel(day);
-    main.querySelector('[data-table-day]').textContent=dayTitle(day);
+    if(state.panel==='readings'){
+      if(state.baseline)main.querySelector('[data-table-note]').textContent=baselineLabel(day);
+      main.querySelector('.h-table-body').innerHTML=matrixRows(day);
+    }
     for(const label of main.querySelectorAll('[data-legend]')) {
       const reading=record[label.dataset.legend][state.metric];
       label.querySelector('strong').innerHTML=pretty(state.metric,reading);
       if(label.title)label.setAttribute('aria-label',label.title+', '+display(state.metric,reading));
     }
-    main.querySelector('.h-table-body').innerHTML=matrixRows(day);
   }
   zone.addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse')return;
@@ -329,6 +359,12 @@ function mountChart(){
     targets[targets.indexOf(e.target)+(e.key==='ArrowLeft'?-1:1)]?.focus({preventScroll:true});
   });
 }
+function revealPanel(){
+  const active=main.querySelector('.h-disclosure:has([aria-expanded="true"])');
+  if(!active)return;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+  active.scrollIntoView({block:'nearest',behavior:motion});
+}
 function visit(target,anchor,keyboard=false){
   const last=state,scroll=scrollY;
   if(target && target!==location.search){
@@ -339,13 +375,15 @@ function visit(target,anchor,keyboard=false){
   render();
   window.scrollTo(0,target?(last.view===state.view?scroll:0):history.state?.scroll??0);
   if(state.view!==last.view)main.querySelector('h1').focus({preventScroll:true});
-  if(anchor?.hasAttribute('data-stat') && narrow.matches){
-    const panel=main.querySelector('.h-trend');
-    if(panel.getBoundingClientRect().top<main.querySelector('.h-head').offsetHeight)panel.scrollIntoView({block:'start'});
+  if(anchor?.hasAttribute('data-stat')){
+    window.scrollTo(0,0);
+    if(keyboard)main.querySelector('h1').focus({preventScroll:true});
+    return;
   }
+  if(anchor?.hasAttribute('data-panel') && state.panel)revealPanel();
   if(keyboard && anchor){
     const key=Object.keys(anchor.dataset).find(k=>!['local','key'].includes(k));
-    const match=[...main.querySelectorAll('a[data-local]')].find(a=>key&&a.dataset[key]===anchor.dataset[key]);
+    const match=[...main.querySelectorAll('a[data-local]')].find(a=>key&&a.dataset[key]===anchor.dataset[key]&&a.getClientRects().length);
     (match||main.querySelector('.h-legend a'))?.focus({preventScroll:true});
   }
 }
@@ -383,3 +421,4 @@ dark.addEventListener('change',()=>{if(state.theme==='auto')render();});
 history.scrollRestoration='manual';
 window.addEventListener('popstate',()=>visit());
 render();
+if(state.panel && !history.state?.scroll)revealPanel();

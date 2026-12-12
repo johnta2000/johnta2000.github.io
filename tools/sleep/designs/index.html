@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
   <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
   <link rel="stylesheet" href="./standings.css?v=card-3">
-  <link rel="stylesheet" href="./home.css?v=personal-1">
+  <link rel="stylesheet" href="./home.css?v=focus-2">
   <script>
     const reviewView = new URLSearchParams(location.search).get('view');
     const personal = ['home','journal','connections'].includes(reviewView);
@@ -28,7 +28,7 @@
   </script>
   <script type="module">
     if (personal) {
-      await import('./home.mjs?v=personal-1');
+      await import('./home.mjs?v=focus-2');
     } else if (document.documentElement.classList.contains('standings-preview')) {
       await import('./standings.mjs?v=personal-1');
     } else {

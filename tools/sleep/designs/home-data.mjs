@@ -1,6 +1,6 @@
 // Entirely fictional. The last four weeks use the exact same daily values as "You" in Groups.
 import {ladderWeeks} from './sample-history.mjs';
-import {format,metricKeys,metrics} from './sample.mjs';
+import {format,metricKeys} from './sample.mjs';
 export const sources = {whoop:'WHOOP',eight:'Eight Sleep',apple:'Apple Health'};
 export const fields = {
   sleep:['Time asleep','Sleep'],score:['Sleep score','Score'],recovery:['Recovery','Recovery'],
@@ -61,18 +61,6 @@ export function stats(series,key,source) {
   const values=readings.filter(Number.isFinite);
   const steps=readings.slice(1).flatMap((v,i)=>Number.isFinite(v) && Number.isFinite(readings[i])?[Math.abs(v-readings[i])]:[]);
   return {mean:avg(values),low:values.length?Math.min(...values):null,high:values.length?Math.max(...values):null,swing:avg(steps),count:values.length};
-}
-export function group(day) {
-  const week=ladderWeeks.find(w=>w.dates.includes(day));
-  if(!week)return null;
-  return metricKeys.map(key=>{
-    const rows=week.nightly[key][week.dates.indexOf(day)];
-    const {rank,eligible,value}=rows.find(row=>row.person.id==='you');
-    const numbers=rows.filter(row=>row.rank).map(row=>row.value);
-    const mid=(numbers.length-1)/2;
-    const median=numbers.length?(numbers[Math.floor(mid)]+numbers[Math.ceil(mid)])/2:null;
-    return {key,label:metrics[key].label,rank,eligible,value,median};
-  });
 }
 export const phases=['Awake','REM','Light','Deep'];
 export function sleepStages(date,id) {

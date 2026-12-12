@@ -4,6 +4,9 @@ const symbols = {
   connections:'<path d="m14 7 2-2a4.25 4.25 0 0 1 6 6l-4 4a4.3 4.3 0 0 1-6 0m-2 2-2 2a4.25 4.25 0 0 1-6-6l4-4a4.3 4.3 0 0 1 6 0m-4 7 8-8"/>',
   hrv:'<path d="M2 12h4l3-9 5 18 3-12 2 3h3"/>',
   pulse:'<path d="M12 21C9 18.5 2 14 2 8.3a5.4 5.4 0 0 1 10-2.8 5.4 5.4 0 0 1 10 2.8C22 14 15 18.5 12 21Z"/>',
+  trend:'<path d="M3 18 10 11l4 4 7-9M15 6h6v6"/>',
+  stages:'<path d="M3 7h4v6h5v5h5V9h4"/>',
+  readings:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   moon:'<path fill="currentColor" stroke="none" d="M20.8 14.1A9.6 9.6 0 0 1 10 2.4a9.85 9.85 0 1 0 10.8 11.7Z"/><path fill="currentColor" stroke="none" d="M17 1c.65 3.8 1.5 4.6 5.3 5.4-3.8.8-4.65 1.6-5.3 5.4-.8-3.8-1.6-4.6-5.4-5.4C15.4 5.6 16.2 4.8 17 1Z"/>',
   sleep:'<path d="M21 14a9.5 9.5 0 0 1-11-11A9.5 9.5 0 1 0 21 14Z"/><path d="M17.5 3v5m-2.5-2.5h5"/>',
@@ -43,6 +46,7 @@ export function sectionUrl(view,s) {
     if (s.duration && s.duration!=='7') q.set('duration',s.duration);
     if (s.stage && s.stage!=='whoop') q.set('stage',s.stage);
     if (s.hide?.length) q.set('hide',s.hide.join(','));
+    if (s.panel) q.set('panel',s.panel);
     if (s.baseline) q.set('baseline','1');
   }
   if (s.theme && s.theme!=='auto') q.set('theme',s.theme);
