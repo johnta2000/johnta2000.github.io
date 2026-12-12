@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./person-review.css">
   <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
   <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
-  <link rel="stylesheet" href="./standings.css?v=week-1">
+  <link rel="stylesheet" href="./standings.css?v=pair-2">
   <script>
     const reviewView = new URLSearchParams(location.search).get('view');
     if (reviewView === 'ladder' || reviewView === 'scorecard') {
@@ -26,7 +26,7 @@
   </script>
   <script type="module">
     if (document.documentElement.classList.contains('standings-preview')) {
-      await import('./standings.mjs?v=week-1');
+      await import('./standings.mjs?v=pair-2');
     } else {
       await import('./studio.js?v=week-1');
     }
