@@ -93,6 +93,41 @@ test("invalid stage totals are not graphed as negative light sleep", () => {
     400,
   );
 });
+test("stage totals use asleep time and preserve the provenance of the remainder", () => {
+  const night = row("2026-10-03", "whoop", 430, {
+    asleepAt: "2026-10-02T23:00:00Z", wokeAt: "2026-10-03T07:00:00Z",
+    deepMinutes: 80, remMinutes: 100,
+  });
+  const totals = model.stageTotals(night);
+  assert.deepEqual(totals, {
+    total: 430,
+    parts: [
+      { label: "REM", minutes: 100 },
+      { label: "Light", minutes: 250 },
+      { label: "Deep", minutes: 80 },
+    ],
+  });
+  for (const source of ["apple_health", "eightsleep", "manual"]) {
+    const imported = model.stageTotals({ ...night, source });
+    assert.deepEqual(imported.parts[1], { label: "Other sleep", minutes: 250 });
+  }
+  const garmin = model.stageTotals({ ...night, source: "garmin", lightMinutes: 240 });
+  assert.deepEqual(garmin.parts[1], { label: "Light", minutes: 240 });
+  assert.deepEqual(garmin.parts[3], { label: "Unclassified", minutes: 10 });
+});
+test("stage totals reject incomplete and inconsistent data without inventing missing stages", () => {
+  const night = row("2026-10-03", "garmin", 400, { deepMinutes: 90, remMinutes: 100 });
+  assert.equal(model.stageTotals(null), null);
+  assert.equal(model.stageTotals(night), null);
+  assert.equal(model.stageTotals({ ...night, lightMinutes: 211 }), null);
+  assert.equal(model.stageTotals({ ...night, lightMinutes: 200, deepMinutes: -1 }), null);
+  assert.equal(model.stageTotals({ ...night, source: "whoop", remMinutes: undefined }), null);
+  const fractional = model.stageTotals({
+    ...night, durationMinutes: 400.3, lightMinutes: 210.1, remMinutes: 100.2,
+  });
+  assert.equal(fractional.parts.length, 3);
+  assert.equal(model.stageTotals({ ...night, lightMinutes: 200, remMinutes: 0 }).parts[0].minutes, 0);
+});
 test("durations round across hour boundaries and preserve genuine zero", () => {
   assert.equal(model.duration(479.8), "8h 00m");
   assert.equal(model.duration(0), "0m");
@@ -113,6 +148,11 @@ test("sample data is deterministic, separate, and covers all ranges with a previ
   assert.deepEqual(first, second);
   first.nights[0].score = -1;
   assert.notEqual(first.nights[0].score, second.nights[0].score);
+  assert.equal(second.whoopDays.length, 98);
+  assert.equal(second.whoopDays.at(-1).sleepDate, "2026-10-03");
+  assert.ok(second.whoopDays.every(day => day.recovery >= 0 && day.recovery <= 100));
+  assert.ok(second.whoopDays.some(day => day.workoutMinutes === 0));
+  assert.ok(second.whoopDays.some(day => day.workoutMinutes > 0));
   assert.equal(model.stats(second.nights, "score", 90, "2026-10-03").count, 90);
   assert.equal(
     model.stats(second.nights, "score", 90, "2026-10-03").previousCount,
@@ -168,6 +208,25 @@ test('personal history aligns sources by date without mixing native scores or fi
   assert.deepEqual(history.rows[1],{});
   assert.equal(model.value(history.rows[2].whoop,'score'),undefined);
   assert.equal(history.rows[2].whoop.hrv,61);
+});
+
+test("daily WHOOP recovery and activity preserve zeros, missing days and Garmin readings", () => {
+  const night = row("2026-10-01", "whoop", 425, { hrv: 65 });
+  const garmin = row("2026-10-01", "garmin", 430, { workoutMinutes: 55, workoutCount: 1 });
+  const days = [
+    { sleepDate: "2026-10-01", recovery: 70, strain: 9, workoutMinutes: 0, workoutCount: 0, hrv: null, score: 12 },
+    { sleepDate: "2026-10-03", workoutMinutes: 30.5, workoutCount: 1, recovery: NaN },
+  ];
+  const history = model.providerHistory([night, garmin], days, 3, "2026-10-03");
+  assert.deepEqual(history.rows[0].whoop, {
+    ...night, recovery: 70, strain: 9, workoutMinutes: 0, workoutCount: 0,
+  });
+  assert.equal(night.recovery, undefined);
+  assert.deepEqual(history.rows[0].garmin, garmin);
+  assert.deepEqual(history.rows[1], {});
+  assert.deepEqual(history.rows[2].whoop, {
+    source: "whoop", sleepDate: "2026-10-03", workoutMinutes: 30.5, workoutCount: 1,
+  });
 });
 
 test("All spans the actual calendar history, includes old imports, and ignores invalid/future dates", () => {

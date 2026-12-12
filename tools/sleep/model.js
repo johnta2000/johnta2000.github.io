@@ -93,10 +93,29 @@
       { label: "Deep", minutes: row.deepMinutes, color: "#648877" },
       { label: "REM", minutes: row.remMinutes, color: "#c6bfd8" },
     ];
-    const unknown = row.durationMinutes - light - row.deepMinutes - row.remMinutes;
-    if (row.source === "garmin" && unknown < 0) return null;
-    if (row.source === "garmin" && unknown > 0) breakdown.push({label:"Unclassified",minutes:unknown,color:"#dfe4e7"});
+    if (row.source === "garmin") {
+      const unknown = row.durationMinutes - (light + row.deepMinutes + row.remMinutes);
+      // Garmin converts each duration from seconds to minutes independently.
+      const tolerance = Number.EPSILON * row.durationMinutes * 4;
+      if (unknown < -tolerance) return null;
+      if (unknown > tolerance) breakdown.push({label:"Unclassified",minutes:unknown,color:"#dfe4e7"});
+    }
     return breakdown;
+  }
+  function stageTotals(row) {
+    const breakdown = stages(row);
+    if (!breakdown) return null;
+    const [light, deep, rem, unknown] = breakdown;
+    // Only WHOOP's duration is a sum of three stages. Garmin reports light
+    // directly. An import's remaining time can include unspecified sleep.
+    const hasLight = row.source === "whoop" || row.source === "garmin";
+    const parts = [
+      { label: "REM", minutes: rem.minutes },
+      { label: hasLight ? "Light" : "Other sleep", minutes: light.minutes },
+      { label: "Deep", minutes: deep.minutes },
+    ];
+    if (unknown) parts.push({ label: unknown.label, minutes: unknown.minutes });
+    return { total: row.durationMinutes, parts };
   }
   function durationTick(minutes) {
     return duration(minutes).replace(/h 00m$/, "h");
@@ -110,6 +129,7 @@
   }
   function sample(endDate) {
     const nights = [],
+      whoopDays = [],
       alertness = [];
     for (let i = 0; i < 98; i++) {
       const sleepDate = dateShift(endDate, i - 97);
@@ -121,6 +141,11 @@
       );
       const deepMinutes = Math.round(minutes * 0.19),
         remMinutes = Math.round(minutes * 0.24);
+      whoopDays.push({
+        sleepDate,
+        recovery: Math.round(65 + Math.sin(i * 0.45) * 19 + Math.cos(i * 1.7) * 12),
+        workoutMinutes: i % 3 === 0 ? 0 : 22 + (i * 17) % 65,
+      });
       nights.push({
         sleepDate,
         source: "whoop",
@@ -169,7 +194,7 @@
       (row) => row.sleepDate === endDate && row.source === "apple_health",
     );
     if (latestApple) latestApple.durationMinutes = 474;
-    return { nights, alertness };
+    return { nights, alertness, whoopDays };
   }
   // Receives separate, already-authorized member histories; this is not an access-control layer.
   const metrics = {
@@ -281,7 +306,7 @@
 
     })).filter((_, i) => (i + person * 3) % (13 + person * 4) !== 5) }));
   }
-  // Synced recovery readings take precedence only for WHOOP on the same date.
+  // Synced daily readings take precedence only for WHOOP on the same date.
   // Imported sources keep their own measurements and native score provenance.
   function providerHistory(nights, whoopDays, days, endDate) {
     const dates = Array.from({length: days}, (_, i) => dateShift(endDate, i - days + 1));
@@ -294,7 +319,7 @@
       if (!byDate.has(day.sleepDate)) continue;
       const providers = byDate.get(day.sleepDate);
       providers.whoop ||= {sleepDate: day.sleepDate, source: "whoop"};
-      for (const metric of ["hrv", "restingHeartRate"])
+      for (const metric of ["hrv", "restingHeartRate", "recovery", "strain", "workoutMinutes", "workoutCount"])
         if (finite(day[metric])) providers.whoop[metric] = day[metric];
     }
     return {dates, rows: dates.map(date => byDate.get(date))};
@@ -307,7 +332,7 @@
     range,
     stats,
     matchedDevices,
-    stages,
+    stages, stageTotals,
     duration, durationTick,
     sample,
     value,

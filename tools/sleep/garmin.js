@@ -55,5 +55,5 @@ async function initializeGarmin() {
 
 function garminSyncSummary(result) {
   if(result.complete===false)return `Your Garmin key was accepted. ${result.synced?`Imported available readings for ${result.synced} ${result.synced===1?'day':'days'}.`:'The data sync is incomplete.'} ${(result.warnings||[]).join(' ')} Your existing readings were kept for failed requests. Use Sync now to retry; you do not need to enter your key again.`;
-  return result.synced?`Synced ${result.synced} days. Your Garmin data is in My data.`:'Connected, but Garmin returned no supported readings for this period. Sync your watch to Garmin Connect and try Sync now.';
+  return result.synced?`Synced ${result.synced} days. Your Garmin data is on Home.`:'Connected, but Garmin returned no supported readings for this period. Sync your watch to Garmin Connect and try Sync now.';
 }

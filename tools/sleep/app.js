@@ -95,7 +95,10 @@ async function init() {
   buildRatingScale();
   els.manualDate.value = todayPacific();
   els.heroDate.textContent = formatLongDate(todayPacific());
-  personalComparison = new DaylightComparison(document.querySelector("#personalComparison"));
+  personalComparison = new DaylightComparison($("#personalComparison"), () => {
+    syncNavigation();
+    updateSelectedDays();
+  });
   bindEvents();
   const requestedView = new URLSearchParams(location.search).get("view");
   switchView(requestedView === "groups" ? "friends" : ["trends", "connections"].includes(requestedView) ? requestedView : "overview", "replace");
@@ -132,9 +135,11 @@ function bindEvents() {
   document
     .querySelectorAll("[data-view], [data-go]")
     .forEach((button) =>
-      button.addEventListener("click", () => {
+      button.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
         switchView(button.dataset.view || button.dataset.go);
-        if (mobileLayout.matches) window.scrollTo({top: 0, behavior: "instant"});
+        window.scrollTo({top: 0, behavior: "instant"});
       }),
     );
   document.querySelectorAll("[data-range]").forEach((button) =>
@@ -157,7 +162,7 @@ function bindEvents() {
     }
     switchView(view === "groups" ? "friends" : ["trends", "connections"].includes(view) ? view : "overview", "replace");
     restoreGroupRoute();
-    restoreRangeFromUrl();
+    if (activeView === "friends") renderCharts();
   });
   document.querySelectorAll("[data-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.range === selectedRange)));
   $("#chartMetric").addEventListener("change", renderCharts);
@@ -192,6 +197,7 @@ function bindEvents() {
   els.whoopAction.addEventListener("click", handleWhoopAction);
   els.whoopDisconnect.addEventListener("click", disconnectWhoop);
   window.addEventListener("resize", () => {
+    if (activeView === "overview") return; // The Home plot scales with its container.
     clearTimeout(chartResizeTimer);
     chartResizeTimer = setTimeout(renderCharts, 100);
   });
@@ -453,8 +459,15 @@ function startPreview() {
   els.gate.hidden = true;
   els.app.hidden = false;
   $("#demoBanner").hidden = false;
+  $("#sampleMark").hidden = false;
+  if (!new URLSearchParams(location.search).has("demo")) {
+    const demoUrl = new URL(location.href);
+    demoUrl.searchParams.set("demo", "1");
+    history.replaceState({}, "", demoUrl.pathname + demoUrl.search);
+  }
+  syncNavigation();
   els.lastUpdated.textContent = "Sample data";
-  els.lockButton.textContent = "Exit preview ↗";
+  els.lockButton.textContent = "Exit demo";
   setWhoopConnectionState({ connected: false });
   initializeGarmin();
   $("#groupToolbar").hidden = true;
@@ -462,10 +475,35 @@ function startPreview() {
   renderDashboard();
 }
 
+function workspaceUrl(view) {
+  const url = new URL(location.href);
+  if (view === "overview") url.searchParams.delete("view");
+  else url.searchParams.set("view", view === "friends" ? "groups" : view);
+  if (view !== "friends") {
+    for (const key of ["group", "memberStats", "metric", "chart"]) url.searchParams.delete(key);
+  }
+  if (view === "overview") url.searchParams.delete("dialog");
+  return url;
+}
+
+function syncNavigation() {
+  selectedRange = readRangeFromUrl();
+  document.querySelectorAll("[data-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.range === selectedRange)));
+  document.querySelectorAll("a[data-view], a[data-go]").forEach(link => {
+    const view = link.dataset.view || link.dataset.go;
+    const url = workspaceUrl(view);
+    if (view !== activeView) url.searchParams.delete("dialog");
+    link.href = url.pathname + url.search;
+  });
+  const privateUrl = workspaceUrl(activeView);
+  privateUrl.searchParams.delete("demo");
+  $("#openPrivateWorkspace").href = privateUrl.pathname + privateUrl.search;
+}
+
 function switchView(view, historyMode = "push") {
   const views = {
     overview: [
-      "My data",
+      "Home",
       "Sleep & recovery",
       "",
     ],
@@ -486,21 +524,17 @@ function switchView(view, historyMode = "push") {
     ],
   };
   if (!views[view]) return;
+  const changed = activeView !== view;
   activeView = view;
-
+  els.app.classList.toggle("personal", view === "overview");
+  els.app.classList.toggle("day-home", view === "overview");
+  if (view !== "overview") $("#homeNotice").hidden = true;
   els.app.dataset.activeView = view;
   $("#pageLabel").textContent = views[view][0];
   $("#pageTitle").textContent = views[view][1];
   document.title = `${views[view][0]} · Sleepington`;
-  const pageUrl = new URL(location.href);
-  if (view === 'overview') pageUrl.searchParams.delete('view');
-  else pageUrl.searchParams.set('view', view === 'friends' ? 'groups' : view);
-  if (view !== 'friends') {
-    pageUrl.searchParams.delete('group');
-    pageUrl.searchParams.delete('memberStats');
-  }
-  const signInUrl = new URL(pageUrl); signInUrl.searchParams.delete("demo");
-  $("#openPrivateWorkspace").href = signInUrl.pathname + signInUrl.search;
+  const pageUrl = workspaceUrl(view);
+  if (changed && historyMode === "push") pageUrl.searchParams.delete("dialog");
   const destination = pageUrl.pathname + pageUrl.search + pageUrl.hash;
   if (destination !== location.pathname + location.search + location.hash) history[historyMode === 'push' ? 'pushState' : 'replaceState']({}, '', destination);
   updateGroupPageIdentity();
@@ -516,7 +550,8 @@ function switchView(view, historyMode = "push") {
       button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  $("#rangeControl").hidden = !["overview", "trends", "friends"].includes(view);
+  syncNavigation();
+  $("#rangeControl").hidden = !["trends", "friends"].includes(view);
   renderDashboard();
 }
 
@@ -525,8 +560,7 @@ function readRangeFromUrl() {
   return ["7", "28", "90", "all"].includes(range) ? range : "7";
 }
 function restoreRangeFromUrl() {
-  selectedRange = readRangeFromUrl();
-  document.querySelectorAll("[data-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.range === selectedRange)));
+  syncNavigation();
   updateSelectedDays();
   renderDashboard();
 }
@@ -800,8 +834,7 @@ function renderCharts() {
   updateSelectedDays();
   if (activeView === "friends") return drawGroupChart();
   if (activeView === "overview") {
-    $("#pageSubtitle").textContent = `${selectedRange === "all" ? "All available · " : ""}${formatRangeDate(addDays(todayPacific(), 1 - selectedDays))} – ${formatRangeDate(todayPacific())}`;
-    personalComparison?.render(sleepNights, whoopDays, selectedDays, todayPacific());
+    personalComparison?.render(sleepNights, whoopDays, todayPacific());
     return;
   }
   drawTrendChart();

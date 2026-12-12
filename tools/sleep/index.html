@@ -18,7 +18,8 @@
     <title>Sleepington — Your sleep, in perspective</title>
     <link rel="stylesheet" href="/assets/css/searchable-select.css" />
     <link rel="icon" href="./sleepington.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=white-cobalt-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261211-home-1" />
+    <link rel="stylesheet" href="./home.css?v=20261211-home-1" />
     <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
 <style>.group-provider{display:inline-block;font-size:10px;font-weight:600;line-height:1.5;padding:1px 5px;border-radius:4px;background:#eef3f1;color:#52665e;white-space:nowrap;margin-left:5px}.group-member-name{flex-wrap:wrap}.sharing-category[hidden]{display:none}</style></head>
   <body>
@@ -59,54 +60,25 @@
       </div>
     </section>
 
-    <div id="app" class="app" hidden>
+    <div id="app" class="app s-study with-nav" hidden>
       <a class="skip-link" href="#mainContent">Skip to content</a>
-      <aside class="sidebar">
-        <a class="brand-mark" href="./"
-          ><span class="sun-mark" aria-hidden="true">☾</span> sleepington<span
-            class="brand-period"
-            >.</span
-          ></a
-        >
-        <p class="sidebar-caption">YOUR PERSONAL SLEEP LAB</p>
-        <nav class="main-nav" aria-label="Main navigation">
-          <button type="button" data-view="overview" aria-current="page">
-            <span aria-hidden="true">◫</span> My data
-          </button>
-          <button type="button" data-view="trends">
-            <span aria-hidden="true">↗</span> Journal
-          </button>
-          <button type="button" data-view="friends">
-            <span aria-hidden="true">♧</span> Groups <small id="groupsPreviewBadge" hidden>Sample</small>
-          </button>
-          <button type="button" data-view="connections">
-            <span aria-hidden="true">⊕</span> Connections
-          </button>
+      <header class="s-top"><div>
+        <a href="./" class="s-logo" data-go="overview" aria-label="Sleepington home"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path fill="currentColor" stroke="none" d="M20.8 14.1A9.6 9.6 0 0 1 10 2.4a9.85 9.85 0 1 0 10.8 11.7Z"/><path fill="currentColor" stroke="none" d="M17 1c.65 3.8 1.5 4.6 5.3 5.4-3.8.8-4.65 1.6-5.3 5.4-.8-3.8-1.6-4.6-5.4-5.4C15.4 5.6 16.2 4.8 17 1Z"/></svg>sleepington<small id="sampleMark" hidden>Sample</small></a>
+        <nav class="h-nav" aria-label="Main navigation">
+          <a href="./" data-view="overview"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>Home</a>
+          <a href="?view=trends" data-view="trends"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M6 3h13a1 1 0 0 1 1 1v16H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm-3 14a3 3 0 0 1 3-3h14M8 7h7M8 10h4"/></svg>Journal</a>
+          <a href="?view=groups" data-view="friends"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1M16 4.7a3.5 3.5 0 0 1 0 6.6m2 3.1q4 1.1 4 5.6"/></svg>Groups<small id="groupsPreviewBadge" hidden>Sample</small></a>
+          <a href="?view=connections" data-view="connections"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m14 7 2-2a4.25 4.25 0 0 1 6 6l-4 4a4.3 4.3 0 0 1-6 0m-2 2-2 2a4.25 4.25 0 0 1-6-6l4-4a4.3 4.3 0 0 1 6 0m-4 7 8-8"/></svg>Connections</a>
         </nav>
-        <div class="sidebar-bottom">
-          <div class="private-note">
-            <span aria-hidden="true">◈</span>
-            <div>
-              <strong>A space for your data</strong>
-              <p>Private by default.<br />A little more perspective.</p>
-            </div>
-          </div>
-          <button id="lockButton" class="signout-button" type="button">
-            Sign out <span aria-hidden="true">↗</span>
-          </button>
+        <div class="s-actions">
+          <button type="button" data-appearance data-panels="overview" aria-label="Change Home appearance"></button>
+          <button type="button" data-copy data-panels="overview" aria-label="Copy view link" title="Copy view link"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+          <button type="button" id="lockButton">Sign out</button>
         </div>
-      </aside>
+      </div></header>
       <div class="workspace">
-        <header class="site-header">
-          <div>
-            My workspace <span>/</span> <strong id="pageLabel">Overview</strong>
-          </div>
-          <div class="header-actions">
-            <span class="status-dot" aria-hidden="true"></span>
-            <p id="lastUpdated" role="status">Loading your data…</p>
-            <span class="avatar" aria-label="Personal workspace">S</span>
-          </div>
-        </header>
+        <div class="sr-only" id="pageLabel"></div>
+        <p role="status" id="homeNotice" hidden></p>
         <div id="demoBanner" class="demo-banner" hidden>
           <span
             ><strong>Sample workspace</strong> · Fictional data. Explore freely;
@@ -118,7 +90,7 @@
             Could not load your data.
             <button type="button" id="retryLoad">Try again</button>
           </div>
-          <section class="page-heading">
+          <section class="page-heading" data-panels="trends friends connections">
             <div>
               <p id="heroDate" class="eyebrow">YOUR DAILY PERSPECTIVE</p>
               <h1 id="pageTitle">Your day, in perspective.</h1>
@@ -129,7 +101,7 @@
             </div>
             <div id="mobileGroupSlot" data-panels="friends" hidden></div>
             <div class="heading-controls">
-              <div id="mobileFiltersBar" data-panels="overview trends friends"><span id="mobileFilterSummary"></span><button type="button" id="openMobileFilters" aria-haspopup="dialog">Filters <span aria-hidden="true">☷</span></button></div>
+              <div id="mobileFiltersBar" data-panels="trends friends"><span id="mobileFilterSummary"></span><button type="button" id="openMobileFilters" aria-haspopup="dialog">Filters <span aria-hidden="true">☷</span></button></div>
               <div id="rangeControlHome">
               <div
                 id="rangeControl"
@@ -152,12 +124,8 @@
             </div>
           </section>
 
-          <section id="personalComparison" class="personal-comparison" data-panels="overview" aria-label="Your provider comparisons">
-            <div class="comparison-toolbar"><div id="comparisonProviders" class="comparison-providers" aria-label="Visible providers"></div><span>Hover to compare · Click to pin a night</span><button class="text-button" type="button" data-go="connections">Connections ↗</button></div>
-            <div id="comparisonEmpty" class="comparison-empty" hidden><h2>Your data starts here</h2><p>Connect WHOOP or import a sleep export to compare your providers.</p><button class="primary-button" type="button" data-go="connections">Connect a provider</button></div>
-            <div class="comparison-layout"><div id="comparisonCharts" class="comparison-charts"></div><aside id="comparisonInspector" class="comparison-inspector" aria-label="Selected night details"></aside></div>
-            <p class="comparison-footnote">Provider-reported values · Sleep uses each provider’s assigned night date · Missing readings stay empty</p>
-            <span id="comparisonAnnouncement" class="sr-only" role="status"></span>
+          <section id="personalComparison" class="h-page" data-panels="overview" aria-label="Your provider comparisons">
+            <p class="h-none">Loading your readings…</p>
           </section>
 
           <section
@@ -509,14 +477,9 @@
               </article>
             </div>
           </section>
-          <footer>
-            <span
-              ><span class="mini-sun" aria-hidden="true">☾</span> A little
-              clarity for your everyday.</span
-            ><span
-              >Sleepington · Personal sleep lab ·
-              <a href="./privacy/">Privacy</a></span
-            >
+          <footer class="app-footer">
+            <span id="lastUpdated" role="status">Loading your data…</span>
+            <div><button type="button" data-open-import data-panels="overview">Import data</button><a href="./privacy/">Privacy</a></div>
           </footer>
         </main>
       </div>
@@ -687,16 +650,15 @@
     <dialog id="mobileFiltersDialog" aria-labelledby="mobileFiltersTitle">
       <div class="mobile-filters-heading"><h2 id="mobileFiltersTitle">Filters</h2><button type="button" data-close-filters aria-label="Close filters">✕</button></div>
       <section aria-labelledby="filterRangeLabel"><h3 id="filterRangeLabel">Date range</h3><div id="filterRangeSlot"></div></section>
-      <section id="filterProvidersSection" aria-labelledby="filterProvidersLabel"><h3 id="filterProvidersLabel">Providers</h3><div id="filterProvidersSlot"></div></section>
       <p class="mobile-filters-note">Changes apply immediately.</p>
       <button class="primary-button" type="button" data-close-filters>Show charts</button>
     </dialog>
     <dialog id="groupDialog" class="group-dialog"><form id="groupForm"><div class="panel-heading"><h2 id="groupDialogTitle">Create a group</h2><button id="cancelGroupDialog" type="button" class="text-button">Cancel</button></div><p id="groupDialogIntro"></p><label id="groupNameLabel">Group name<input id="groupNameInput" maxlength="60" type="text"></label><label>Your display name<input id="groupDisplayName" maxlength="40" required type="text" autocomplete="nickname"></label><label>Provider to share<select id="groupShareProvider" aria-label="Provider to share"><option value="whoop">WHOOP</option><option value="garmin">Garmin</option></select></label><p id="groupProviderHelp" class="small-note"></p><fieldset id="groupSharingOptions"><legend>Share with this group</legend><p>Nothing is shared unless you select it. Your notes always stay private.</p><label><input type="checkbox" name="sharedMetric" value="durationMinutes"> Time asleep</label><label><input type="checkbox" name="sharedMetric" value="score"> Sleep performance</label><label><input type="checkbox" name="sharedMetric" value="efficiency"> Sleep efficiency</label></fieldset><label>History to share<select id="groupShareDays" aria-label="History to share"><option value="7">Last 7 days</option><option value="28">Last 28 days</option><option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select></label><p class="small-note">This is a rolling window that includes future synced days. New members of this group can see the metrics you share.</p><p id="groupFormError" role="alert"></p><button id="saveGroupForm" type="submit" class="primary-button">Create group</button></form></dialog>
-    <script defer src="./model.js?v=20261115-activity-1"></script>
-    <script defer src="./comparison.js?v=20261116-filters-1"></script>
+    <script defer src="./model.js?v=20261211-home-1"></script>
+    <script defer src="./comparison.js?v=20261211-home-1"></script>
     <script defer src="./groups.js?v=20261125-group-layout"></script>
-    <script defer src="./garmin.js?v=20261115-activity-1"></script>
-    <script defer src="./mobile-filters.js?v=20261116-filters-1"></script>
-    <script defer src="./app.js?v=white-cobalt-2"></script>
+    <script defer src="./garmin.js?v=20261211-home-1"></script>
+    <script defer src="./mobile-filters.js?v=20261211-home-1"></script>
+    <script defer src="./app.js?v=20261211-home-1"></script>
   </body>
 </html>
