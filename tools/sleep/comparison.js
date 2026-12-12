@@ -2,6 +2,12 @@
 (function (root) {
   'use strict';
   const symbols = {
+  scorecard:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16m6-16v16"/>',
+  rank:'<path d="M10 5h11M10 12h8M10 19h5"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/>',
+  close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  down:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
     journal:
       '<path d="M6 3h13a1 1 0 0 1 1 1v16H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm-3 14a3 3 0 0 1 3-3h14M8 7h7M8 10h4"/>',
@@ -30,6 +36,7 @@
     left: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
     right: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   };
+  root.sleepIcon=icon;
   function icon(name) {
     return `<svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${symbols[name]}</svg>`;
   }
@@ -139,7 +146,7 @@
       appearance = app.querySelector('[data-appearance]');
     const notice = document.querySelector('#homeNotice');
     const copyButton = app.querySelector('[data-copy]');
-    appearance.disabled = copyButton.disabled = true;
+    appearance.disabled = copyButton.disabled = false;
     function parse() {
       const q = new URLSearchParams(location.search);
       const metric = metrics.includes(q.get('stat'))
@@ -624,17 +631,18 @@
     }
 
     function applyTheme() {
-      if (!state) return;
-      const { theme } = state;
+      const theme=currentTheme();
       const isDark = theme === 'auto' ? dark.matches : theme === 'dark';
       app.dataset.scheme = isDark ? 'dark' : 'light';
       appearance.innerHTML = icon(theme === 'dark' ? 'moon' : theme);
-      appearance.title = 'Home appearance · ' + (theme === 'auto' ? 'System' : theme);
+      appearance.title = 'Appearance · ' + (theme === 'auto' ? 'System' : theme);
       appearance.setAttribute('aria-label', appearance.title + '. Switch to ' + nextTheme());
     }
+    function currentTheme(){const scheme=new URLSearchParams(location.search).get('theme');return ['light','dark'].includes(scheme)?scheme:'auto';}
+    root.syncAppearance=applyTheme;
     function nextTheme() {
-      if (state.theme === 'auto') return dark.matches ? 'light' : 'dark';
-      return state.theme === (dark.matches ? 'light' : 'dark') ? (dark.matches ? 'dark' : 'light') : 'auto';
+      if (currentTheme() === 'auto') return dark.matches ? 'light' : 'dark';
+      return currentTheme() === (dark.matches ? 'light' : 'dark') ? (dark.matches ? 'dark' : 'light') : 'auto';
     }
     function draw() {
       state = parse();
@@ -680,12 +688,20 @@
       e.preventDefault();
       visit(anchor.search, anchor, e.detail === 0);
     });
-    appearance.addEventListener('click', () => visit(urls({ theme: nextTheme() })));
+    appearance.addEventListener('click', () => {
+      if(app.classList.contains('day-home'))return visit(urls({theme:nextTheme()}));
+      const url=new URL(location.href), theme=nextTheme();
+      if(theme==='auto')url.searchParams.delete('theme');else url.searchParams.set('theme',theme);
+      history.pushState(history.state,'',url);
+      applyTheme();syncNavigation();
+      if(activeView==='friends')drawGroupChart();
+      if(activeView==='trends')renderCharts();
+    });
     dark.addEventListener('change', applyTheme);
     let timer;
     copyButton.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(location.origin + location.pathname + urls());
+        await navigator.clipboard.writeText(app.classList.contains('day-home') ? location.origin + location.pathname + urls() : workspaceCopyUrl());
         notice.textContent = 'View link copied';
       } catch {
         notice.textContent = 'Couldn’t copy. Use the link in the address bar.';

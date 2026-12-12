@@ -73,6 +73,7 @@ let groupHistory;
 let groupChartMode = "values";
 let groupGeometry;
 let groupSelectedDate;
+let importOpener;
 const visibleGroupMembers = new Set(["you", "alex", "morgan"]);
 let selectedDays = 7;
 let selectedRange = readRangeFromUrl();
@@ -83,7 +84,7 @@ let isDemo = ["1", "empty"].includes(
 let demoData;
 const $ = (selector) => document.querySelector(selector);
 
-init().catch((error) => showAuthError(error));
+init().catch((error) => { console.error(error); showAuthError(error); });
 
 async function init() {
   captureSleepInvite();
@@ -103,7 +104,7 @@ async function init() {
   const requestedView = new URLSearchParams(location.search).get("view");
   switchView(requestedView === "groups" ? "friends" : ["trends", "connections"].includes(requestedView) ? requestedView : "overview", "replace");
   document
-    .querySelectorAll("select")
+    .querySelectorAll("select:not(#chartMetric)")
     .forEach((select) => SearchableSelect.enhance(select));
   if (isDemo) {
     restoreGroupRoute();
@@ -114,13 +115,12 @@ async function init() {
 
 function bindEvents() {
   window.initializeSleepFilters();
+  bindGroupTabs();
   bindGarminControls();
   bindGroupEvents();
   const mobileLayout = window.matchMedia("(max-width:700px)");
   const arrangeMobile = () => {
-    const toolbar = $("#groupToolbar");
     SearchableSelect.enhance($("#groupSelect")).close();
-    (mobileLayout.matches ? $("#mobileGroupSlot") : $("#groupToolbarHome")).append(toolbar);
     const readout = $(".group-readout-heading"), members = $("#groupMembers"), plot = $(".group-plot-wrap");
     if (mobileLayout.matches) {
       plot.after(readout, members);
@@ -171,6 +171,7 @@ function bindEvents() {
     $(`#${id}`).addEventListener("click", () => {
       if (!groupHistory) return;
       showGroupDay(groupHistory.dates.indexOf(groupSelectedDate) + offset);
+      setGroupRoute({focusDay:groupSelectedDate});
     });
   }
   const changeGroupMode = mode => {
@@ -192,12 +193,12 @@ function bindEvents() {
   els.addManual.addEventListener("click", stageManualNight);
   els.confirmImport.addEventListener("click", importStagedNights);
   els.saveAlertness.addEventListener("click", saveTodayAlertness);
-  els.alertnessNote.addEventListener("input", updateSaveButton);
+  els.alertnessNote.addEventListener("input", () => {updateSaveButton();saveCheckinDraft();});
   els.reminderButton.addEventListener("click", downloadNoonReminder);
   els.whoopAction.addEventListener("click", handleWhoopAction);
   els.whoopDisconnect.addEventListener("click", disconnectWhoop);
   window.addEventListener("resize", () => {
-    if (activeView === "overview") return; // The Home plot scales with its container.
+    if (activeView !== "trends" && !(activeView==="friends" && currentGroupTab()==="trends")) return;
     clearTimeout(chartResizeTimer);
     chartResizeTimer = setTimeout(renderCharts, 100);
   });
@@ -225,7 +226,7 @@ async function initializeClerk() {
       signUpForceRedirectUrl: window.location.href.split("#")[0],
       appearance: {
         variables: {
-          colorPrimary: "#2349ce",
+          colorPrimary: "#4b52bd",
           colorBackground: "#ffffff",
           colorText: "#202329",
           colorInputBackground: "#ffffff",
@@ -270,6 +271,9 @@ async function signOut() {
   sleepNights = [];
   alertnessRatings = [];
   sessionStorage.removeItem("daylightInviteLinks");
+  for(const key of Object.keys(sessionStorage)){
+    if(key.startsWith("sleepington-checkin:") || key.startsWith("sleepington-invite:"))sessionStorage.removeItem(key);
+  }
   if (window.Clerk?.isSignedIn) await window.Clerk.signOut();
   window.location.assign(window.location.href.split("#")[0]);
 }
@@ -480,13 +484,26 @@ function workspaceUrl(view) {
   if (view === "overview") url.searchParams.delete("view");
   else url.searchParams.set("view", view === "friends" ? "groups" : view);
   if (view !== "friends") {
-    for (const key of ["group", "memberStats", "metric", "chart"]) url.searchParams.delete(key);
+    for (const key of ["group", "memberStats", "metric", "chart", "tab", "member", "week", "groupDay", "detail", "pick", "vs", "display", "sort", "lines", "boards", "inviteFilter", "replaceInvite", "focusDay"]) url.searchParams.delete(key);
   }
+  if (view !== "overview") for(const key of ["stat","night","panel","baseline","stage","hideSources"])url.searchParams.delete(key);
+  if (view !== "trends") for(const key of ["journalDate","journalMetric"])url.searchParams.delete(key);
   if (view === "overview") url.searchParams.delete("dialog");
   return url;
 }
 
+function workspaceCopyUrl() {
+  const url = new URL(location.pathname,location.origin);
+  const params = new URLSearchParams(location.search);
+  for (const key of ["demo","view","theme","range","journalDate","journalMetric","group","memberStats","metric","chart","tab","member","week","groupDay","detail","pick","vs","display","sort","lines","boards","inviteFilter","replaceInvite","focusDay","dialog"]) {
+    const value = params.get(key);
+    if(value && /^[a-zA-Z0-9_,-]+$/.test(value))url.searchParams.set(key,value);
+  }
+  return url.href;
+}
 function syncNavigation() {
+  window.syncAppearance?.();
+  if(activeView==='friends')syncGroupTabs();
   selectedRange = readRangeFromUrl();
   document.querySelectorAll("[data-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.range === selectedRange)));
   document.querySelectorAll("a[data-view], a[data-go]").forEach(link => {
@@ -509,7 +526,7 @@ function switchView(view, historyMode = "push") {
     ],
     trends: [
       "Journal",
-      "Sleep journal",
+      "Journal",
       "Your history, check-ins, and sleep patterns.",
     ],
     friends: [
@@ -519,7 +536,7 @@ function switchView(view, historyMode = "push") {
     ],
     connections: [
       "Connections",
-      "Your data, all together.",
+      "Connections",
       "Connect WHOOP or Garmin. Import Apple Health. Compare each source.",
     ],
   };
@@ -538,6 +555,7 @@ function switchView(view, historyMode = "push") {
   const destination = pageUrl.pathname + pageUrl.search + pageUrl.hash;
   if (destination !== location.pathname + location.search + location.hash) history[historyMode === 'push' ? 'pushState' : 'replaceState']({}, '', destination);
   updateGroupPageIdentity();
+  $(view==="friends"?"#groupRange":".page-heading").append($(".heading-controls"));
   $("#pageSubtitle").textContent = views[view][2];
   document
     .querySelectorAll("[data-panels]")
@@ -602,6 +620,7 @@ function renderDashboard() {
   renderCharts();
   renderHistory(groupNightsByDate(currentRows()));
   window.SleepFilters?.sync();
+  window.restoreWorkspaceDialogs?.();
 }
 
 function renderMetrics() {
@@ -760,13 +779,28 @@ function selectRating(score) {
       button.tabIndex = selected || (!selectedRating && index === 0) ? 0 : -1;
     });
   updateSaveButton();
+  saveCheckinDraft();
 }
 
+function checkinKey(){
+  const id = !isDemo && window.Clerk?.user?.id;
+  return id ? "sleepington-checkin:"+id+":"+todayPacific() : "";
+}
+function saveCheckinDraft(){
+  const key=checkinKey();
+  if(!key)return;
+  try{
+    sessionStorage.setItem(key,JSON.stringify({score:selectedRating,note:els.alertnessNote.value}));
+    els.checkinMessage.textContent="Unsaved changes";
+  }catch{els.checkinMessage.textContent="Save before leaving. Your browser could not keep this draft.";}
+}
 function renderCheckin() {
   const today = todayPacific();
   const existing = alertnessRatings.find((row) => row.ratingDate === today);
-  selectedRating = existing?.score ?? null;
-  els.alertnessNote.value = existing?.note || "";
+  let draft;
+  try { if(checkinKey())draft=JSON.parse(sessionStorage.getItem(checkinKey())); } catch {}
+  selectedRating = draft?.score ?? existing?.score ?? null;
+  els.alertnessNote.value = draft?.note ?? existing?.note ?? "";
   els.ratingScale
     .querySelectorAll(".rating-button")
     .forEach((button, index) => {
@@ -790,6 +824,7 @@ function renderCheckin() {
     els.checkinState.classList.remove("complete");
     els.checkinMessage.textContent = "";
   }
+  if(draft)els.checkinMessage.textContent="Unsaved changes";
   updateSaveButton();
 }
 
@@ -811,6 +846,7 @@ async function saveTodayAlertness() {
   if (!selectedRating) return;
   els.saveAlertness.disabled = true;
   els.checkinMessage.textContent = "Saving…";
+  const key=checkinKey(), score=selectedRating, note=els.alertnessNote.value;
   try {
     await convexMutation("sleep:saveAlertness", {
       ratingDate: todayPacific(),
@@ -818,7 +854,11 @@ async function saveTodayAlertness() {
       note: els.alertnessNote.value.trim() || undefined,
       timezone: "America/Los_Angeles",
     });
+    if(key && selectedRating===score && note===els.alertnessNote.value){
+      try{sessionStorage.removeItem(key);}catch{}
+    }
     await loadDashboard();
+    if(selectedRating!==score || note.trim()!==els.alertnessNote.value.trim())return;
     els.checkinMessage.textContent = isDemo
       ? "Sample check-in updated. This is not saved."
       : "Saved. One more useful data point.";
@@ -837,8 +877,10 @@ function renderCharts() {
     personalComparison?.render(sleepNights, whoopDays, todayPacific());
     return;
   }
-  drawTrendChart();
-  if (activeView === "trends") drawScatterChart(whoopGrouped());
+  if (activeView === "trends") {
+    window.renderSleepJournal();
+    drawScatterChart(whoopGrouped());
+  }
 }
 
 function drawTrendChart() {
@@ -959,6 +1001,14 @@ function drawTrendChart() {
 }
 
 function drawScatterChart(grouped) {
+  const color = key => {
+    const marker = document.createElement("span");
+    marker.style.color = "var(--"+key+")";
+    els.app.append(marker);
+    const value = getComputedStyle(marker).color;
+    marker.remove();
+    return value;
+  };
   const context = prepareCanvas(els.scatterChart);
   if (!context) return;
   const { ctx, width, height } = context;
@@ -994,8 +1044,8 @@ function drawScatterChart(grouped) {
   const y = (value) => pad.top + (1 - (value - 1) / 9) * plotHeight;
 
   ctx.font = "10px ui-sans-serif, system-ui";
-  ctx.fillStyle = "#7a857e";
-  ctx.strokeStyle = "#e1e5de";
+  ctx.fillStyle = color("muted");
+  ctx.strokeStyle = color("line");
   ctx.lineWidth = 1;
   [1, 4, 7, 10].forEach((tick) => {
     ctx.beginPath();
@@ -1009,7 +1059,7 @@ function drawScatterChart(grouped) {
   );
 
   const regression = linearRegression(pairs);
-  ctx.strokeStyle = "#a9b2aa";
+  ctx.strokeStyle = color("muted");
   ctx.lineWidth = 1.5;
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
@@ -1023,10 +1073,10 @@ function drawScatterChart(grouped) {
 
   pairs.forEach((pair) => {
     ctx.beginPath();
-    ctx.fillStyle = "rgba(34, 174, 163, 0.72)";
+    ctx.fillStyle = color("recovery");
     ctx.arc(x(pair.x), y(pair.y), 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#fafbf6";
+    ctx.strokeStyle = color("card");
     ctx.lineWidth = 2;
     ctx.stroke();
   });
@@ -1088,15 +1138,21 @@ function renderHistory(grouped) {
 }
 
 function openImportDialog() {
-  stagedNights = [];
+  importOpener=document.activeElement;
+  if(stagedNights.length){
+    setGroupRoute({dialog:'import'});
+    els.importDialog.showModal();
+    return;
+  }
   els.fileInput.value = "";
   els.importPreview.hidden = true;
   els.importMessage.textContent = "";
-  els.manualDate.value = todayPacific();
+  if(!els.manualDate.value)els.manualDate.value = todayPacific();
   els.confirmImport.disabled = isDemo;
   if (isDemo)
     els.importMessage.textContent =
       "Preview only. You can inspect files here, but importing requires sign-in.";
+  setGroupRoute({dialog:'import'});
   els.importDialog.showModal();
 }
 
@@ -1111,15 +1167,15 @@ async function handleFiles(event) {
       const text = await file.text();
       parsed.push(...parseSleepExport(text, file.name));
     }
-    stagedNights = dedupeNights(parsed);
-    if (!stagedNights.length)
+    const parsedNights = dedupeNights(parsed);
+    if (!parsedNights.length)
       throw new Error("No recognizable sleep rows were found.");
+    stagedNights = dedupeNights([...stagedNights,...parsedNights]);
     renderImportPreview();
     els.importMessage.textContent = "Review the count, then import when ready.";
   } catch (error) {
     console.error(error);
-    stagedNights = [];
-    els.importPreview.hidden = true;
+    els.importPreview.hidden = !stagedNights.length;
     els.importMessage.textContent =
       error.message || "That export could not be read.";
   }
@@ -1184,6 +1240,7 @@ async function importStagedNights() {
       inserted += result.inserted;
       updated += result.updated;
     }
+    stagedNights=[];
     els.importMessage.textContent = `${inserted} added · ${updated} updated.`;
     await loadDashboard();
     setTimeout(() => els.importDialog.close(), 700);
@@ -1841,14 +1898,25 @@ function clamp(value, min, max) {
 function escapeHtml(value) {
   const span = document.createElement("span");
   span.textContent = String(value);
-  return span.innerHTML;
+  return span.innerHTML.replaceAll('"','&quot;').replaceAll("'","&#39;");
 }
 
 function drawGroupChart() {
   $("#friendSample").hidden = !isDemo && !liveGroup;
-  if (!isDemo && !liveGroup) return;
-  if (!groupSample) groupSample = Daylight.sampleGroup(todayPacific());
+  if (!isDemo && !liveGroup) {syncGroupTabs();renderGroupScorecard(null);return;}
+  if (!groupSample && isDemo) groupSample = Daylight.sampleGroup(todayPacific());
+  if(activeView!=="friends" || !groupSample)return;
+  const tab = syncGroupTabs();
+  if(tab==="scorecard")return renderGroupScorecard(groupSample,todayPacific());
+  if(tab==="members")return;
+  if(tab==="standings"){renderStandings();return;}
   updateSelectedDays();
+  const route=new URLSearchParams(location.search);
+  const omitted=new Set((route.get("lines")||"").split(","));
+  visibleGroupMembers.clear();
+  for(const m of groupSample)if(!omitted.has(m.id))visibleGroupMembers.add(m.id);
+  for(const button of $("#groupMembers").querySelectorAll("[data-member]"))
+    button.setAttribute("aria-pressed",String(visibleGroupMembers.has(button.dataset.member)));
   const metric = $("#groupMetric").value;
   const metricName = $("#groupMetric").selectedOptions[0].textContent;
   groupHistory = Daylight.groupHistory(groupSample.filter(member => visibleGroupMembers.has(member.id)), metric, selectedDays, todayPacific(), groupChartMode);
@@ -1862,7 +1930,7 @@ function drawGroupChart() {
     $("#groupMembers").querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
       const id = button.dataset.member;
       if (visibleGroupMembers.has(id)) visibleGroupMembers.delete(id); else visibleGroupMembers.add(id);
-      button.setAttribute("aria-pressed", String(visibleGroupMembers.has(id)));
+      setGroupRoute({lines:groupSample.filter(m=>!visibleGroupMembers.has(m.id)).map(m=>m.id).join(",")||null});
       drawGroupChart();
     }));
   }
@@ -1907,14 +1975,14 @@ function drawGroupChart() {
     showGroupDay(Math.round((px - left) / (w - left - right) * (selectedDays - 1)), true);
   };
   plot.onpointermove = event => { if (!window.matchMedia("(max-width:700px)").matches && event.pointerType !== "touch") explore(event); };
-  plot.onclick = explore;
+  plot.onclick = event => {explore(event);setGroupRoute({focusDay:groupSelectedDate});};
   plot.onpointerleave = event => { if (!$("#groupTooltip").contains(event.relatedTarget)) $("#groupTooltip").hidden = true; };
   $("#groupTooltip").onpointerleave = event => { if (!plot.contains(event.relatedTarget)) $("#groupTooltip").hidden = true; };
   plot.onblur = () => { $("#groupTooltip").hidden = true; };
   plot.onkeydown = event => {
     const current = groupHistory.dates.indexOf(groupSelectedDate);
     const moves = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: selectedDays - 1 };
-    if (event.key in moves) { event.preventDefault(); showGroupDay(moves[event.key], true); }
+    if (event.key in moves) { event.preventDefault(); showGroupDay(moves[event.key], true);setGroupRoute({focusDay:groupSelectedDate},true); }
     if (event.key === "Escape") $("#groupTooltip").hidden = true;
   };
   $("#groupEmpty").hidden = values.length > 0;
@@ -1928,7 +1996,7 @@ function drawGroupChart() {
     const delta = selectedRange === "all" ? "—" : member.delta === null ? "Not enough history" : formatGroupDifference(member.delta);
     return `<tr><th scope="row"><span class="group-person-marker" style="background:${member.color}"></span>${escapeHtml(member.name.replace(' (sample)', ''))}${providerBadge(member)}</th><td>${formatMemberValue(member, member.average)}</td><td>${delta}<small class="group-coverage">${selectedRange === "all" ? "No previous period" : `${member.previousCount} / ${selectedDays} previous days`}</small></td><td>${member.count} / ${selectedDays}</td></tr>`;
   }).join("") || '<tr><td colspan="4">Select a person above to compare.</td></tr>';
-  const selected = groupHistory.dates.indexOf(groupSelectedDate);
+  const selected = groupHistory.dates.indexOf(route.get("focusDay"));
   showGroupDay(selected >= 0 ? selected : selectedDays - 1);
   renderStandings();
 }

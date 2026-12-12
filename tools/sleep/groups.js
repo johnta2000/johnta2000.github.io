@@ -15,6 +15,81 @@ function captureSleepInvite() {
   }
   pendingSleepInvite = sessionStorage.getItem('daylightInvite');
 }
+function currentGroupTab() {
+  const q = new URLSearchParams(location.search);
+  if (['sharing','invitations'].includes(q.get('dialog'))) return 'members';
+  if (q.get('dialog') === 'standings') return 'standings';
+  if (['trends','standings','members','scorecard'].includes(q.get('tab'))) return q.get('tab');
+  return ['metric','chart','memberStats','lines'].some(k=>q.has(k)) ? 'trends' : 'scorecard';
+}
+function syncGroupTabs() {
+  const tab=currentGroupTab();
+  const ready=!!(liveGroup || isDemo);
+  $('#groupNav').hidden=!ready;
+  $('#groupsPage').dataset.tab=tab;
+  $('#groupPlaceholder').textContent=isDemo?'Sample group':'Groups';
+  $('#groupPlaceholder').hidden=!isDemo && !$('#groupToolbar').hidden && !$('#groupSelect').disabled;
+  $('#groupToolbarHome').hidden=isDemo || $('#groupSelect').disabled;
+  $('#groupRange').hidden=!ready || !['trends','standings'].includes(tab);
+  for(const link of $('#groupNav').querySelectorAll('a')){
+    const target=link.dataset.tab;
+    const url=new URL(location.pathname,location.origin);
+    if(isDemo)url.searchParams.set('demo','1');
+    url.searchParams.set('view','groups');
+    if(!isDemo && activeGroupId)url.searchParams.set('group',activeGroupId);
+    if(target!=='scorecard')url.searchParams.set('tab',target);
+    const q=new URLSearchParams(location.search);
+    if(q.has('theme'))url.searchParams.set('theme',q.get('theme'));
+    if(['trends','standings'].includes(target)&&q.has('range'))url.searchParams.set('range',q.get('range'));
+    link.href=url.pathname+url.search;
+    if(tab===target)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  }
+  $('#sampleMembers').hidden=!isDemo || tab!=='members';
+  if(isDemo && tab==='members' && groupSample){
+    $('#sampleMembers').innerHTML='<h2>Members</h2><p>Sign in to invite friends and manage sharing.</p>'+groupSample.map(p=>'<div class="group-member-row">'+escapeHtml(p.name)+'</div>').join('');
+  }
+  return tab;
+}
+// Scope unsent labels to this tab, signed-in user, group and replacement.
+function invitationDraftKey(){
+  return ['sleepington-invite',window.Clerk?.user?.id,invitationFormGroup,replacingInvitation||'new'].join(':');
+}
+function bindGroupTabs(){
+  $('#invitationLabel').addEventListener('input',()=>{
+    try{sessionStorage.setItem(invitationDraftKey(),$('#invitationLabel').value);}
+    catch{$('#invitationError').textContent="Keep this window open. Your browser could not hold this draft.";}
+  });
+  $('#groupNav').addEventListener('click',e=>{
+    const link=e.target.closest('a');
+    if(!link||e.metaKey||e.shiftKey||e.ctrlKey||e.altKey||e.button)return;
+    e.preventDefault();
+    if(link.getAttribute('aria-current'))return;
+    history.pushState({},'',link.href);
+    restoreGroupRoute();
+    syncNavigation();
+    renderDashboard();
+    window.scrollTo(0,0);
+  });
+  for(const [id,name] of [['invitationDialog','invitations'],['standingsDialog','standings'],['importDialog','import']]){
+    const dialog=document.getElementById(id);
+    let outside=false;
+    function backdrop(event){
+      const r=dialog.getBoundingClientRect();
+      return event.target===dialog && (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom);
+    }
+    dialog.addEventListener('pointerdown',event=>outside=backdrop(event));
+    dialog.addEventListener('click',event=>{
+      if(outside && backdrop(event))dialog.close();
+      outside=false;
+    });
+    dialog.addEventListener('close',()=>{
+      if(dialog.open)return;
+      if(new URLSearchParams(location.search).get('dialog')===name)setGroupRoute({dialog:null,inviteFilter:null,replaceInvite:null},true);
+      const opener=id==='invitationDialog'?$('#inviteFriend'):id==='standingsDialog'?$('#customizeStandings'):importOpener;
+      if(opener?.getClientRects().length)opener.focus({preventScroll:true});
+    });
+  }
+}
 function bindGroupEvents() {
   $('#groupMetric').innerHTML = Object.entries(Daylight.metrics).map(([key, item]) => `<option value="${key}">${item.label}</option>`).join('');
   SearchableSelect.enhance($('#groupMetric')).sync();
@@ -41,7 +116,8 @@ function bindGroupEvents() {
       return;
     }
     activeGroupId = $('#groupSelect').value;
-    setGroupRoute({group:activeGroupId,dialog:null,memberStats:null});
+    setGroupRoute({group:activeGroupId,dialog:null,memberStats:null,member:null,lines:null,vs:null,pick:null,detail:null});
+    clearLiveGroup();
     sessionStorage.setItem('daylightActiveGroup', activeGroupId);
     $('#newInvite').hidden = true;
     refreshLiveGroup();
@@ -164,13 +240,15 @@ function updateGroupPageIdentity() {
     url.searchParams.set('view', 'groups');
     url.searchParams.set('group', liveGroup.id);
     url.searchParams.delete('release');
-    history.replaceState({}, '', url.pathname + url.search + url.hash);
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     sessionStorage.setItem('daylightActiveGroup', liveGroup.id);
   }
 }
 function clearLiveGroup() {
   $('#invitationDialog').close();
   liveGroup = null; groupSample = null; groupHistory = null;
+  renderGroupScorecard(null);
+  syncGroupTabs();
   updateGroupPageIdentity();
   $('#friendSample').hidden = true; $('#groupStandings').hidden = true; $('#groupManagement').hidden = true;
   $('#invitationManager').hidden = true; $('#newInvite').hidden = true;
@@ -231,6 +309,8 @@ function openInvitationForm(invite = null) {
   $('#invitationLabel').value = invite && invite.label !== 'Unlabeled invitation' ? invite.label : '';
   $('#invitationError').textContent = '';
   $('#invitationGroupName').textContent = liveGroup.name;
+  try{ $('#invitationLabel').value=sessionStorage.getItem(invitationDraftKey()) ?? $('#invitationLabel').value; }catch{}
+  setGroupRoute({dialog:'invitations',replaceInvite:replacingInvitation||null});
   $('#invitationFormTitle').textContent = invite ? 'Replace invitation link' : 'New invitation';
   $('#cancelReplaceInvitation').hidden = !invite;
   $('#saveInvitation').textContent = invite ? 'Replace link' : 'Create link';
@@ -268,8 +348,10 @@ async function createGroupInvitation(event) {
     if (replacingInvitation) delete invitationLinks[replacingInvitation];
     persistInvitationLinks();
     if (groupId !== activeGroupId) return;
-    openInvitationForm();
+    try{sessionStorage.removeItem(invitationDraftKey());}catch{}
     invitationFilter = 'pending';
+    setGroupRoute({inviteFilter:'pending',replaceInvite:null},true);
+    openInvitationForm();
     displayInvitation({...invite, label}, invite.token);
     await refreshLiveGroup();
     if ($('#invitationDialog').open) {
@@ -285,7 +367,7 @@ function renderInvitations() {
   const invites = liveGroup.invitationHistory || [];
   const states = {pending:'Pending',accepted:'Accepted',expired:'Expired',revoked:'Revoked'};
   $('#invitationFilters').innerHTML = [['all','All'], ...Object.entries(states)].map(([key,label]) => `<button type="button" data-invite-filter="${key}" aria-pressed="${invitationFilter === key}">${label}<span>${key === 'all' ? invites.length : invites.filter(i => i.status === key).length}</span></button>`).join('');
-  $('#invitationFilters').querySelectorAll('button').forEach(button => button.onclick = () => { invitationFilter = button.dataset.inviteFilter; renderInvitations(); $('#invitationFilters').querySelector(`[data-invite-filter="${invitationFilter}"]`).focus(); });
+  $('#invitationFilters').querySelectorAll('button').forEach(button => button.onclick = () => { invitationFilter = button.dataset.inviteFilter; setGroupRoute({inviteFilter:invitationFilter}); renderInvitations(); $('#invitationFilters').querySelector(`[data-invite-filter="${invitationFilter}"]`).focus(); });
   for (const invite of invites) if (invite.status !== 'pending') delete invitationLinks[invite.id];
   persistInvitationLinks();
   if (shownInvitationId && !invites.some(i => i.id === shownInvitationId && i.status === 'pending')) { $('#newInvite').hidden = true; $('#inviteLink').value = ''; shownInvitationId = null; }
@@ -342,17 +424,25 @@ try {
     if (valid.length) selectedStandings = valid;
   }
 } catch {}
+let pendingStandings=null;
 function bindStandingsControls() {
+  $('#standingsDialog').addEventListener('close',()=>{
+    if(new URLSearchParams(location.search).get('dialog')!=='standings' && !$('#standingsDialog').open)$('#standingsSearch').value='';
+  });
   $('#customizeStandings').addEventListener('click', () => {
-    $('#standingsOptions').innerHTML = Object.entries(Daylight.competitions).map(([key, rule]) => `<label class="standings-option"><input type="checkbox" name="standingMetric" value="${key}" ${selectedStandings.includes(key) ? 'checked' : ''}><span><strong>${rule.label}</strong><small>${Daylight.standings(groupSample || [], key, todayPacific(), selectedRange).rule.description}</small></span></label>`).join('');
+    $('#standingsOptions').innerHTML = Object.entries(Daylight.competitions).map(([key, rule]) => `<label class="standings-option"><input type="checkbox" name="standingMetric" value="${key}" ${(pendingStandings||selectedStandings).includes(key) ? 'checked' : ''}><span><strong>${rule.label}</strong><small>${Daylight.standings(groupSample || [], key, todayPacific(), selectedRange).rule.description}</small></span></label>`).join('');
     $('#standingsSearch').value = '';
     $('#standingsSearchEmpty').hidden = true;
     $('#standingsError').textContent = '';
     updateStandingsSelection();
+    setGroupRoute({dialog:'standings'});
     $('#standingsDialog').showModal();
   });
   $('#cancelStandings').addEventListener('click', () => $('#standingsDialog').close());
-  $('#standingsOptions').addEventListener('change', updateStandingsSelection);
+  $('#standingsOptions').addEventListener('change', () => {
+    pendingStandings=[...$('#standingsOptions').querySelectorAll('input:checked')].map(input=>input.value);
+    updateStandingsSelection();
+  });
   $('#standingsSearch').addEventListener('input', filterStandingsOptions);
   $('#resetStandings').addEventListener('click', () => {
     $('#standingsOptions').querySelectorAll('input').forEach(input => input.checked = DEFAULT_STANDINGS.includes(input.value));
@@ -365,7 +455,10 @@ function bindStandingsControls() {
     const selected = [...$('#standingsOptions').querySelectorAll('input:checked')].map(input => input.value);
     if (!selected.length) { $('#standingsError').textContent = 'Choose at least one metric.'; return; }
     selectedStandings = selected;
-    try { if (!isDemo) localStorage.setItem('daylightStandingsMetrics', JSON.stringify(selected)); } catch {}
+    try { if (!isDemo) localStorage.setItem('daylightStandingsMetrics', JSON.stringify(selected)); }
+    catch { $('#standingsError').textContent='Your browser could not save this selection. Please try again.'; return; }
+    setGroupRoute({boards:selected.join(',')},true);
+    pendingStandings=null;
     renderStandings();
     $('#standingsDialog').close();
   });
@@ -385,6 +478,9 @@ function renderStandings() {
   const panel = $('#groupStandings');
   panel.hidden = !groupSample || (!isDemo && !liveGroup);
   if (panel.hidden) return;
+  const params = new URLSearchParams(location.search);
+  const requested=[...new Set((params.get('boards')||'').split(',').filter(key=>Object.hasOwn(Daylight.competitions,key)))];
+  if(requested.length)selectedStandings=requested;
   const boards = selectedStandings.map(key => ({key, ...Daylight.standings(groupSample, key, todayPacific(), selectedRange)}));
   $('#standingsPeriod').textContent = `${formatRangeDate(boards[0].start)} – ${formatRangeDate(boards[0].end)} · ${selectedRange === 'all' ? 'ALL SHARED HISTORY · THROUGH YESTERDAY' : `LAST ${boards[0].days} COMPLETE DAYS`}`;
   $('#standingsBoards').innerHTML = boards.map(board => {
@@ -433,6 +529,24 @@ function setGroupRoute(values, replace=false) {
   const url=new URL(location.href);for(const [key,value] of Object.entries(values))value===null?url.searchParams.delete(key):url.searchParams.set(key,value);
   if(url.href!==location.href)history[replace?'replaceState':'pushState']({},'',url.pathname+url.search+url.hash);
 }
+function restoreWorkspaceDialogs(dialog=new URLSearchParams(location.search).get('dialog')){
+  if(els.app.hidden)return;
+  if(activeView==='friends' && dialog==='invitations' && liveGroup?.owner){
+    const q=new URLSearchParams(location.search);
+    const filter=q.get('inviteFilter')||'all';
+    const invite=liveGroup.invitationHistory?.find(i=>i.id===q.get('replaceInvite') && i.status==='pending');
+    const changed=filter!==invitationFilter;
+    invitationFilter=['accepted','pending','revoked','expired'].includes(filter)?filter:'all';
+    if(!$('#invitationDialog').open || replacingInvitation!==(invite?.id||null))openInvitationForm(invite);
+    else if(changed)renderInvitations();
+  } else $('#invitationDialog').close();
+  if(activeView==='friends' && dialog==='standings' && groupSample && (isDemo||liveGroup)){
+    if(!$('#standingsDialog').open)$('#customizeStandings').click();
+  } else $('#standingsDialog').close();
+  if(dialog==='import' && activeView!=='friends'){
+    if(!els.importDialog.open)openImportDialog();
+  } else els.importDialog.close();
+}
 function restoreGroupRoute() {
   const params=new URLSearchParams(location.search),metric=params.get('metric') || 'durationMinutes',mode=params.get('chart') || 'values';
   if(metric && Daylight.metrics[metric]){$('#groupMetric').value=metric;SearchableSelect.enhance($('#groupMetric')).sync();}
@@ -441,7 +555,8 @@ function restoreGroupRoute() {
     document.querySelectorAll('[data-group-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.groupMode===mode)));
   }
   const dialog=params.get('dialog');
-  if(activeView==='friends' && ['sharing','new-group'].includes(dialog) && !$('#groupDialog').open && (dialog!=='sharing'||liveGroup))openGroupForm(dialog==='sharing'?'sharing':'create',undefined,true);
+  restoreWorkspaceDialogs(dialog);
+  if(!isDemo && activeView==='friends' && ['sharing','new-group'].includes(dialog) && !$('#groupDialog').open && (dialog!=='sharing'||liveGroup))openGroupForm(dialog==='sharing'?'sharing':'create',undefined,true);
   if(!dialog && $('#groupDialog').open && groupFormMode!=='join')$('#groupDialog').close();
 }
 function bindGroupSharingState() {

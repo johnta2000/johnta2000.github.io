@@ -1,0 +1,449 @@
+/* Secondary group views use the same surfaces and type scale as Home. */
+:is(#friendSample,#groupStandings,#groupManagement,#groupDialog,#standingsDialog,#invitationDialog) {
+  --site-panel:var(--soft);
+  --site-line:var(--line);
+  --site-muted:var(--muted);
+  --site-selected:color-mix(in srgb,var(--brand) 8%,var(--card));
+  --danger:light-dark(#b13947,#ff9ca6);
+  min-width:0;
+  color:var(--ink);
+  font-size:14px;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.018em;
+}
+:is(#friendSample,#groupStandings,#groupManagement,#groupDialog,#standingsDialog,#invitationDialog) :focus-visible {
+  outline:2px solid var(--brand);
+  outline-offset:2px;
+}
+:is(#friendSample,#groupStandings,#groupManagement) .group-provider,
+#groupManagement .member-you {
+  font-size:10.5px;
+  line-height:1.45;
+  font-weight:540;
+  letter-spacing:0;
+  margin:0;
+  padding:2px 5px;
+  border-radius:5px;
+  background:var(--soft);
+  color:var(--muted);
+}
+:is(#friendSample,#groupStandings,#groupManagement) h2 {
+  font-size:20px;
+  font-weight:660;
+  letter-spacing:-.04em;
+  line-height:1.3;
+  margin:0;
+}
+#friendSample>.panel,#groupManagement,#groupStandings .standings-card {
+  padding:21px 24px;
+  border-radius:20px;
+  background:var(--card);
+  border:1px solid var(--line);
+  box-shadow:var(--shadow);
+}
+#groupMessage:not(:empty) {
+  margin:0 0 14px;
+  padding:10px 14px;
+  border-radius:10px;
+  background:color-mix(in srgb,var(--brand) 7%,var(--card));
+  color:var(--ink);
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+:is(#friendSample,#groupStandings) .panel-heading>div {
+  display:flex;
+  flex-direction:column-reverse;
+  gap:4px;
+  min-width:0;
+}
+:is(#friendSample,#groupStandings) .eyebrow {
+  color:var(--muted);
+  letter-spacing:0;
+  font-size:12px;
+  font-weight:490;
+  line-height:1.5;
+  margin:0;
+}
+:is(#groupStandings,#groupManagement,#groupDialog,#standingsDialog,#invitationDialog) :is(.primary-button,.secondary-button,.text-button) {
+  min-height:44px;
+  font-size:13px;
+  font-weight:580;
+  letter-spacing:-.015em;
+  border-radius:10px;
+  line-height:1.35;
+}
+:is(#groupStandings,#groupManagement,#groupDialog,#standingsDialog,#invitationDialog) :is(.secondary-button,.text-button) {
+  color:var(--brand);
+  background:none;
+  border-color:var(--line);
+  text-underline-offset:3px;
+}
+:is(#groupStandings,#groupManagement,#invitationDialog) .secondary-button:hover {background:var(--soft)}
+:is(#groupDialog,#standingsDialog,#invitationDialog) .primary-button,#groupManagement #inviteFriend {
+  background:var(--brand);
+  color:var(--card);
+  border-color:transparent;
+}
+:is(#groupDialog,#standingsDialog,#invitationDialog) .primary-button:hover,#groupManagement #inviteFriend:hover {
+  background:color-mix(in srgb,var(--brand) 86%,var(--ink));
+}
+
+/* Keep the plot above the full roster even when a group fills multiple rows. */
+#friendSample {grid-template-columns:minmax(0,1fr);gap:18px;margin-bottom:18px}
+#friendSample .group-history {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  column-gap:18px;
+  align-items:center;
+}
+#friendSample :is(.group-plot-wrap,.group-readout-heading,.group-members,.group-chart-note,#groupModeNote) {
+  grid-column:1/-1;
+  min-width:0;
+}
+#friendSample .group-chart-controls,#friendSample .group-advanced-controls {display:contents}
+#friendSample .panel-heading {align-items:center;flex-direction:row}
+#friendSample .metric-picker {width:180px}
+#friendSample .group-chart-modes {
+  gap:1px;
+  margin:0;
+  padding:3px;
+  background:var(--soft);
+  border-radius:11px;
+}
+#friendSample [data-group-mode] {
+  background:none;
+  color:var(--muted);
+  min-height:36px;
+  border:0;
+  padding:6px 12px;
+  font-size:12.5px;
+  font-weight:550;
+}
+#friendSample [data-group-mode]:hover {color:var(--brand)}
+#friendSample [data-group-mode][aria-pressed=true] {
+  color:var(--ink);
+  background:var(--card);
+  box-shadow:0 1px 3px #14204a20;
+}
+#friendSample #groupModeNote {margin:12px 0 0}
+#friendSample .group-plot-wrap {order:1;margin-top:12px}
+#groupPlot {cursor:crosshair;touch-action:pan-y pinch-zoom}
+#groupPlot text {fill:var(--muted);font-weight:470}
+#groupPlot line {stroke:var(--line);stroke-dasharray:none}
+#groupPlot line[stroke-dasharray=none],#groupPlot #groupCursor {stroke:var(--muted);opacity:.65}
+#groupPlot #groupActivePoints circle {stroke:var(--card)}
+#friendSample #groupEmpty {background:var(--card);font-size:13px;margin:0;padding:14px}
+#friendSample .group-tooltip {
+  padding:14px 16px;
+  background:var(--card);
+  color:var(--ink);
+  border-color:var(--line);
+  border-radius:14px;
+  box-shadow:0 8px 30px #0f173c21;
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
+}
+#groupTooltip>p {color:var(--muted);font-size:12px;margin-bottom:4px}
+#groupTooltip .group-provider,#groupSummaryRows .group-provider {margin-left:6px}
+#groupTooltip>div {font-size:13px;font-weight:540;align-items:baseline}
+#groupTooltip strong {flex:none}
+#groupTooltip>small {font-size:11px;margin:4px 0 0;padding:0 0 9px 16px}
+#groupTooltip>small:not(:last-child) {border-bottom:1px solid var(--line)}
+#groupTooltip>small:last-child {padding-bottom:0}
+#friendSample .group-readout-heading {order:2;margin:18px 0 8px;min-height:26px}
+#groupSelectedDate {font-size:14px;font-weight:620}
+#friendSample .group-inspect-desktop {font-size:12px}
+#friendSample #groupMembers {
+  order:3;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));
+  gap:0 22px;
+  margin:0;
+  border-top:1px solid var(--line);
+}
+#groupMembers button {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:3px 8px;
+  min-height:56px;
+  padding:9px 0;
+  border:0;
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  background:none;
+  color:var(--ink);
+}
+#groupMembers .group-member-name {
+  min-width:0;
+  gap:4px 7px;
+  font-size:13px;
+  font-weight:540;
+  overflow-wrap:anywhere;
+}
+#groupMembers .group-member-name svg {display:block;width:17px}
+#groupMembers button .group-member-value {
+  font-size:15px;
+  font-weight:620;
+  letter-spacing:-.025em;
+  line-height:1.45;
+  margin:0;
+}
+#groupMembers button[aria-pressed=false] {background:none;color:var(--muted);opacity:1}
+#groupMembers button[aria-pressed=false] .group-member-name {text-decoration:line-through}
+#groupMembers button[aria-pressed=false] .group-member-value {font-weight:450;font-size:13px}
+#friendSample .group-chart-note {order:4;font-size:12px;line-height:1.5}
+@media (hover:hover) {
+  #groupMembers button:hover {color:var(--brand);border-color:var(--member-color)}
+}
+:is([data-scheme=dark],[data-theme=dark]) :is(#groupPlot path,#groupPlot circle,#groupMembers svg,#friendSample .group-person-marker,#friendSample .stat-swing-track i,#groupStandings .group-person-marker) {
+  filter:brightness(1.45);
+}
+
+/* Keep numeric columns aligned and make the whole detail row easy to scan. */
+#friendSample .group-consistency {padding-bottom:12px}
+#groupConsistencyMetric {font-size:13px;margin-top:3px}
+#groupVariability .variability-person>td {font-size:15px;font-weight:570}
+#groupVariability .variability-person>th {font-weight:540}
+#groupVariability .stat-unavailable>* {color:var(--muted)}
+#groupVariability .stat-swing {gap:5px}
+#groupVariability .stat-swing-track {width:min(100%,128px);height:4px}
+#groupVariability .stat-action button:is([aria-expanded=true],:hover) {color:var(--brand);background:var(--site-selected)}
+#groupVariability .variability-detail-body {
+  background:color-mix(in srgb,var(--soft) 72%,var(--card));
+  border-radius:12px;
+  margin:8px 0;
+  text-align:left;
+}
+#groupVariability .variability-detail-body dl {row-gap:18px;column-gap:16px}
+#groupVariability .variability-detail-body dt {font-size:12px;margin-bottom:3px}
+#groupVariability .variability-detail-body dd {font-weight:560}
+#groupVariability .variability-detail-body small {font-size:12px;line-height:1.55;font-weight:450}
+#groupVariability .variability-highlights {font-size:13px;overflow-wrap:anywhere}
+#friendSample summary {font-size:13px;font-weight:550;color:var(--brand)}
+#friendSample .stats-previous {margin-top:0;padding-top:0}
+#friendSample #groupBaselineNote {margin:0}
+#friendSample .table-wrap {margin:10px 0 0}
+#friendSample .stats-previous table {table-layout:fixed;white-space:normal;font-size:13px;text-align:right}
+#friendSample .stats-previous :is(th,td) {padding:10px 6px;border-color:var(--line)}
+#friendSample .stats-previous th {font-size:12px;background:none}
+#friendSample .stats-previous th:first-child {padding-left:0;text-align:left;width:30%;overflow-wrap:anywhere}
+#friendSample .stats-previous th:last-child {width:16%}
+#friendSample #groupSummaryRows th {font-size:13px;font-weight:550;color:var(--ink)}
+#friendSample .group-coverage {font-size:11px;margin-top:2px}
+
+/* Each ranking keeps its metric color and a consistent position for values. */
+#groupStandings {margin:0 0 18px;padding:0;background:none;border:0}
+#groupStandings>.panel-heading {flex-direction:row;align-items:center;gap:10px}
+#groupStandings #customizeStandings {flex:none;background:var(--card)}
+#groupStandings #customizeStandings:hover {color:var(--ink)}
+#groupStandings .standings-grid {margin-top:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#groupStandings .standings-card {--accent:var(--brand)}
+#groupStandings .standings-card:has(#standingTitle-durationMinutes) {--accent:var(--sleep)}
+#groupStandings .standings-card:has(:is(#standingTitle-score,#standingTitle-sleepGain)) {--accent:var(--score)}
+#groupStandings .standings-card:has(:is(#standingTitle-recovery,#standingTitle-hrvGain)) {--accent:var(--recovery)}
+#groupStandings .standings-card:has(:is(#standingTitle-workoutMinutes,#standingTitle-strain)) {--accent:var(--workout)}
+#groupStandings .standings-card-heading h3 {
+  display:flex;
+  gap:9px;
+  align-items:center;
+  font-size:18px;
+  font-weight:650;
+  margin:0 0 6px;
+}
+#groupStandings h3::before {content:'';width:8px;height:8px;background:var(--accent);border-radius:50%}
+#groupStandings .standings-card-heading p {font-size:12.5px;line-height:1.55}
+#groupStandings .standings-rows {margin:12px -9px -6px}
+#groupStandings .standing-row {padding:11px 9px;min-height:58px;gap:11px}
+#groupStandings .standing-rank {font-size:14px;font-weight:570;text-align:center}
+#groupStandings .standing-name {font-weight:570;font-size:14px}
+#groupStandings .standing-name>span {flex-wrap:wrap;gap:4px 7px}
+#groupStandings .standing-name small {margin:2px 0 0 15px;font-size:11.5px;line-height:1.35}
+#groupStandings .group-person-marker {margin:0}
+#groupStandings .standing-row>strong {font-size:17px;font-weight:630;letter-spacing:-.035em}
+#groupStandings .standing-leader {background:color-mix(in srgb,var(--accent) 8%,var(--card));border-color:transparent}
+#groupStandings .standing-leader :is(.standing-rank,strong) {color:var(--accent)}
+#groupStandings .standings-footnote {margin-top:13px;font-size:12px}
+
+/* Member settings, with the shared metrics kept alongside their owner. */
+#groupManagement {margin:0 0 18px;padding-bottom:12px}
+#groupManagement .panel-heading {padding-bottom:16px;margin:0;border-bottom:1px solid var(--line)}
+#groupManagement .panel-heading p {margin-top:3px;font-size:13px}
+#groupMemberList .group-member-row {padding:16px 0}
+#groupMemberList .group-member-details>strong {font-size:15px;font-weight:620;flex-wrap:wrap;gap:5px 8px}
+#groupMemberList .member-you {background:var(--site-selected);color:var(--brand)}
+#groupMemberList .group-member-details>small {font-size:12px;margin-top:5px}
+#groupMemberList .member-shared-metrics {font-size:13px;line-height:1.6;color:var(--muted);margin-top:6px;max-width:820px}
+#groupManagement .group-management-footer {margin-top:8px}
+#groupManagement :is([data-remove-member],#leaveGroup) {color:var(--muted)}
+#groupManagement :is([data-remove-member],#leaveGroup):hover {color:var(--danger)}
+
+/* Native dialogs sit outside the main app, including when reviewing an invite. */
+:is(#groupDialog,#standingsDialog,#invitationDialog) {
+  --ink:light-dark(#192137,#f1f2fa);
+  --muted:light-dark(#606b81,#adb8ce);
+  --card:light-dark(white,#191c26);
+  --soft:light-dark(#f0f2f7,#282c3a);
+  --line:light-dark(#e0e4ee,#383e50);
+  --brand:light-dark(#4b52bd,#b8beff);
+  --pad:24px;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;
+  line-height:1.45;
+  background:var(--card);
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:20px;
+  box-shadow:0 16px 52px #0a103030;
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 36px);
+  overscroll-behavior:contain;
+}
+:is(#groupDialog,#standingsDialog,#invitationDialog)::backdrop {background:light-dark(#10183263,#060919a8)}
+:is(#groupDialog,#standingsDialog,#invitationDialog) h2 {font-size:21px;font-weight:660;line-height:1.2;margin:0}
+:is(#groupDialog,#standingsDialog,#invitationDialog) :is(p,.small-note) {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+:is(#groupDialog,#standingsDialog,#invitationDialog) :is(.panel-heading,.invitation-dialog-header) {align-items:center}
+:is(#groupDialog,#standingsDialog,#invitationDialog) :is(.panel-heading,.invitation-dialog-header) button {flex-shrink:0}
+:is(#groupDialog,#standingsDialog,#invitationDialog) :is(input[type=text],input[type=search]) {
+  color:var(--ink);
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 12px;
+  min-height:44px;
+  min-width:0;
+  font-size:15px;
+  font-weight:450;
+}
+:is(#groupDialog,#standingsDialog,#invitationDialog) input::placeholder {color:var(--muted)}
+:is(#groupDialog,#standingsDialog,#invitationDialog) [role=alert]:not(:empty) {color:var(--danger);font-size:13px}
+:is(#groupDialog,#standingsDialog,#invitationDialog) :is([role=status],[role=alert]):empty {display:none}
+#standingsForm,#groupForm {padding:var(--pad);padding-top:calc(var(--pad) - 7px)}
+:is(#standingsForm,#groupForm)>.panel-heading+p {margin-top:5px}
+:is(#standingsForm,#groupForm) input[type=checkbox] {accent-color:var(--brand);margin:0;flex:none;cursor:pointer}
+:is(#standingsForm,#groupForm,#invitationForm)>label {font-weight:550}
+#groupSharingOptions {margin:0;min-width:0;border-radius:12px}
+#groupSharingOptions legend {font-size:14px;padding:0 5px}
+#groupSharingOptions h3 {color:var(--muted);font-size:12px;letter-spacing:0;margin:12px 0 0}
+#groupSharingOptions label {cursor:pointer;line-height:1.35}
+#groupForm #groupProviderHelp {margin:-10px 0 16px}
+#groupForm #saveGroupForm {width:100%}
+#standingsOptions {gap:6px}
+#standingsOptions .standings-option {align-items:center;border-color:transparent;border-radius:11px}
+#standingsOptions .standings-option:has(:checked) {border-color:var(--line);background:var(--site-selected)}
+#standingsOptions .standings-option strong {font-size:14px;font-weight:600}
+#standingsOptions .standings-option small {margin-top:2px}
+#standingsForm .standings-dialog-actions {margin-top:10px}
+#invitationDialog {width:min(640px,calc(100vw - 24px))}
+#invitationDialog .invitation-dialog-header {background:var(--card);padding:14px var(--pad)}
+#invitationDialog .invitation-dialog-body {padding:var(--pad)}
+#invitationDialog :is(h3,#invitationGroupName) {overflow-wrap:anywhere}
+#invitationDialog .invitation-create-fields,#newInvite>div {flex-wrap:nowrap;align-items:center}
+#invitationDialog :is(#inviteLink,#invitationLabel) {flex:1;margin:0}
+#invitationDialog #newInvite {background:var(--site-selected);border-radius:13px}
+#invitationFilters {gap:4px}
+#invitationFilters button {
+  min-height:44px;
+  justify-content:center;
+  padding:6px 10px;
+  background:none;
+  border-radius:10px;
+  border-color:transparent;
+  color:var(--muted);
+  font-weight:540;
+}
+#invitationFilters button:hover {background:var(--soft)}
+#invitationFilters button[aria-pressed=true] {background:var(--site-selected);color:var(--brand)}
+#invitationFilters button span {color:inherit}
+#invitationRows .invitation-row {gap:8px;align-items:start}
+#invitationRows .invitation-actions:empty {display:none}
+#invitationRows .invitation-actions {gap:4px 16px}
+#invitationRows [data-revoke-invitation] {color:var(--danger)}
+#invitationRows .invitation-status {background:var(--soft);color:var(--muted);font-weight:560}
+#invitationRows .invitation-status-pending {background:light-dark(#fff2dd,#3f3022);color:light-dark(#91541c,#ffc690)}
+#invitationRows .invitation-status-accepted {background:light-dark(#e3f7f1,#153933);color:light-dark(#136f5c,#6ce2bc)}
+#invitationDialog summary {font-size:13px;font-weight:550;color:var(--brand)}
+
+@media (max-width:1100px) {
+  #friendSample>.panel,#groupManagement,#groupStandings .standings-card {padding:18px}
+  #friendSample .group-history {column-gap:12px}
+  #friendSample [data-group-mode] {padding:6px 9px}
+}
+@media (max-width:880px) {
+  #friendSample>.panel,#groupManagement,#groupStandings .standings-card {
+    background:none;
+    padding:16px 0 18px;
+    border:0;
+    border-bottom:1px solid var(--line);
+    border-radius:0;
+    box-shadow:none;
+  }
+  :is(#friendSample,#groupStandings,#groupManagement) h2 {font-size:18px}
+  #friendSample {gap:0}
+  #friendSample .group-history {grid-template-columns:minmax(0,1fr)}
+  #friendSample .group-chart-modes {justify-self:start;margin-top:10px}
+  #friendSample [data-group-mode] {min-height:44px}
+  #friendSample #groupMembers {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #groupStandings .standings-grid {grid-template-columns:minmax(0,1fr);margin-top:4px;gap:0}
+  #groupStandings .standings-card-heading p {min-height:0}
+  #groupStandings .standing-row>strong {font-size:16px}
+  #groupStandings .standing-row {gap:8px}
+  #groupStandings .standings-rows {margin-inline:-6px}
+  #groupStandings .standings-card .standing-row {padding-inline:6px}
+  #groupStandings #customizeStandings {padding-inline:12px}
+  #groupManagement .panel-heading {flex-wrap:nowrap;gap:10px}
+  #groupManagement .panel-heading p {font-size:12px}
+  #groupManagement #inviteFriend {flex:none;padding-inline:12px}
+  #groupMemberList .group-member-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:0 10px;
+    padding:15px 0;
+  }
+  #groupMemberList .group-member-details {display:contents}
+  #groupMemberList .group-member-details>strong {grid-column:1;grid-row:1}
+  #groupMemberList .group-member-details>small {grid-column:1;grid-row:2;margin-top:3px}
+  #groupMemberList .member-shared-metrics {grid-column:1/-1;grid-row:3;font-size:12px}
+  #groupMemberList .group-member-row>button {grid-column:2;grid-row:1/3;padding:8px}
+  :is(#groupDialog,#standingsDialog,#invitationDialog) :is(input[type=text],input[type=search]) {font-size:16px}
+}
+/* The chart switches to touch day controls at the same breakpoint as app.js. */
+@media (max-width:700px) {
+  #friendSample .group-chart-controls {display:flex;gap:8px;margin:0}
+  #friendSample .panel-heading>div,#friendSample #groupAdvancedControls {display:none}
+  #friendSample .metric-picker {width:100%}
+  #friendSample .group-plot-wrap {margin-top:8px}
+  #groupPlot text {font-size:11px}
+  #friendSample .group-readout-heading {margin:10px 0 0;min-height:44px}
+  #friendSample .group-day-controls {gap:0;margin-right:-6px}
+  #friendSample .group-day-controls button {background:none;border:0;font-size:18px;color:var(--brand)}
+  #friendSample #groupMembers {grid-template-columns:minmax(0,1fr)}
+  #groupMembers .group-member-name {font-size:14px}
+  #groupMembers .group-member-change {padding-left:24px;font-size:12px;font-weight:440}
+  #groupMembers .group-member-value {font-size:16px}
+  #groupVariability .variability-person>td {font-size:14px}
+  #groupVariability .variability-detail-body dl {column-gap:12px;row-gap:14px}
+  #groupVariability .variability-detail-body small {font-size:11px}
+  #groupVariability .variability-detail-body dt {font-size:11.5px}
+  #friendSample .stats-previous :is(th,td) {padding-inline:3px;font-size:12px}
+  #friendSample .stats-previous thead th {font-size:11px}
+  #friendSample #groupSummaryRows th {font-size:12px}
+  #groupSummaryRows .group-provider {display:block;width:max-content;margin:4px 0 0}
+}
+@media (max-width:580px) {
+  :is(#groupDialog,#standingsDialog,#invitationDialog) {--pad:16px;border-radius:16px}
+  :is(#groupDialog,#standingsDialog,#invitationDialog) h2 {font-size:18px}
+  #invitationDialog .invitation-create-fields,#newInvite>div {flex-direction:column;align-items:stretch}
+  #invitationFilters {gap:4px;justify-content:flex-start}
+  #invitationFilters button {padding:5px 8px}
+  #groupSharingOptions {padding:10px 12px}
+  #standingsOptions .standings-option {padding:10px}
+}
+@media (max-width:374px) {
+  #groupVariability :is(.variability-person>th,.variability-person>td) {font-size:12.5px}
+  #groupVariability .stat-person-col {width:33%}
+  #groupVariability .variability-detail-body {padding:14px 10px}
+  #groupVariability .variability-detail-body dd {font-size:12px}
+  #groupStandings .standing-name {font-size:13px}
+  #groupStandings .standing-row>strong {font-size:15px}
+  #groupStandings #customizeStandings,#groupManagement #inviteFriend {font-size:12px;padding-inline:10px}
+  #friendSample .stats-previous :is(th,td),#friendSample #groupSummaryRows th {font-size:11px}
+}

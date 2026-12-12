@@ -1,0 +1,668 @@
+/* Group scorecard. Input is restricted to the group's existing shared projection. */
+(function () {
+  'use strict';
+  const content = document.querySelector('#groupScorecard');
+  const icon = window.sleepIcon;
+  const { metrics, metricKeys, rowsFor, medianReading, switchWeek, read, difference } = SleepScorecard;
+  let members, memberById, selfId, ladderWeeks, latestWeek, todayWeek, ladderWeek, state;
+  const canCompare = (person) =>
+    person && !person.private && members.some((other) => other !== person && !other.private);
+  window.renderGroupScorecard = function (sample, today) {
+    content.replaceChildren();
+    if (!sample?.length) {
+      state = null;
+      members = memberById = ladderWeeks = latestWeek = todayWeek = ladderWeek = null;
+      return;
+    }
+    ({ members, memberById, selfId, ladderWeeks, latestWeek, todayWeek, ladderWeek } = SleepScorecard.build(
+      sample,
+      today,
+      new URLSearchParams(location.search).get('week'),
+    ));
+    for (const p of members) {
+      p.initial = escapeHtml(Array.from(p.name.trim())[0]?.toUpperCase() || '?');
+      p.name = escapeHtml(p.name);
+    }
+    state = readState();
+    render();
+  };
+  const phone = matchMedia('(max-width: 880px)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const names = { sleep: 'Sleep', score: 'Score', recovery: 'Recovery', workout: 'Workouts' };
+  function readState() {
+    const params = new URLSearchParams(location.search);
+    const week = ladderWeek(params.get('week'), params.get('groupDay'));
+    const sort = metricKeys.includes(params.get('sort')) ? params.get('sort') : 'sleep';
+    const active = members.find((p) => p.id === params.get('member'));
+    const peer =
+      active && !active.private && members.find((p) => p.id === params.get('vs') && p !== active && !p.private);
+    const pick = !canCompare(active)
+      ? ''
+      : peer && params.get('pick') === 'member'
+        ? 'member'
+        : params.get('pick') === 'vs'
+          ? 'vs'
+          : '';
+    return {
+      view: 'scorecard',
+      sort,
+      metric: metricKeys.includes(params.get('detail')) ? params.get('detail') : sort,
+      member: active?.id || '',
+      vs: peer?.id || '',
+      pick,
+      ranks: params.get('display') === 'ranks',
+      week,
+      night: week.dates.includes(params.get('groupDay'))
+        ? params.get('groupDay')
+        : week === todayWeek
+          ? week.dates[6]
+          : '',
+      theme: ['light', 'dark'].includes(params.get('theme')) ? params.get('theme') : 'auto',
+    };
+  }
+
+  function url(patch = {}) {
+    const next = { ...state, ...patch };
+    const params = new URLSearchParams({ view: 'groups' });
+    if (isDemo)
+      params.set('demo', new URLSearchParams(location.search).get('demo') === 'empty' ? 'empty' : '1');
+    else if (liveGroup) params.set('group', liveGroup.id);
+    const start = next.week.start || next.week;
+    params.set('week', start);
+    if (next.night) params.set('groupDay', next.night);
+    if (next.sort !== 'sleep') params.set('sort', next.sort);
+    if (next.ranks) params.set('display', 'ranks');
+    if (next.member) {
+      params.set('member', next.member);
+      if (next.vs && next.vs !== next.member) params.set('vs', next.vs);
+      if (next.pick) params.set('pick', next.pick);
+    }
+    if (next.metric !== next.sort) params.set('detail', next.metric);
+    if (next.theme !== 'auto') params.set('theme', next.theme);
+    return '?' + params;
+  }
+  function link(patch, body, attrs = '', active = false) {
+    return `<a data-link href="${escapeHtml(url(patch))}" ${attrs}${active ? ' aria-current="true"' : ''}>${body}</a>`;
+  }
+  function portrait(person) {
+    if (person.private) return `<span class="s-avatar s-private">${icon('lock')}</span>`;
+    const hue = [232, 318, 170, 220, 75, 29, 262, 358, 202][members.indexOf(memberById[person.id])] ?? 232;
+    return `<span class="s-avatar" aria-hidden="true" style="--hue:${hue}">${person.initial}</span>`;
+  }
+  function compareLink(id) {
+    if (!canCompare(memberById[id])) return '';
+    return link({ member: id, pick: 'vs' }, icon('compare') + 'Compare', 'class="s-compare" data-compare');
+  }
+  function period() {
+    const { week, night } = state;
+    const index = week === todayWeek ? ladderWeeks.length - 1 : ladderWeeks.indexOf(week);
+    function arrow(step) {
+      const target = ladderWeeks[index + step];
+      const label = step < 0 ? 'Previous week' : 'Next week';
+      const mark = icon(step < 0 ? 'left' : 'right');
+      return target
+        ? link(
+            switchWeek(week, target, week === todayWeek ? '' : night),
+            mark,
+            `data-${step < 0 ? 'prev' : 'next'}-week aria-label="${label}" title="${target.label}"`,
+          )
+        : `<button disabled aria-label="${label}">${mark}</button>`;
+    }
+    const calendar = week === todayWeek ? latestWeek : week;
+    const dates = calendar.dates
+      .map((date, i) =>
+        link(
+          { week: calendar, night: date },
+          `<span>${calendar.weekdays[i].slice(0, 1)}</span><b>${Number(date.slice(-2))}</b>`,
+          `data-day="${date}" aria-label="${calendar.dateLabel(i)}"`,
+          night === date,
+        ),
+      )
+      .join('');
+    const back = link({ member: '', metric: state.sort }, icon('left') + 'Scorecard', 'data-back');
+    return `<div class="s-period">
+    <div class="s-group">${state.member ? back : ''}<small>${icon('users')} ${members.length} ${members.length === 1 ? 'member' : 'members'}</small>${compareLink(selfId)}</div>
+    <nav class="s-week" aria-label="Browse weeks">${arrow(-1)}<b>${calendar.label}</b>${arrow(1)}</nav>
+    <nav class="s-days" aria-label="Rank by date">${link({ week: week === todayWeek ? latestWeek : week, night: '' }, 'Week', 'data-weekly', !night)}${dates}${link({ week: todayWeek, night: todayWeek.dates[6] }, 'Today', 'data-today', night === todayWeek.dates[6])}</nav>
+  </div>`;
+  }
+
+  function rank(row) {
+    return row.rank ? '#' + row.rank : '—';
+  }
+  function reason(row) {
+    return row.reason || 'No readings';
+  }
+  function reading(key, row, night) {
+    return row.rank ? read(key, row.value) : reason(row, key, night);
+  }
+  function shortDate(week, day) {
+    return week.weekdays[day] + ' ' + Number(week.dates[day].slice(-2));
+  }
+  function metricLabel(key) {
+    return `${icon(key)}<span class="s-long">${metrics[key].label}</span><span class="s-short">${names[key]}</span>`;
+  }
+  function sortLink(key) {
+    const active = key === state.sort;
+    return link(
+      { sort: key, metric: key },
+      metricLabel(key) + (active ? icon('down') : ''),
+      `data-sort="${key}" data-key="${key}" aria-label="Rank by ${metrics[key].label}"`,
+      active,
+    );
+  }
+  function personLabel(person) {
+    return `${portrait(person)}<span class="s-name">${person.name}</span>`;
+  }
+  // End the stroke and its fill at missing readings so the gaps agree.
+  function plotPath(points, fill = false) {
+    let path = '',
+      previous,
+      start;
+    for (const point of [...points, null]) {
+      if (!point) {
+        if (fill && previous) path += ` L${previous[0]} 100 H${start} Z`;
+        previous = null;
+        continue;
+      }
+      const [x, y] = point;
+      if (!previous) {
+        start = x;
+        path += `M${x} ${y}`;
+      } else {
+        const [px, py] = previous;
+        const bend = (x - px) * 0.32;
+        path += ` C${px + bend} ${py} ${x - bend} ${y} ${x} ${y}`;
+      }
+      previous = point;
+    }
+    return path;
+  }
+  function scorecard(rows) {
+    const { night, sort, week, member } = state;
+    const byMetric = Object.fromEntries(
+      metricKeys.map((key) => [key, new Map(rowsFor(key, night, week).map((row) => [row.person.id, row]))]),
+    );
+    const toggle = link(
+      { ranks: !state.ranks },
+      icon(state.ranks ? 'scorecard' : 'rank') + (state.ranks ? 'Values' : 'Ranks'),
+      `data-swap aria-label="Show ${state.ranks ? 'readings' : 'ranks'} for all metrics"`,
+    );
+    const header = `<div class="s-matrix-head">${toggle}${metricKeys.map(sortLink).join('')}</div>`;
+    const lines = rows
+      .map(({ person, rank: position }) => {
+        const place = state.ranks
+          ? '<span class="s-place" aria-hidden="true"></span>'
+          : `<span class="s-place">${position ?? '–'}</span>`;
+        const name = link(
+          { member: person.id, metric: sort, vs: '', pick: '' },
+          place + personLabel(person) + icon('right'),
+          `class="s-person" data-person="${escapeHtml(person.id)}" aria-label="View ${person.name}"`,
+        );
+        const cells = person.private
+          ? '<span class="s-hidden-value">Private</span>'
+          : metricKeys
+              .map((key) => {
+                const row = byMetric[key].get(person.id);
+                const value = reading(key, row, night);
+                const cell = row.rank
+                  ? `<b${row.rank === 1 ? ' class="s-leader"' : ''}>${state.ranks ? rank(row) : value}</b>`
+                  : `<span class="s-gap" title="${value}">—</span>`;
+                return link(
+                  { member: person.id, metric: key, vs: '', pick: '' },
+                  cell,
+                  `data-key="${key}" title="${value}${row.rank ? ' · ' + rank(row) : ''}" data-person="${escapeHtml(person.id)}" data-cell="${key}" aria-label="${person.name}, ${metrics[key].label}, ${value}${row.rank ? ', rank ' + row.rank : ''}"`,
+                  (member || selfId) === person.id && key === state.metric,
+                );
+              })
+              .join('');
+        return `<div class="s-entry" data-row="${escapeHtml(person.id)}" ${(member || selfId) === person.id ? 'data-selected' : ''}>${name}${cells}</div>`;
+      })
+      .join('');
+    return header + '<div class="s-list">' + lines + '</div>';
+  }
+
+  function chartScale(key, values) {
+    const time = key === 'sleep' || key === 'workout';
+    const low = Math.min(...values),
+      high = Math.max(...values);
+    // Keep hourly guides independent of the plot limits, so small swings stay visible.
+    const step = time
+      ? Math.max(1, Math.ceil((high - low) / 240)) * 60
+      : high - low > 31
+        ? 20
+        : high - low > 13
+          ? 10
+          : 5;
+    const margin = Math.max((high - low) * 0.13, step * 0.16);
+    const extent = Math.max(step * 1.22, high - low + 2 * margin);
+    let end = Math.min(time ? Infinity : 100, Math.max(extent, (low + high + extent) / 2));
+    let start = Math.max(0, end - extent);
+    // Ensure at least two labeled anchors even for a very consistent week.
+    if (Math.floor(end / step) === Math.ceil(start / step)) {
+      const only = Math.floor(end / step) * step;
+      if (only > 0 && (only - start > end - only || (!time && only + step > 100))) start = only - step;
+      else end = only + step;
+    }
+    const guides = [];
+    for (let n = Math.ceil(start / step) * step; n <= end; n += step) {
+      guides.push({ value: n, label: time ? n / 60 + 'h' : read(key, n) });
+    }
+    return { guides, y: (value) => (100 * (end - value)) / (end - start) };
+  }
+  function trend(person, weekly) {
+    const { metric, week, night, vs } = state;
+    const values = weekly.series;
+    const peer = memberById[vs];
+    const other = peer ? week.byPerson[metric][vs].series : week.nightly[metric].map(medianReading);
+    if (!weekly.count && (!peer || !other.some(Number.isFinite))) {
+      const message = peer ? 'Neither member has a reading' : person.name + ' has no shared readings';
+      return `<div class="s-blank">${icon(metric)}<strong>No ${metrics[metric].label.toLowerCase()} readings</strong><span>${message} for ${week.label}.</span></div>`;
+    }
+    const scale = chartScale(metric, [...values, ...other].filter(Number.isFinite));
+    const points = (data) => data.map((v, i) => (Number.isFinite(v) ? [50 + i * 100, scale.y(v)] : null));
+    const readings = points(values);
+    const cells = week.dates
+      .map((date, i) => {
+        const value = values[i],
+          reference = other[i];
+        const point = value === null ? '' : `<i style="top:${scale.y(value)}%"></i>`;
+        const marker = reference === null ? '' : `<em style="top:${scale.y(reference)}%"></em>`;
+        const describe = (v) => (v === null ? 'no reading' : read(metric, v));
+        const desc = `${week.dateLabel(i)}, ${person.name} ${describe(value)}, ${peer?.name || 'group median'} ${describe(reference)}`;
+        return link(
+          { night: date },
+          `${marker}${point}<span>${week.weekdays[i]}</span>`,
+          `data-point="${i}" aria-label="${desc}"`,
+          night === date,
+        );
+      })
+      .join('');
+    return `<div class="s-graph" aria-label="Weekly trend">
+    <div class="s-plot">
+      ${scale.guides.map((g) => `<div class="s-guide" style="top:${scale.y(g.value)}%"><span>${g.label}</span></div>`).join('')}
+      <svg aria-hidden="true" viewBox="0 0 700 100" preserveAspectRatio="none">
+        <defs><linearGradient id="s-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".16"/><stop offset="1" stop-color="currentColor" stop-opacity=".005"/></linearGradient></defs>
+        ${peer ? '' : `<path d="${plotPath(readings, true)}" fill="url(#s-fill)"/>`}
+        <path class="s-median" d="${plotPath(points(other))}"/>
+        <path class="s-trace" d="${plotPath(readings)}"/>
+      </svg>
+      <nav aria-label="Inspect day">${cells}</nav>
+    </div>
+  </div>`;
+  }
+
+  function headline(person, night) {
+    const { metric, week, vs } = state;
+    const rows = rowsFor(metric, night, week);
+    const chosen = rows.find((item) => item.person.id === person.id);
+    const peer = vs && rows.find((item) => item.person.id === vs);
+    const reference = peer ? peer.value : medianReading(rows);
+    const period = night
+      ? week.dateLabel(week.dates.indexOf(night))
+      : metric === 'workout'
+        ? 'Week total'
+        : 'Week average';
+    const round = (v) => (metric === 'sleep' || metric === 'workout' ? Math.round(v) : Number(v.toFixed(1)));
+    const delta = chosen.rank && reference !== null ? round(chosen.value) - round(reference) : null;
+    const distance =
+      delta === null
+        ? ''
+        : difference(metric, Math.abs(delta))
+            .replace('h 00m', 'h')
+            .replace(/^1 pts$/, '1 pt');
+    const hero = (row, secondary = false) => {
+      const main = row.rank ? read(metric, row.value) : night || !row.count ? 'No reading' : 'Unranked';
+      const place = row.rank ? `<small>#${row.rank}${peer ? '' : ' of ' + row.eligible}</small>` : '';
+      return `<div class="s-hero"><strong class="${secondary ? 's-second' : 's-value'} ${row.rank ? '' : 's-no-rank'}">${main}</strong>${place}</div>`;
+    };
+    if (peer) {
+      const leader = delta > 0 ? person : peer.person;
+      const gap =
+        delta === null
+          ? night
+            ? 'Missing reading'
+            : 'Incomplete week'
+          : delta === 0
+            ? 'Tied'
+            : metric === 'sleep'
+              ? leader.name + ' slept ' + distance + ' longer'
+              : metric === 'workout'
+                ? leader.name + ' logged ' + distance + ' more'
+                : leader.name + ' led by ' + distance;
+      return `<div class="s-duo-values">${hero(chosen)}${hero(peer, true)}</div>
+      <div class="s-context"><span>${period}</span><b>${gap}</b></div>`;
+    }
+    let comparison = chosen.rank ? '' : reason(chosen);
+    if (delta !== null)
+      comparison = delta === 0 ? 'At median' : distance + (delta > 0 ? ' above median' : ' below median');
+    else if (!night && chosen.count) comparison = metrics[metric].minimum + ' days needed to rank';
+    const range = chosen.count
+      ? `<span>Week · ${read(metric, chosen.low)} – ${read(metric, chosen.high)}</span>`
+      : '';
+    return `<div class="s-primary">
+    <div><span>${metrics[metric].label} · ${period}</span>${hero(chosen)}</div>
+    <div class="s-vs"><span>Group median</span><div><b>${read(metric, reference)}</b></div></div>
+  </div><div class="s-context"><span>${comparison}</span>${range}</div>`;
+  }
+  function details(person, night = state.night) {
+    const { metric, week, vs } = state;
+    const peer = memberById[vs];
+    const day = night ? shortDate(week, week.dates.indexOf(night)) : '';
+    const headings = peer ? [day || 'Week', person.name, peer.name] : ['Metric', day || 'Tracked', 'Week'];
+    const lines = metricKeys.map((key) => {
+      const selected = rowsFor(key, night, week);
+      const row = (p) => selected.find((item) => item.person.id === p.id);
+      const summary = week.byPerson[key][person.id];
+      const number = (r, isDay) =>
+        r.rank
+          ? `<b>${read(key, r.value)}</b><small>${rank(r)}</small>`
+          : `<span class="s-gap" title="${reason(r, key, isDay)}">—</span>`;
+      const first = night || peer ? number(row(person), night) : summary.count + '/7';
+      const second = peer ? number(row(peer), night) : number(summary, false);
+      const aggregate = key === 'workout' ? 'week total' : 'week average';
+      const description = peer
+        ? `${person.name} ${reading(key, row(person), night)}, ${peer.name} ${reading(key, row(peer), night)}`
+        : (night ? day + ' ' + reading(key, row(person), true) + ', ' : '') +
+          aggregate +
+          ' ' +
+          reading(key, summary, false);
+      return link(
+        { metric: key, member: person.id, night },
+        `<span>${metricLabel(key)}</span><span>${first}</span><span>${second}</span>`,
+        `data-key="${key}" data-detail="${key}" aria-label="${metrics[key].label}, ${description}"`,
+        metric === key,
+      );
+    });
+    return `<div class="s-breakdown"><div class="s-labels">${headings.map((text) => '<span>' + text + '</span>').join('')}</div>${lines.join('')}</div>`;
+  }
+  function chooseMember(person) {
+    const { week, night, metric, vs, pick } = state;
+    const other = pick === 'member' ? memberById[vs] : person;
+    const heading = other.id === selfId ? 'Choose a friend' : 'Compare with ' + other.name;
+    const options = rowsFor(metric, night, week)
+      .filter((row) => !row.person.private && row.person.id !== other.id)
+      .map((row) => {
+        const candidate = row.person;
+        const value = reading(metric, row, night);
+        return link(
+          { [pick]: candidate.id, pick: '' },
+          `<span class="s-person">${portrait(candidate)}<span class="s-name">${candidate.name}<small>${candidate.provider}</small></span></span><span>${value}</span>${icon('right')}`,
+          `data-choice="${candidate.name}" data-${pick}="${escapeHtml(candidate.id)}"`,
+          state[pick] === candidate.id,
+        );
+      })
+      .join('');
+    const close = link(exitDetail(), icon('close'), 'data-close-pick aria-label="Cancel selection"');
+    const date = night ? week.dateLabel(week.dates.indexOf(night)) : week.label;
+    return `<div class="s-pick">
+    <div class="s-profile"><h2 tabindex="-1">${heading}</h2>${close}</div>
+    <label>${icon('search')}<input type="search" data-find placeholder="Find a member" aria-label="Find a member" autocomplete="off"></label>
+    <div class="s-pick-period">${metrics[metric].label} · ${date}</div>
+    <nav aria-label="Select member">${options}</nav>
+    <div class="s-empty-search" hidden>No matching members</div>
+  </div>`;
+  }
+  function matchup(person, weekly) {
+    const { metric, night, vs } = state;
+    const peer = memberById[vs];
+    const people = [person, peer];
+    const labels = people.map((p, i) => {
+      const pick = i ? 'vs' : 'member';
+      return link(
+        { pick },
+        personLabel(p) + icon('right'),
+        `data-change="${pick}" aria-label="Change ${p.name}"`,
+      );
+    });
+    return `<div class="s-profile s-match"><h2 tabindex="-1">${metrics[metric].label}</h2>
+    ${link(exitDetail(), icon('close'), 'data-clear-vs aria-label="End comparison"')}</div>
+    <div class="s-duo">${labels.join('')}</div>
+    <div class="s-headline">${headline(person, night)}</div>
+    ${trend(person, weekly)}
+    ${details(person)}`;
+  }
+  function panel(rows) {
+    const { week, member, metric, night } = state;
+    const index = rows.findIndex((row) => row.person.id === (member || selfId));
+    const { person } = rows[index];
+    const weekly = week.byPerson[metric][person.id];
+    if (state.pick) return chooseMember(person);
+    if (state.vs) return matchup(person, weekly);
+    const browse = (step) => {
+      const target = rows[(index + rows.length + step) % rows.length].person;
+      if (rows.length < 2) return '';
+      const label = (step < 0 ? 'Previous' : 'Next') + ' member, ' + target.name;
+      return link(
+        { member: target.id },
+        icon(step < 0 ? 'left' : 'right'),
+        `data-browse="${step}" aria-label="${label}" title="${label}"`,
+      );
+    };
+    const source = person.private ? 'Private member' : `${person.provider} · ${weekly.count}/7 days`;
+    const header = `<div class="s-profile">${portrait(person)}<div><h2 tabindex="-1">${person.name}</h2><small>${source}</small></div>
+    ${person.private ? '' : compareLink(person.id)}<nav aria-label="Browse members">${browse(-1)}${browse(1)}</nav></div>`;
+    if (person.private)
+      return (
+        header +
+        `<div class="s-blank">${icon('lock')}<strong>Private readings</strong><span>${person.name} keeps their readings private.</span></div>`
+      );
+    return (
+      header +
+      `<div class="s-headline">${headline(person, night)}</div>` +
+      trend(person, weekly) +
+      details(person)
+    );
+  }
+
+  function render() {
+    const { sort, metric, night, week, member } = state;
+    const rows = rowsFor(sort, night, week);
+    content.innerHTML = `<section class="s-space" data-mode="scorecard" ${state.ranks ? 'data-ranks' : ''} ${member ? 'data-open' : ''} ${night ? '' : 'data-whole'}>
+    ${period()}
+    <div class="s-stage">
+      <section class="s-roster" data-key="${sort}" aria-label="Group standings">${scorecard(rows)}</section>
+      <section class="s-panel" ${state.vs ? 'data-pair' : ''} data-key="${metric}" aria-label="${state.pick ? 'Select member' : state.vs ? 'Compare members' : 'Member trend'}">${panel(rows)}</section>
+    </div>
+    <p class="s-method">Weekly averages need 4 days. Workout totals include rest days and need all 7. ${week === todayWeek ? 'Today is still in progress.' : ''}</p>
+  </section>`;
+    const search = content.querySelector('[data-find]');
+    if (search) {
+      const filter = () => {
+        const term = search.value.trim().toLowerCase();
+        let count = 0;
+        for (const row of content.querySelectorAll('[data-choice]')) {
+          row.hidden = !row.dataset.choice.toLowerCase().includes(term);
+          if (!row.hidden) count++;
+        }
+        content.querySelector('.s-empty-search').hidden = !!count;
+      };
+      search.value = history.state?.term || '';
+      filter();
+      search.addEventListener('input', () => {
+        history.replaceState({ ...history.state, term: search.value }, '');
+        filter();
+      });
+    }
+    const chart = content.querySelector('.s-plot');
+    if (chart) mountPlot(chart, rows.find((row) => row.person.id === (member || selfId)).person);
+  }
+  function mountPlot(chart, person) {
+    const area = chart.querySelector('nav');
+    const summary = content.querySelector('.s-headline');
+    let active;
+    function show(point) {
+      if (active === point) return;
+      active?.classList.remove('is-peek');
+      active = point;
+      active?.classList.add('is-peek');
+      area.classList.toggle('is-looking', !!point);
+      const night = point ? state.week.dates[Number(point.dataset.point)] : state.night;
+      summary.innerHTML = headline(person, night);
+      // Keep the focusable links mounted while moving from the plot into the table.
+      const preview = document.createElement('template');
+      preview.innerHTML = details(person, night);
+      const live = content.querySelector('.s-breakdown');
+      live.querySelector('.s-labels').innerHTML = preview.content.querySelector('.s-labels').innerHTML;
+      for (const item of preview.content.querySelectorAll('[data-detail]')) {
+        const anchor = live.querySelector('[data-detail="' + item.dataset.detail + '"]');
+        anchor.innerHTML = item.innerHTML;
+        anchor.setAttribute('href', item.getAttribute('href'));
+        anchor.setAttribute('aria-label', item.getAttribute('aria-label'));
+      }
+    }
+    area.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'mouse') show(e.target.closest('[data-point]'));
+    });
+    area.addEventListener('pointerleave', () => show(null));
+    area.addEventListener('focusin', (e) => show(e.target.closest('[data-point]')));
+    area.addEventListener('focusout', () => show(null));
+  }
+  function animateRanks(oldPositions) {
+    for (const node of content.querySelectorAll('[data-row]')) {
+      const previous = oldPositions.get(node.dataset.row);
+      if (previous === undefined) continue;
+      const distance = previous - node.getBoundingClientRect().top;
+      if (distance)
+        node.animate([{ transform: 'translateY(' + distance + 'px)' }, { transform: 'translateY(0)' }], {
+          duration: 270,
+          easing: 'cubic-bezier(.22,.7,.24,1)',
+        });
+    }
+  }
+  // A comparison started from the group returns there. From a profile, return to that person.
+  function exitDetail() {
+    const board = { member: '', metric: state.sort };
+    if (state.pick && state.vs) return { pick: '' };
+    if (history.state?.entry?.compare) return board;
+    if (state.pick) return { pick: '' };
+    if (state.vs) return { vs: '' };
+    return board;
+  }
+  function navigate(target, source, keyboard = false) {
+    const before = state;
+    const oldScroll = scrollY;
+    const previous = new Map(
+      [...content.querySelectorAll('[data-row]')].map((row) => [
+        row.dataset.row,
+        row.getBoundingClientRect().top,
+      ]),
+    );
+    if (target) {
+      if (target === location.search) return;
+      const params = new URLSearchParams(target);
+      const nextPick = params.get('pick');
+      const term = nextPick && before.pick === nextPick ? history.state?.term : undefined;
+      const entering = phone.matches && !before.member && params.has('member');
+      const entry = entering
+        ? {
+            compare: !!nextPick,
+            person: params.get('member'),
+            cell: source?.dataset.cell,
+            scroll: oldScroll,
+            top: source?.closest('[data-row]')?.getBoundingClientRect().top,
+          }
+        : before.member
+          ? history.state?.entry
+          : undefined;
+      history.replaceState({ ...history.state, entry, scroll: oldScroll }, '');
+      history.pushState({ entry, term }, '', target);
+    }
+    state = readState();
+    const opening = phone.matches && !before.member && state.member;
+    const returning = phone.matches && before.member && !state.member;
+    render();
+    syncNavigation();
+    const changing = phone.matches && (before.pick !== state.pick || before.vs !== state.vs);
+    if (returning) window.scrollTo(0, history.state?.entry?.scroll ?? 0);
+    else if (opening || changing) window.scrollTo(0, history.state?.scroll ?? 0);
+    else window.scrollTo(0, target ? oldScroll : (history.state?.scroll ?? oldScroll));
+    if (returning) {
+      const entry = history.state?.entry;
+      const member = entry?.person || before.member;
+      const cell = entry ? entry.cell : before.metric;
+      const row = entry?.compare
+        ? content.querySelector('.s-group .s-compare')
+        : (cell && content.querySelector(`[data-person="${member}"][data-cell="${cell}"]`)) ||
+          content.querySelector(`[data-person="${member}"]`);
+      if (row) {
+        row.focus({ preventScroll: true });
+        const rect = row.getBoundingClientRect();
+        if (entry?.compare) window.scrollTo(0, 0);
+        else if (Number.isFinite(entry?.top)) {
+          const top = Math.max(
+            content.querySelector('.s-period').offsetHeight,
+            Math.min(innerHeight - rect.height, entry.top),
+          );
+          window.scrollBy(0, rect.top - top);
+        } else row.scrollIntoView({ block: 'nearest' });
+      }
+    } else if (state.pick && before.pick !== state.pick) {
+      content.querySelector('.s-pick h2').focus({ preventScroll: true });
+    } else if (before.pick && !state.pick && before.member === state.member) {
+      content
+        .querySelector('.s-panel [data-compare], .s-panel [data-change="' + before.pick + '"]')
+        ?.focus({ preventScroll: true });
+    } else if (opening || (phone.matches && before.member !== state.member && state.member)) {
+      content.querySelector('.s-panel h2')?.focus({ preventScroll: true });
+    } else if (source && keyboard) {
+      const marker = Object.keys(source.dataset).find((key) => !['key', 'link', 'row'].includes(key));
+      const candidate =
+        marker &&
+        [...content.querySelectorAll('a,button')].find(
+          (node) =>
+            node.dataset[marker] === source.dataset[marker] &&
+            node.dataset.cell === source.dataset.cell &&
+            node.getClientRects().length,
+        );
+      candidate?.focus({ preventScroll: true });
+    }
+    if (reducedMotion.matches) return;
+    if (
+      before.view === state.view &&
+      !opening &&
+      !returning &&
+      (before.sort !== state.sort || before.night !== state.night || before.week !== state.week)
+    ) {
+      animateRanks(previous);
+    }
+    if (
+      before.week !== state.week ||
+      before.member !== state.member ||
+      before.metric !== state.metric ||
+      before.vs !== state.vs ||
+      before.pick !== state.pick
+    ) {
+      const surface = returning ? content.querySelector('.s-roster') : content.querySelector('.s-panel');
+      const offset = before.week === state.week ? 0 : before.week.start > state.week.start ? -24 : 24;
+      surface.animate(
+        [
+          { transform: `translateX(${offset}px)`, opacity: 0.6 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 190, easing: 'ease-out' },
+      );
+    }
+  }
+  content.addEventListener('click', (event) => {
+    const a = event.target.closest('a[data-link]');
+    if (!a || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(a.search, a, event.detail === 0);
+  });
+  content.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state?.member) {
+      if (event.target.matches('[data-find]') && event.target.value) return;
+      event.preventDefault();
+      navigate(url(exitDetail()), null, true);
+    }
+    const point = event.target.closest('[data-point]');
+    if (point && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -1 : 1;
+      content
+        .querySelector('[data-point="' + (Number(point.dataset.point) + step) + '"]')
+        ?.focus({ preventScroll: true });
+    }
+  });
+})();

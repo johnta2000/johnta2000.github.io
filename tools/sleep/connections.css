@@ -1,0 +1,225 @@
+/* The account gate is visible before the app has loaded the member’s theme. */
+#accessGate {
+  color-scheme: light dark;
+  --ink: light-dark(#192137, #f1f2fa);
+  --muted: light-dark(#59677f, #b4bdd1);
+  --line: light-dark(#e1e5ef, #363b4d);
+  --brand: light-dark(#4b52bd, #b8beff);
+  --card: light-dark(#fff, #191c26);
+  --sky: light-dark(#f4f6fc, #10121a);
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: safe center;
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(ellipse at 50% 0%, light-dark(#e3e6fa, #222643), transparent 58%), var(--sky);
+}
+#accessGate .gate-card {width: min(400px, 100%); text-align: center}
+#gateTitle {
+  margin: 0 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: 750 29px/1.2 Inter, -apple-system, sans-serif;
+  letter-spacing: -.064em;
+}
+#gateTitle svg {color: var(--brand)}
+#accessGate .gate-entry {
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 32px #19254a08;
+  padding: 22px;
+}
+#accessGate .gate-entry:has([data-clerk-mount]:not(:empty)) {padding: 0}
+#accessGate .auth-status {font-size: 14px; color: var(--muted); margin: 0}
+#accessGate #reviewInviteButton {margin: 0 auto 14px}
+#accessGate .gate-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 4px 0;
+  gap: 12px;
+  font-size: 13px;
+}
+#accessGate .gate-links :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: none;
+  color: var(--muted);
+}
+#accessGate .gate-links button {font-weight: 580; color: var(--brand)}
+#accessGate .gate-links :is(a, button):hover {text-decoration: underline; text-underline-offset: 3px}
+#accessGate #clerkSignIn :is(.cl-rootBox, .cl-cardBox, .cl-card, .cl-footer) {
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: none;
+}
+#accessGate #clerkSignIn :is(.cl-headerTitle, .cl-formFieldLabel, .cl-identityPreviewText, .cl-socialButtonsBlockButtonText) {color: var(--ink)}
+#accessGate #clerkSignIn :is(.cl-headerSubtitle, .cl-footerActionText, .cl-dividerText, .cl-formFieldHintText) {color: var(--muted)}
+#accessGate #clerkSignIn :is(.cl-footerActionLink, .cl-formResendCodeLink, .cl-alternativeMethodsBlockButton) {color: var(--brand)}
+#accessGate #clerkSignIn :is(.cl-formFieldInput, .cl-socialButtonsBlockButton, .cl-otpCodeFieldInput) {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  background: var(--sky);
+}
+:is(#accessGate, #app .sources) :is(.primary-button, .secondary-button),
+#accessGate #clerkSignIn .cl-formButtonPrimary {
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.015em;
+  background: var(--brand);
+  color: var(--card);
+  border: 1px solid transparent;
+}
+:is(#accessGate, #app .sources) .secondary-button {background: var(--card); color: var(--ink); border-color: var(--line)}
+:is(#accessGate, #app .sources) .secondary-button:hover {background: color-mix(in srgb, var(--brand) 6%, var(--card))}
+:is(#accessGate, #app .sources) .primary-button:hover {background: color-mix(in srgb, var(--brand) 85%, var(--ink))}
+:is(#accessGate, #app .sources) :focus-visible {outline: 2px solid var(--brand); outline-offset: 3px}
+
+/* One list per connection method keeps the provider and its actions together. */
+#app .sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px 24px;
+  margin-bottom: 24px;
+}
+.sources :is(h2, h3, p) {margin: 0}
+.sources-group h2 {font-size: 16px; font-weight: 640; margin: 0 0 12px; letter-spacing: -.03em}
+.sources-list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding-inline: clamp(18px, 2vw, 26px);
+  box-shadow: var(--shadow);
+}
+.source-item {
+  padding: 23px 0;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 12px;
+}
+.source-item + .source-item {border-top: 1px solid var(--line)}
+.source-intro {display: flex; gap: 14px; grid-column: 1/-1; align-items: start}
+.source-intro h3 {font-size: 17px; font-weight: 650; letter-spacing: -.035em; line-height: 1.3}
+.sources p {font-size: 13px; color: var(--muted); line-height: 1.55}
+.source-intro p {margin-top: 4px}
+.source-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  color: var(--provider);
+  background: color-mix(in srgb, var(--provider) 10%, var(--card));
+  border-radius: 13px;
+}
+.source-mark[data-provider=whoop] {--provider: var(--sleep)}
+.source-mark[data-provider=apple] {--provider: light-dark(#c0476c, #f89fba)}
+.source-mark[data-provider=garmin] {--provider: var(--recovery)}
+.source-mark[data-provider=eight] {--provider: var(--workout)}
+.source-mark svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  fill: none;
+}
+.source-readout {display: grid; gap: 1px; font-size: 12px; color: var(--muted)}
+.source-readout strong {font-size: 21px; font-weight: 640; line-height: 1.26; letter-spacing: -.04em; color: var(--ink)}
+.source-controls {display: flex; align-items: center; gap: 9px; flex-wrap: wrap}
+.source-controls:not(:has(button:not([hidden]))), .source-feedback:empty {display: none}
+.source-controls .text-button {font-size: 12px; font-weight: 530; color: var(--muted)}
+.source-controls .text-button:hover {color: light-dark(#b0354f, #ff9eaa)}
+.source-item:has(.source-controls button:not([hidden])) .source-controls {justify-content: flex-end}
+.source-item:not(:has(.source-controls button:not([hidden]))) .source-readout {grid-column: 1/-1}
+.source-item .source-feedback, .source-help, .sources-privacy, .sources #garminForm {grid-column: 1/-1}
+.source-item .source-feedback {font-size: 12px; overflow-wrap: anywhere}
+.source-help {margin: -9px 0 -10px}
+.source-help summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand);
+  font-weight: 560;
+  min-height: 44px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.source-help summary::-webkit-details-marker {display: none}
+.source-help summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.source-help[open] summary::after {transform: translateY(2px) rotate(225deg)}
+.source-help p {padding-bottom: 10px}
+#app .sources #garminForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.sources #garminForm label, .sources #garminKeyHelp, .sources #garminApiKey {grid-column: 1/-1}
+.sources #garminForm label {font-size: 14px; font-weight: 620}
+.sources #garminApiKey {background: var(--card); border-color: var(--line); color: var(--ink); font-size: 16px}
+.sources #garminApiKey::placeholder {color: var(--muted)}
+.sources #garminForm a {color: var(--brand); text-underline-offset: 3px}
+.sources .source-guide {display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; font-weight: 560}
+.sources-privacy {display: flex; align-items: start; gap: 8px}
+.sources-privacy svg {flex: none; margin-top: 2px}
+.sources-privacy strong {font-weight: 550}
+@media (min-width: 881px) {
+  /* Share row boundaries across providers, including when setup instructions expand. */
+  #app .sources {row-gap: 0}
+  .sources-group {display: grid; grid-row: 1/4; grid-template-rows: subgrid}
+  .sources-list {display: grid; grid-row: 2/4; grid-template-rows: subgrid}
+  .source-item {align-content: start}
+  .sources .sources-privacy {margin-top: 18px}
+}
+@media (max-width: 880px) {
+  #app .sources {grid-template-columns: minmax(0, 1fr); gap: 24px; margin-bottom: 20px}
+  .sources-group h2 {font-size: 15px; margin-bottom: 10px}
+  .sources-list {padding-inline: 16px; border-radius: 16px}
+  .source-item {padding-block: 18px; gap: 14px 8px}
+  .source-intro {gap: 11px}
+  .source-intro h3 {font-size: 16px}
+  .source-mark {width: 38px; height: 38px; border-radius: 11px}
+  .source-mark svg {width: 21px; height: 21px}
+  .source-item:has(.source-controls button:not([hidden]) + button:not([hidden])) .source-controls {grid-column: 1/-1; justify-content: start; gap: 16px}
+  .sources .sources-privacy {font-size: 12px}
+}
+@media (max-width: 410px) {
+  .source-item {grid-template-columns: minmax(0, 1fr)}
+  .source-item:has(.source-controls button:not([hidden])) .source-controls {justify-content: start}
+  .source-readout {display: flex; align-items: center; gap: 8px; flex-wrap: wrap}
+  .source-readout strong {font-size: 18px}
+  #app .sources #garminForm {padding: 13px; gap: 8px}
+}
+@media (max-width: 360px) {
+  #app .sources #garminForm {grid-template-columns: minmax(0, 1fr)}
+}

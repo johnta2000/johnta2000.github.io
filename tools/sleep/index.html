@@ -19,44 +19,37 @@
     <link rel="stylesheet" href="/assets/css/searchable-select.css" />
     <link rel="icon" href="./sleepington.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css?v=20261211-home-1" />
-    <link rel="stylesheet" href="./home.css?v=20261211-home-1" />
+    <link rel="stylesheet" href="./home.css?v=20261211-full-2" />
     <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
+    <link rel="stylesheet" href="./workspace.css?v=20261211-full-2" />
+    <link rel="stylesheet" href="./scorecard.css?v=20261211-full-2" />
+    <link rel="stylesheet" href="./group-extras.css?v=20261211-full-2" />
+    <link rel="stylesheet" href="./journal.css?v=20261211-full-2" />
+    <link rel="stylesheet" href="./connections.css?v=20261211-full-2" />
 <style>.group-provider{display:inline-block;font-size:10px;font-weight:600;line-height:1.5;padding:1px 5px;border-radius:4px;background:#eef3f1;color:#52665e;white-space:nowrap;margin-left:5px}.group-member-name{flex-wrap:wrap}.sharing-category[hidden]{display:none}</style></head>
   <body>
     <section data-auth-screen="sleep" id="accessGate" class="access-gate" aria-labelledby="gateTitle">
-      <div class="gate-orbit" aria-hidden="true"><span></span></div>
       <div class="gate-card">
-        <div class="brand-mark"><span></span> Sleepington</div>
-        <p class="eyebrow">Your sleep, in perspective</p>
-        <h1 id="gateTitle">Your nights.<br />In <em>perspective.</em></h1>
-        <p class="gate-copy">
-          Your WHOOP nights, longer-term patterns, and wearable data in one calm
-          place. Sign in to open your private dashboard.
-        </p>
-        <button id="reviewInviteButton" type="button" class="primary-button" hidden>Review invitation</button>
-        <div id="clerkSignIn" data-clerk-mount class="clerk-sign-in" aria-live="polite"></div>
-        <p id="authStatus" class="auth-status" role="status">
-          Loading secure sign-in…
-        </p>
-        <button
-          id="authSignOut"
-          class="secondary-button auth-sign-out"
-          type="button"
-          hidden
-        >
-          Use a different email
-        </button>
-        <button
-          id="previewButton"
-          type="button"
-          class="secondary-button preview-button"
-        >
-          Explore with sample data ↗
-        </button>
-        <p class="gate-footnote">
-          Passwordless sign-in by Clerk · Server-verified access ·
+        <h1 id="gateTitle">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
+            <path d="M20.8 14.1A9.6 9.6 0 0 1 10 2.4a9.85 9.85 0 1 0 10.8 11.7Z"/>
+            <path d="M17 1c.65 3.8 1.5 4.6 5.3 5.4-3.8.8-4.65 1.6-5.3 5.4-.8-3.8-1.6-4.6-5.4-5.4C15.4 5.6 16.2 4.8 17 1Z"/>
+          </svg>
+          sleepington
+        </h1>
+        <div class="gate-entry">
+          <button id="reviewInviteButton" type="button" class="primary-button" hidden>Review invitation</button>
+          <div id="clerkSignIn" data-clerk-mount class="clerk-sign-in" aria-live="polite"></div>
+          <p id="authStatus" class="auth-status" role="status">Loading secure sign-in…</p>
+          <button id="authSignOut" type="button" class="secondary-button auth-sign-out" hidden>Use a different email</button>
+        </div>
+        <div class="gate-links">
+          <button id="previewButton" type="button">
+            Explore with sample data
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          </button>
           <a href="./privacy/">Privacy</a>
-        </p>
+        </div>
       </div>
     </section>
 
@@ -71,8 +64,8 @@
           <a href="?view=connections" data-view="connections"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m14 7 2-2a4.25 4.25 0 0 1 6 6l-4 4a4.3 4.3 0 0 1-6 0m-2 2-2 2a4.25 4.25 0 0 1-6-6l4-4a4.3 4.3 0 0 1 6 0m-4 7 8-8"/></svg>Connections</a>
         </nav>
         <div class="s-actions">
-          <button type="button" data-appearance data-panels="overview" aria-label="Change Home appearance"></button>
-          <button type="button" data-copy data-panels="overview" aria-label="Copy view link" title="Copy view link"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+          <button type="button" data-appearance aria-label="Change appearance"></button>
+          <button type="button" data-copy aria-label="Copy view link" title="Copy view link"><svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
           <button type="button" id="lockButton">Sign out</button>
         </div>
       </div></header>
@@ -128,216 +121,139 @@
             <p class="h-none">Loading your readings…</p>
           </section>
 
-          <section
-            id="metricCards"
-            class="metric-grid"
-            aria-label="Sleep summary"
-            data-panels="trends"
-          ></section>
-          <div class="dashboard-grid" data-panels="trends">
-            <article class="panel trend-panel">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow" id="trendPeriod">THE LAST 7 DAYS</p>
-                  <h2>Your sleep rhythm</h2>
-                </div>
-                <label class="metric-picker"
-                  ><span class="sr-only">Chart metric</span
-                  ><select id="chartMetric" aria-label="Chart metric">
-                    <option value="score">Sleep performance</option>
-                    <option value="durationMinutes">Time asleep</option>
-                    <option value="efficiency">Sleep efficiency</option>
-                  </select></label
-                >
-              </div>
-              <div class="chart-topline">
-                <strong id="trendAverage">—</strong
-                ><span id="trendComparison">WHOOP average</span>
-              </div>
-              <div class="plot-wrap">
-                <div id="trendPlot"></div>
-                <div id="trendEmpty" class="chart-empty">
-                  Connect WHOOP to see your sleep over time.
-                </div>
-              </div>
-              <div class="chart-footer">
-                <span><i class="legend-dot"></i> WHOOP</span>
-                <p id="chartDetail" role="status">
-                  Select a point to explore a night.
-                </p>
-              </div>
-            </article>
-            <article class="panel night-panel">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow" id="stageDate">LATEST WHOOP NIGHT</p>
-                  <h2>A closer look</h2>
-                </div>
-                <span class="moon-icon" aria-hidden="true">☾</span>
-              </div>
-              <div class="night-duration">
-                <strong id="nightDuration">—</strong><span>time asleep</span>
-              </div>
-              <div
-                id="stageBar"
-                class="stage-bar"
-                aria-label="Sleep stage proportions"
-              ></div>
-              <div id="stageLegend" class="stage-legend"></div>
-              <div class="night-times">
-                <div>
-                  <span>Sleep began</span><strong id="bedtime">—</strong>
-                </div>
-                <div><span>Woke up</span><strong id="waketime">—</strong></div>
-              </div>
-              <p class="small-note">
-                Stages are WHOOP’s estimates. Sleep times are shown in Pacific
-                time.
-              </p>
-            </article>
-          </div>
-
-          <div class="dashboard-grid secondary-grid" data-panels="trends">
-            <article class="panel compare-panel">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">TWO DEVICES. ONE NIGHT.</p>
-                  <h2>Same sleep, different lens.</h2>
-                </div>
-                <span class="device-symbol" aria-hidden="true">⌚</span>
-              </div>
-              <p class="panel-copy">
-                Compare time asleep on nights tracked by both WHOOP and Apple
-                Health.
-              </p>
-              <div id="deviceComparison"></div>
-              <button type="button" class="text-button" data-open-import>
-                Import Apple Health <span aria-hidden="true">↗</span>
-              </button>
-              <p class="small-note">
-                We keep each source separate. An Apple duration estimate isn’t a
-                WHOOP performance score.
-              </p>
-            </article>
-            <article class="panel checkin-panel">
-              <div class="checkin-top">
-                <div>
-                  <p class="eyebrow">YOUR DAILY CHECK-IN</p>
-                  <h2>And how do you feel?</h2>
-                </div>
-                <span id="checkinState" class="status-pill">Due at noon</span>
-              </div>
-              <p class="checkin-copy">
-                A quick noon check-in connects the numbers to your day.
-              </p>
-              <div
-                id="ratingScale"
-                class="rating-scale"
-                role="radiogroup"
-                aria-label="Alertness from 1 to 10"
-              ></div>
-              <div class="rating-labels">
-                <span>Foggy</span><span>Fully switched on</span>
-              </div>
-              <label class="note-field"
-                ><span class="sr-only">Optional check-in note</span
-                ><input
-                  id="alertnessNote"
-                  type="text"
-                  maxlength="500"
-                  placeholder="Anything worth noting? (optional)"
-              /></label>
-              <div class="checkin-actions">
-                <button
-                  id="saveAlertness"
-                  class="primary-button"
-                  type="button"
-                  disabled
-                >
-                  Save check-in</button
-                ><button id="reminderButton" class="text-button" type="button">
+          <section class="j-page" data-panels="trends" hidden>
+            <article class="j-card j-check">
+              <header class="j-head">
+                <h2>Today’s check-in</h2>
+                <span id="checkinState">Due at noon</span>
+              </header>
+              <p id="j-question">How alert do you feel?</p>
+              <div id="ratingScale" role="radiogroup" aria-labelledby="j-question"></div>
+              <div class="j-scale-labels"><span>Foggy</span><span>Fully alert</span></div>
+              <label>
+                <span class="sr-only">Optional check-in note</span>
+                <input id="alertnessNote" type="text" maxlength="500" placeholder="Add a note (optional)" />
+              </label>
+              <div class="j-buttons">
+                <button id="saveAlertness" type="button" disabled>Save check-in</button>
+                <button id="reminderButton" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20a2.4 2.4 0 0 0 4 0"/></svg>
                   Add reminder
                 </button>
               </div>
               <p id="checkinMessage" role="status"></p>
             </article>
-          </div>
 
-          <article class="panel relationship-panel" data-panels="trends">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">SLEEP × ALERTNESS</p>
-                <h2>Do the numbers match how you feel?</h2>
+            <article class="j-card j-night">
+              <header class="j-head">
+                <h2>Sleep stages</h2>
+                <span id="stageDate">WHOOP</span>
+              </header>
+              <div class="j-duration"><strong id="nightDuration">—</strong> asleep</div>
+              <div id="stageBar" role="img" aria-label="Sleep stage proportions"></div>
+              <div id="stageLegend"></div>
+              <div class="j-times">
+                <div>Fell asleep <strong id="bedtime">—</strong></div>
+                <div>Woke up <strong id="waketime">—</strong></div>
               </div>
-              <div id="correlationBadge" class="correlation-badge">
-                Not enough data
+              <p>WHOOP estimates · Pacific time</p>
+            </article>
+
+            <article class="j-card j-trend">
+              <header class="j-head">
+                <h2>Sleep trends</h2>
+                <span id="trendPeriod"></span>
+              </header>
+              <select id="chartMetric" aria-label="Chart metric" hidden>
+                <option value="score">Sleep performance</option>
+                <option value="durationMinutes">Time asleep</option>
+                <option value="efficiency">Sleep efficiency</option>
+                <option value="restorativeMinutes">Deep + REM</option>
+              </select>
+              <nav id="metricCards" aria-label="WHOOP averages and chart metric"></nav>
+              <div class="j-summary">
+                <span id="trendAverage"></span>
+                <span id="trendComparison"></span>
               </div>
-            </div>
-            <p class="panel-copy">
-              WHOOP sleep performance and your check-ins in the selected period.
-              Patterns describe your logs, not cause and effect.
-            </p>
-            <div class="canvas-wrap scatter-wrap">
-              <canvas
-                id="scatterChart"
-                role="img"
-                aria-label="WHOOP sleep performance compared with noon alertness"
-              ></canvas>
-              <div id="scatterEmpty" class="chart-empty">
-                Log at least three matched days to reveal your trend.
+              <div id="trendPlot"></div>
+              <p id="trendEmpty">No WHOOP readings for this metric in this period.<br><a href="?view=connections" data-go="connections">Manage connections</a></p>
+              <div class="j-inspect">
+                <p id="chartDetail" role="status"></p>
+                <div>
+                  <button type="button" aria-label="Previous night" data-j-step="-1">
+                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                  </button>
+                  <button type="button" aria-label="Next night" data-j-step="1">
+                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                  </button>
+                </div>
               </div>
-            </div>
-            <div class="insight-grid">
-              <div>
-                <span>Paired days</span><strong id="pairedDays">0</strong>
+            </article>
+
+            <article class="j-card j-alertness">
+              <header class="j-head">
+                <h2>Sleep &amp; alertness</h2>
+                <span id="correlationBadge">Not enough data</span>
+              </header>
+              <p>Noon alertness (1–10) by WHOOP sleep performance (%).</p>
+              <div class="j-scatter">
+                <canvas id="scatterChart" role="img" aria-label="WHOOP sleep performance compared with noon alertness"></canvas>
+                <p id="scatterEmpty">Log three check-ins on days with a sleep score to see your trend.</p>
               </div>
-              <div>
-                <span>Mean sleep score on most alert days</span
-                ><strong id="sweetSpot">—</strong>
-              </div>
-              <div>
-                <span>Observed association</span
-                ><strong id="signalLabel">Learning</strong>
-              </div>
-            </div>
-          </article>
-          <article class="panel recent-panel" data-panels="trends">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">THE DETAILS, WITHOUT THE NOISE</p>
-                <h2>Night by night</h2>
-              </div>
-              <span id="historyCount" class="muted"></span>
-            </div>
-            <div class="table-wrap">
+              <dl class="j-insights">
+                <div><dt>Paired days</dt><dd id="pairedDays">0</dd></div>
+                <div><dt>Sleep score on your most alert days</dt><dd id="sweetSpot">—</dd></div>
+                <div><dt>Association</dt><dd id="signalLabel">Learning</dd></div>
+              </dl>
+            </article>
+
+            <article class="j-card j-devices">
+              <header class="j-head"><h2>Device comparison</h2></header>
+              <p>Average time asleep on nights recorded by both devices.</p>
+              <div id="deviceComparison"></div>
+              <button type="button" data-open-import>
+                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                Import Apple Health
+              </button>
+            </article>
+
+            <article class="j-card j-history">
+              <header class="j-head"><h2>Night by night</h2><span id="historyCount"></span></header>
               <table>
-                <caption class="sr-only">
-                  Sleep history for the selected period, with each source kept
-                  separate
-                </caption>
+                <caption class="sr-only">Sleep history and alertness by wake date</caption>
                 <thead>
                   <tr>
-                    <th>Wake date</th>
-                    <th>WHOOP performance</th>
-                    <th>WHOOP asleep</th>
-                    <th>Apple Health asleep</th>
-                    <th>Noon alertness</th>
-                    <th id="otherSourceHeading" hidden>Other sources</th>
+                    <th scope="col">Wake date</th>
+                    <th scope="col">WHOOP score</th>
+                    <th scope="col">WHOOP asleep</th>
+                    <th scope="col">Apple Health asleep</th>
+                    <th scope="col">Noon alertness</th>
+                    <th scope="col" id="otherSourceHeading" hidden>Other sources</th>
                   </tr>
                 </thead>
                 <tbody id="historyRows"></tbody>
               </table>
-              <div id="historyEmpty" class="table-empty">
-                Your nights will appear here after connecting or importing data.
-              </div>
-            </div>
-          </article>
+              <p id="historyEmpty">Your nights will appear here after you connect a device or import data.</p>
+            </article>
+          </section>
 
-          <section data-panels="friends" hidden>
+          <section data-panels="friends" id="groupsPage" hidden>
+            <div class="g-bar">
+              <h1 id="groupPlaceholder">Groups</h1>
             <div id="groupToolbarHome"><div id="groupToolbar" class="group-toolbar" hidden><label><span class="group-picker-label">Group</span><select id="groupSelect" aria-label="Your groups"></select></label></div></div>
+              <nav id="groupNav" aria-label="Group views" hidden>
+                <a href="?view=groups" data-tab="scorecard">Scorecard</a>
+                <a href="?view=groups&amp;tab=trends" data-tab="trends">Trends</a>
+                <a href="?view=groups&amp;tab=standings" data-tab="standings">Standings</a>
+                <a href="?view=groups&amp;tab=members" data-tab="members">Members</a>
+              </nav>
+            </div>
+            <div id="groupRange"></div>
             <p id="groupMessage" role="status" class="small-note"></p>
             <div id="groupEmptyState" class="panel" hidden><h2>Your first group</h2><p>Create a private group, then send a friend an invitation. Everyone chooses what to share.</p><button id="createFirstGroup" type="button" class="primary-button">Create a group</button></div>
             <p class="group-preview-label"><span class="tag">SAMPLE GROUP</span> Fictional data · Sign in to compare with your friends.</p>
+            <div id="groupScorecard"></div>
+            <div id="sampleMembers" class="panel" hidden></div>
             <div id="friendSample" class="group-chart-stack">
             <article class="panel group-history">
               <div class="group-chart-controls"><div class="panel-heading">
@@ -372,110 +288,98 @@
               <div id="groupMemberList"></div>
               <div class="group-management-footer"><button id="leaveGroup" type="button" class="text-button">Leave group</button></div>
             </section>
-            <p class="small-note"><a href="./designs/">Compare six new group scoreboard designs</a></p>
           </section>
 
-          <section data-panels="connections" hidden>
-            <div class="connection-grid">
-              <article id="garminCard" class="panel connection-card">
-                <div class="connection-icon garmin-icon" aria-hidden="true">G</div>
-                <span class="tag">PERSONAL CONNECTION</span>
-                <h2>Garmin</h2>
-                <p>Import Garmin sleep scores, stages, overnight HRV, resting heart rate, and workouts. Share selected stats in Groups.</p>
-                <div class="source-data"><strong id="garminStatus">Not connected</strong><small>Private to your account · Manual sync</small></div>
-                <form id="garminForm" hidden>
-                  <ol class="garmin-steps">
-                    <li><a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Open Garmin’s Personal API Key page ↗</a> and sign in to your own Garmin account.</li>
-                    <li>Choose <strong>Create Key</strong>, review Garmin’s terms, and choose an expiration.</li>
-                    <li>Copy the key into the field below. Garmin only shows it once.</li>
-                  </ol>
-                  <label for="garminApiKey">Your Garmin Personal API key</label>
-                  <input id="garminApiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" required maxlength="4096" placeholder="Paste your Garmin key">
-                  <button type="submit" class="primary-button">Connect Garmin</button>
-                </form>
-                <div class="connection-actions"><button id="garminSync" type="button" class="primary-button" hidden>Sync now</button><button id="garminDisconnect" type="button" class="text-button" hidden>Disconnect</button></div>
-                <p id="garminMessage" class="source-message" role="status">Checking connection…</p>
-                <p class="small-note">Garmin scores retain their own meaning. To share with a group, choose Garmin in Members → Edit sharing.</p>
-                <a class="text-button" href="https://developer.garmin.com/gc-developer-program/personal/personal-api/" target="_blank" rel="noopener noreferrer">Garmin setup documentation ↗</a>
-              </article>
-              <article class="panel connection-card">
-                <div class="connection-icon whoop-icon">W</div>
-                <span class="tag">DIRECT CONNECTION</span>
-                <h2>WHOOP</h2>
-                <p>
-                  Sleep, recovery, daily strain, and workouts. Sync up to a year of WHOOP history.
-                </p>
-                <div class="source-data">
-                  <strong id="whoopScore">—</strong
-                  ><small id="whoopStatus">No nights imported</small>
-                </div>
-                <div class="connection-actions">
-                  <button id="whoopAction" class="primary-button" type="button">
-                    Connect WHOOP</button
-                  ><button
-                    id="whoopDisconnect"
-                    class="text-button"
-                    type="button"
-                    hidden
-                  >
-                    Disconnect
-                  </button>
-                </div>
-                <p id="whoopMessage" class="source-message" role="status"></p>
-                <p class="small-note">
-                  Choose what to share with each group. Connecting WHOOP does not automatically share your data.
-                </p>
-              </article>
-              <article class="panel connection-card">
-                <div class="connection-icon apple-icon">♡</div>
-                <span class="tag">FILE IMPORT</span>
-                <h2>Apple Watch</h2>
-                <p>
-                  Bring in sleep recorded in Apple Health to compare durations
-                  alongside WHOOP.
-                </p>
-                <div class="source-data">
-                  <strong id="appleScore">—</strong
-                  ><small id="appleStatus">No nights imported</small>
-                </div>
-                <button class="secondary-button" type="button" data-open-import>
-                  Import Apple Health
-                </button>
-                <details class="connection-help">
-                  <summary>How to export your data</summary>
-                  <p>
-                    On iPhone, open Health → your profile → Export All Health
-                    Data. Unzip the export and choose export.xml here. Sleepington
-                    reads the sleep records; this is a manual import, not
-                    automatic Watch syncing.
-                  </p>
-                </details>
-                <p class="small-note">
-                  Apple Health may include other apps and devices. It is not
-                  necessarily Apple Watch-only data.
-                </p>
-              </article>
-              <article class="panel connection-card">
-                <div class="connection-icon eight-icon">8</div>
-                <span class="tag">FILE IMPORT</span>
-                <h2>Eight Sleep &amp; more</h2>
-                <p>
-                  Keep your existing sleep exports in one place, with each
-                  source labeled.
-                </p>
-                <div class="source-data">
-                  <strong id="eightScore">—</strong
-                  ><small id="eightStatus">No nights imported</small>
-                </div>
-                <button class="secondary-button" type="button" data-open-import>
-                  Import CSV or JSON
-                </button>
-                <p class="small-note">
-                  Existing Eight Sleep imports are preserved. No direct Eight
-                  Sleep connection is available.
-                </p>
-              </article>
-            </div>
+          <section class="sources" data-panels="connections" hidden>
+            <section class="sources-group" aria-labelledby="syncTitle">
+              <h2 id="syncTitle">Account sync</h2>
+              <div class="sources-list">
+                <article class="source-item">
+                  <div class="source-intro">
+                    <span class="source-mark" data-provider="whoop" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M3 6l3 9m2 3 4-12m1 12 4-12m-3 3 3 9 4-12"/></svg>
+                    </span>
+                    <div>
+                      <h3>WHOOP</h3>
+                      <p>Sync up to a year of sleep, recovery, strain and workouts.</p>
+                    </div>
+                  </div>
+                  <div class="source-readout"><strong id="whoopScore">—</strong><span id="whoopStatus">No nights imported</span></div>
+                  <div class="source-controls">
+                    <button id="whoopAction" class="primary-button" type="button">Connect WHOOP</button>
+                    <button id="whoopDisconnect" class="text-button" type="button" hidden>Disconnect</button>
+                  </div>
+                  <p id="whoopMessage" class="source-feedback" role="status"></p>
+                </article>
+                <article id="garminCard" class="source-item">
+                  <div class="source-intro">
+                    <span class="source-mark" data-provider="garmin" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="m5 8 1-5h12l1 5m0 8-1 5H6l-1-5"/><circle cx="12" cy="12" r="8"/><path d="m8.5 13.5 3.5-5 3.5 5Z"/></svg>
+                    </span>
+                    <div>
+                      <h3>Garmin</h3>
+                      <p>Manually sync sleep scores, stages, overnight HRV, resting heart rate and workouts.</p>
+                    </div>
+                  </div>
+                  <div class="source-readout"><span id="garminStatus">Not connected</span></div>
+                  <div class="source-controls">
+                    <button id="garminSync" type="button" class="primary-button" hidden>Sync now</button>
+                    <button id="garminDisconnect" type="button" class="text-button" hidden>Disconnect</button>
+                  </div>
+                  <form id="garminForm" hidden>
+                    <label for="garminApiKey">Garmin Personal API key</label>
+                    <p id="garminKeyHelp"><a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Open Garmin Connect ↗</a> and select <strong>Create Key</strong>. Review the terms and choose an expiration. Copy the key now, as Garmin shows it only once.</p>
+                    <input id="garminApiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" required maxlength="4096" placeholder="Paste your Garmin key" aria-describedby="garminKeyHelp">
+                    <button type="submit" class="primary-button">Connect Garmin</button>
+                    <a class="source-guide" href="https://developer.garmin.com/gc-developer-program/personal/personal-api/" target="_blank" rel="noopener noreferrer">Setup guide ↗</a>
+                  </form>
+                  <p id="garminMessage" class="source-feedback" role="status">Checking connection…</p>
+                </article>
+              </div>
+            </section>
+            <section class="sources-group" aria-labelledby="filesTitle">
+              <h2 id="filesTitle">File imports</h2>
+              <div class="sources-list">
+                <article class="source-item">
+                  <div class="source-intro">
+                    <span class="source-mark" data-provider="apple" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M12 20.5 4 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20 13Z"/><path d="M6.5 11.5H9l1.5-3 3 6 1.5-3h2.5"/></svg>
+                    </span>
+                    <div>
+                      <h3>Apple Health</h3>
+                      <p>Import sleep from your Apple Watch and other devices or apps that write to Health.</p>
+                    </div>
+                  </div>
+                  <div class="source-readout"><strong id="appleScore">—</strong><span id="appleStatus">No nights imported</span></div>
+                  <div class="source-controls">
+                    <button class="secondary-button" type="button" data-open-import>Import Apple Health</button>
+                  </div>
+                  <details class="source-help">
+                    <summary>How to export from iPhone</summary>
+                    <p>Open Health, tap your profile picture, then choose <strong>Export All Health Data</strong>. Unzip the download and select <strong>export.xml</strong> when importing here. Repeat to add new nights.</p>
+                  </details>
+                </article>
+                <article class="source-item">
+                  <div class="source-intro">
+                    <span class="source-mark" data-provider="eight" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M3 14V6m18 8V9a3 3 0 0 0-3-3h-6v7M3 13h18a1 1 0 0 1 1 1v3H2v-3a1 1 0 0 1 1-1Zm0 4v2m18-2v2"/><circle cx="7.5" cy="9" r="2"/></svg>
+                    </span>
+                    <div>
+                      <h3>Eight Sleep &amp; other sources</h3>
+                      <p>Upload a sleep export in CSV or JSON. Each source keeps its own label on Home.</p>
+                    </div>
+                  </div>
+                  <div class="source-readout"><strong id="eightScore">—</strong><span id="eightStatus">No nights imported</span></div>
+                  <div class="source-controls">
+                    <button class="secondary-button" type="button" data-open-import>Import CSV or JSON</button>
+                  </div>
+                </article>
+              </div>
+            </section>
+            <p class="sources-privacy">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+              <span>Choose which metrics you share with each group in <strong>Groups → Members → Edit sharing</strong>.</span>
+            </p>
           </section>
           <footer class="app-footer">
             <span id="lastUpdated" role="status">Loading your data…</span>
@@ -655,10 +559,13 @@
     </dialog>
     <dialog id="groupDialog" class="group-dialog"><form id="groupForm"><div class="panel-heading"><h2 id="groupDialogTitle">Create a group</h2><button id="cancelGroupDialog" type="button" class="text-button">Cancel</button></div><p id="groupDialogIntro"></p><label id="groupNameLabel">Group name<input id="groupNameInput" maxlength="60" type="text"></label><label>Your display name<input id="groupDisplayName" maxlength="40" required type="text" autocomplete="nickname"></label><label>Provider to share<select id="groupShareProvider" aria-label="Provider to share"><option value="whoop">WHOOP</option><option value="garmin">Garmin</option></select></label><p id="groupProviderHelp" class="small-note"></p><fieldset id="groupSharingOptions"><legend>Share with this group</legend><p>Nothing is shared unless you select it. Your notes always stay private.</p><label><input type="checkbox" name="sharedMetric" value="durationMinutes"> Time asleep</label><label><input type="checkbox" name="sharedMetric" value="score"> Sleep performance</label><label><input type="checkbox" name="sharedMetric" value="efficiency"> Sleep efficiency</label></fieldset><label>History to share<select id="groupShareDays" aria-label="History to share"><option value="7">Last 7 days</option><option value="28">Last 28 days</option><option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select></label><p class="small-note">This is a rolling window that includes future synced days. New members of this group can see the metrics you share.</p><p id="groupFormError" role="alert"></p><button id="saveGroupForm" type="submit" class="primary-button">Create group</button></form></dialog>
     <script defer src="./model.js?v=20261211-home-1"></script>
-    <script defer src="./comparison.js?v=20261211-home-1"></script>
-    <script defer src="./groups.js?v=20261125-group-layout"></script>
+    <script defer src="./comparison.js?v=20261211-full-2"></script>
+    <script defer src="./scorecard-model.js?v=20261211-full-2"></script>
+    <script defer src="./scorecard.js?v=20261211-full-2"></script>
+    <script defer src="./journal.js?v=20261211-full-2"></script>
+    <script defer src="./groups.js?v=20261211-full-2"></script>
     <script defer src="./garmin.js?v=20261211-home-1"></script>
-    <script defer src="./mobile-filters.js?v=20261211-home-1"></script>
-    <script defer src="./app.js?v=20261211-home-1"></script>
+    <script defer src="./mobile-filters.js?v=20261211-full-2"></script>
+    <script defer src="./app.js?v=20261211-full-2"></script>
   </body>
 </html>
