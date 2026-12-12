@@ -65,7 +65,7 @@
   const jsxControls = new Set(['book', 'referral', 'account_continue', 'account_close', 'hide_guide', 'hide_credit', 'show_credit', 'show_guide', 'reset', 'empty_reset', 'clear_price', 'clear_dates', 'sort_price', 'sort_dates', 'first', 'prev', 'next', 'last', 'map_clear', 'map_zoom_in', 'map_zoom_out', 'map_fit', 'map_jump', 'map_view_fares', 'map_check_route']);
   const placements = new Set(['fare_table', 'route_map', 'offer_header', 'guide', 'account_dialog', 'fare_offer', 'selected_route']);
   const filterNames = new Set(['search', 'trip', 'origin', 'destination', 'min-price', 'budget', 'after', 'before', 'weekend', 'sort', 'per-page', 'reset', 'clear-price', 'clear-dates']);
-  const toolPaths = new Set(["/tools/jsx/", "/tools/jsx-united/", "/tools/menus/hem-by-lequy/", "/tools/menus/", "/tools/menus/sf-organica/", "/tools/monitoring/", "/tools/rally/", "/tools/seometadata/", "/tools/sleep/", "/tools/standups/", "/tools/tranquil-connect/", "/tools/video-downloader/"]);
+  const toolPaths = new Set(["/tools/jsx/", "/tools/jsx-united/", "/tools/menus/hem-by-lequy/", "/tools/menus/", "/tools/menus/sf-organica/", "/tools/monitoring/", "/tools/rally/", "/tools/sleep/", "/tools/standups/", "/tools/tranquil-connect/"]);
   const urlKeys = new Set(['$current_url', '$initial_current_url', '$session_entry_url']);
   const referrerKeys = new Set(['$referrer', '$initial_referrer', '$session_entry_referrer']);
   const safeUrl = (value, originOnly = false) => {

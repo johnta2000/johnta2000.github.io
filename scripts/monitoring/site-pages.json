@@ -68,7 +68,9 @@
   {
     "app": "hertz-las-may-2027",
     "path": "/hertz-las-may-2027/",
-    "file": "hertz-las-may-2027/index.html"
+    "file": "hertz-las-may-2027/index.html",
+    "analytics": false,
+    "title": "Private tool · John Ta"
   },
   {
     "path": "/hotel-pricing/",
@@ -106,7 +108,9 @@
   {
     "app": "projects-war-room",
     "path": "/projects/war-room/",
-    "file": "projects/war-room/index.html"
+    "file": "projects/war-room/index.html",
+    "analytics": false,
+    "title": "Private tool · John Ta"
   },
   {
     "app": "teaching",
@@ -315,7 +319,9 @@
   {
     "app": "seometadata",
     "path": "/tools/seometadata/",
-    "file": "tools/seometadata/index.html"
+    "file": "tools/seometadata/index.html",
+    "analytics": false,
+    "title": "Private tool · John Ta"
   },
   {
     "path": "/tools/sf-best-buy/",
@@ -328,7 +334,7 @@
     "path": "/tools/sleep/designs/",
     "file": "tools/sleep/designs/index.html",
     "analytics": false,
-    "title": "Group standings design review · Sleepington"
+    "title": "Private tool · John Ta"
   },
   {
     "app": "sleep",
@@ -354,7 +360,9 @@
   {
     "app": "video-downloader",
     "path": "/tools/video-downloader/",
-    "file": "tools/video-downloader/index.html"
+    "file": "tools/video-downloader/index.html",
+    "analytics": false,
+    "title": "Video Downloader — John Ta"
   },
   {
     "path": "/tools/worcester-best-buy/",

@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../../war-room-10012026/auth.js',import.meta.url),'utf8');
 const token='test.'+Buffer.from(JSON.stringify({aud:'convex'})).toString('base64url')+'.test';
-function harness({signedIn=true,hostname='www.john-ta.com',denied=false,boardId='war-room-10012026'}={}){
+function harness({reference=false,signedIn=true,hostname='www.john-ta.com',denied=false,boardId='war-room-10012026'}={}){
  const nodes=new Map();
- const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,textContent:'',addEventListener(){}});return nodes.get(id)};
+ const node=id=>{if(id==='[data-private-reference]' && !reference)return null;
+  if(!nodes.has(id))nodes.set(id,{removeAttribute(key){delete this[key]},hidden:false,textContent:'',addEventListener(){}});return nodes.get(id)};
  const events=[],requests=[];
  let listener;
  const Clerk={session:signedIn?{id:'session-john',getToken:async()=>token}:null,load:async()=>{},
@@ -73,4 +74,25 @@ test('denied archive accounts cannot write or treat another board as a verificat
  await assert.rejects(h.auth.call('mutation','warRoom:save',{boardId:'war-room-06122026'}));
  await assert.rejects(h.auth.call('query','warRoom:get',{boardId:'monitoring:dashboard'}));
  assert.equal(h.requests.length,1);
+});
+
+test('the shared whiteboard is requested only after approval and cleared after logout', async()=>{
+ for(const options of [{signedIn:false},{denied:true},{}]){
+  const h=harness({...options,reference:true});
+  await h.start();
+  await new Promise(done=>setImmediate(done));
+  const reads=h.requests.filter(r=>r.path==='privateTools:resource');
+  if(options.signedIn===false || options.denied){
+    assert.equal(reads.length,0);
+    continue;
+  }
+  assert.equal(reads.length,1);
+  assert.equal(reads[0].authorized,true);
+  assert.equal(reads[0].args.key,'whiteboard');
+  const image=h.node('[data-private-reference]');
+  image.src='data:image/png;base64,example';
+  h.updateSession(null);
+  assert.equal(image.hidden,true);
+  assert.equal(image.src,undefined);
+ }
 });

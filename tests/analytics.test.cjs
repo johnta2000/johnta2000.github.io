@@ -126,7 +126,7 @@ test('early events queue once and flush when the SDK becomes ready', () => {
 });
 test('tool entry clicks omit queries and refuse private or external destinations', () => {
   const {click,captures}=setup('www.john-ta.com','home');
-  for(const href of ['https://www.john-ta.com/tools/jsx/?secret=PRIVATE','https://example.com/tools/jsx/','https://www.john-ta.com/tools/payment/questions/?secret=PRIVATE']) {
+  for(const href of ['https://www.john-ta.com/tools/jsx/?secret=PRIVATE','https://example.com/tools/jsx/','https://www.john-ta.com/tools/payment/questions/?secret=PRIVATE','https://www.john-ta.com/tools/seometadata/', 'https://www.john-ta.com/tools/video-downloader/']) {
     click({target:{closest:()=>({tagName:'A',dataset:{},href})}});
   }
   assert.equal(captures[0][1].target_tool,'/tools/jsx/');
@@ -168,4 +168,18 @@ test('hotel engagement keeps only safe guide dimensions and stays scoped to hote
   } }).properties;
   assert.deepEqual(Object.keys(invalid).sort(), ['app', 'tracking_version']);
   assert.equal(setup().config.before_send({event: name}), null);
+});
+
+test('private pages ship a sign-in shell without private bundles, static exports or the board photo', () => {
+  for (const dir of ['tools/seometadata','tools/sleep/designs','projects/war-room','hertz-las-may-2027']) {
+    const html = fs.readFileSync(dir + '/index.html', 'utf8');
+    assert.match(html, /src="\/assets\/js\/private-tool\.js\?/);
+    assert.doesNotMatch(html, /<script(?![^>]+src=)|<img|<table|<textarea|<form/i);
+    assert.deepEqual(fs.readdirSync(dir).filter(name => /\.(?:html|csv|json|m?js|webp)$/.test(name)), ['index.html']);
+  }
+  assert.equal(fs.existsSync('projects/war-room/prior-war-room.png'), false);
+  assert.equal(fs.existsSync('.github/monitoring-data/hertz-las-may-2027-history.json'), false);
+  for (const file of ['index.html','app.js']) {
+    assert.doesNotMatch(fs.readFileSync('tools/facebook-group-members/' + file, 'utf8'), /facebook\.com\/groups\/[a-z0-9]/i);
+  }
 });

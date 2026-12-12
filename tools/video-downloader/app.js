@@ -1,204 +1,316 @@
-const CONVEX_URL = "https://dashing-heron-837.convex.cloud";
-const preview = new URLSearchParams(window.location.search).get("preview") === "1";
-const VISITOR_KEY = "john-ta-video-downloader-visitor";
-const REQUEST_TIMEOUT_MS = 10_000;
+"use strict";
 
-const els = {
-  app: document.querySelector("#app"),
-  workerStatus: document.querySelector("#worker-status"),
-  form: document.querySelector("#download-form"),
-  videoUrl: document.querySelector("#video-url"),
-  quality: document.querySelector("#quality"),
-  permission: document.querySelector("#permission"),
-  submit: document.querySelector("#submit-download"),
-  formMessage: document.querySelector("#form-message"),
-  jobs: document.querySelector("#jobs"),
-  refreshJobs: document.querySelector("#refresh-jobs"),
+const api = "https://dashing-heron-837.convex.cloud/api/";
+const files = "https://dashing-heron-837.convex.site/video-file";
+const home = "https://www.john-ta.com/tools/video-downloader/";
+const $ = id => document.getElementById(id);
+const form = $("download-form");
+const urlInput = $("video-url");
+const states = {
+  queued: "Queued", processing: "Downloading", uploading: "Uploading",
+  ready: "Ready", failed: "Failed", expired: "Expired",
 };
+let current;
+let lastSessionId;
 
-let workerOnline = false;
-let refreshPromise = null;
-let visitorId = localStorage.getItem(VISITOR_KEY) || "";
-
-if (!/^[a-zA-Z0-9_-]{16,100}$/.test(visitorId)) {
-  visitorId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
-  localStorage.setItem(VISITOR_KEY, visitorId);
+function notify(id, message = "", error = false) {
+  const node = $(id);
+  node.textContent = message;
+  node.classList.toggle("error", error);
+  node.hidden = !message;
 }
 
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+function lock(message) {
+  current?.lifetime.abort();
+  clearTimeout(current?.timer);
+  current = null;
+  $("app").hidden = $("worker").hidden = true;
+  $("worker").textContent = "";
+  $("jobs").replaceChildren();
+  form.reset();
+  form.inert = false;
+  urlInput.setCustomValidity("");
+  $("submit-download").disabled = true;
+  $("submit-download").textContent = "Queue MP4";
+  notify("message");
+  notify("notice");
+  $("gate").hidden = false;
+  $("access").textContent = message;
+  $("retry").hidden = $("sign-in").hidden = true;
 }
 
-function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1_000_000) return `${Math.round(bytes / 1_000)} KB`;
-  return `${(bytes / 1_000_000).toFixed(bytes >= 100_000_000 ? 0 : 1)} MB`;
+function active(view) {
+  return view === current && view.session.id === window.Clerk.session?.id;
 }
 
-function relativeTime(timestamp) {
-  if (!timestamp) return "";
-  const seconds = Math.round((timestamp - Date.now()) / 1000);
-  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  if (Math.abs(seconds) < 60) return formatter.format(seconds, "second");
-  const minutes = Math.round(seconds / 60);
-  if (Math.abs(minutes) < 60) return formatter.format(minutes, "minute");
-  return formatter.format(Math.round(minutes / 60), "hour");
+function accessDenied(view) {
+  if (active(view)) lock("This account doesn’t have access. Sign out to switch accounts.");
+  throw Error("Sign in with an approved account.");
 }
 
-function setFormMessage(text = "", kind = "error") {
-  els.formMessage.hidden = !text;
-  els.formMessage.textContent = text;
-  els.formMessage.dataset.kind = kind;
+async function fetchPrivate(view, url, options) {
+  const token = await view.session.getToken({ template: "convex" }).catch(() => null) ||
+    await view.session.getToken();
+  if (!token) accessDenied(view);
+  if (!active(view)) throw Error("Account changed.");
+  const response = await fetch(url, {
+    ...options, cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { ...options.headers, Authorization: "Bearer " + token },
+    signal: AbortSignal.any([view.lifetime.signal, AbortSignal.timeout(options.method === "POST" ? 15000 : 90000)]),
+  });
+  if (response.status === 401 || response.status === 403) accessDenied(view);
+  return response;
 }
 
-function updateSubmitState() {
-  const validUrl = els.videoUrl.validity.valid && els.videoUrl.value.trim();
-  els.submit.disabled = !workerOnline || !els.permission.checked || !validUrl;
-}
-
-function renderWorker(status) {
-  workerOnline = status.online;
-  els.workerStatus.className = `worker-pill ${status.online ? "is-online" : "is-offline"}`;
-  els.workerStatus.querySelector("b").textContent = status.online
-    ? status.busy ? "John’s Mac · busy" : "John’s Mac · online"
-    : "John’s Mac · offline";
-  updateSubmitState();
-}
-
-const STATUS_LABELS = {
-  queued: "Queued",
-  processing: "Downloading",
-  uploading: "Uploading",
-  ready: "Ready",
-  failed: "Failed",
-  expired: "Expired",
-};
-
-function renderJobs(jobs) {
-  if (!jobs.length) {
-    els.jobs.innerHTML = '<div class="empty-state">Your queued and completed videos will appear here.</div>';
-    return;
-  }
-
-  els.jobs.innerHTML = jobs.map((job) => {
-    const label = STATUS_LABELS[job.status] || job.status;
-    const name = job.title || job.filename || "YouTube video";
-    const progress = Math.max(0, Math.min(100, Math.round(job.progress || 0)));
-    const active = job.status === "processing" || job.status === "uploading";
-    const detail = job.status === "ready"
-      ? [formatBytes(job.fileSize), job.expiresAt ? `expires ${relativeTime(job.expiresAt)}` : ""].filter(Boolean).join(" · ")
-      : job.status === "failed"
-        ? job.error || "Download could not be completed."
-        : job.status === "expired"
-          ? "The temporary file has been deleted."
-          : [job.speed, job.eta ? `ETA ${job.eta}` : ""].filter(Boolean).join(" · ") || `${job.quality === "best" ? "Best MP4" : `${job.quality}p`} quality`;
-
-    return `
-      <article class="job-card is-${escapeHtml(job.status)}">
-        <div class="job-icon" aria-hidden="true">${job.status === "ready" ? "✓" : job.status === "failed" ? "!" : job.status === "expired" ? "×" : "↓"}</div>
-        <div class="job-body">
-          <div class="job-heading">
-            <strong>${escapeHtml(name)}</strong>
-            <span class="job-status">${escapeHtml(label)}</span>
-          </div>
-          ${active ? `<div class="job-progress"><span style="width:${progress}%"></span></div>` : ""}
-          <p>${escapeHtml(detail)}</p>
-        </div>
-        ${job.status === "ready" && job.downloadUrl
-          ? `<a class="download-link" href="${escapeHtml(job.downloadUrl)}" download="${escapeHtml(job.filename || "video.mp4")}">Download MP4</a>`
-          : ""}
-      </article>`;
-  }).join("");
-}
-
-async function convexRequest(kind, path, args = {}) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  let response;
-  try {
-    response = await fetch(`${CONVEX_URL}/api/${kind}`, {
-      method: "POST",
-      cache: "no-store",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-cache, no-store, max-age=0",
-      },
-      body: JSON.stringify({ path, args: { ...args, visitorId } }),
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") throw new Error("The downloader service timed out.");
-    throw new Error("Couldn’t reach the downloader service.");
-  } finally {
-    window.clearTimeout(timeout);
-  }
+async function rpc(view, path, args = {}, method = "query") {
+  const response = await fetchPrivate(view, api + method, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: "videoDownloads:" + path, args, format: "json" }),
+  });
   const result = await response.json();
+  if (result.errorData === "DOWNLOADER_ACCESS_REQUIRED") accessDenied(view);
   if (!response.ok || result.status !== "success") {
-    throw new Error(result.errorMessage || result.message || result.code || "The request failed.");
+    throw Error(result.errorData || "Couldn’t reach the download service. Please try again.");
   }
   return result.value;
 }
 
-async function refresh() {
-  if (preview || refreshPromise) return refreshPromise;
-  refreshPromise = Promise.all([
-    convexRequest("query", "videoDownloads:workerStatus"),
-    convexRequest("query", "videoDownloads:listMine"),
-  ]);
+function draftKey(view) {
+  return "video-draft/" + view.session.id;
+}
+
+function saveDraft(view) {
   try {
-    const [status, jobs] = await refreshPromise;
-    renderWorker(status);
-    renderJobs(jobs);
-  } finally {
-    refreshPromise = null;
+    if (!urlInput.value) sessionStorage.removeItem(draftKey(view));
+    else sessionStorage.setItem(draftKey(view), JSON.stringify({ url: urlInput.value, quality: form.elements.quality.value }));
+  } catch {
+    notify("message", "This tab can’t save the link for reload. Keep it open until the request succeeds.", true);
   }
 }
 
-function initialize() {
-  if (preview) {
-    renderWorker({ online: true, busy: false });
+function restoreDraft(view) {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(view)));
+    if (draft) {
+      urlInput.value = draft.url;
+      form.elements.quality.value = draft.quality;
+    }
+  } catch {
+    notify("message", "Couldn’t restore this tab’s unfinished download request.", true);
+  }
+}
+
+function updateForm() {
+  $("submit-download").disabled = !current?.online || current.busy || !$("permission").checked ||
+    !urlInput.validity.valid || !urlInput.value.trim();
+}
+
+function renderWorker(view, status) {
+  view.online = status.online;
+  $("worker").classList.toggle("online", status.online);
+  $("worker").textContent = status.online ? (status.busy ? "Mac busy" : "Mac online") : "Mac offline";
+  updateForm();
+}
+
+function jobDetail(job) {
+  if (job.status === "ready") {
+    const minutes = Math.max(1, Math.ceil((job.expiresAt - Date.now()) / 60000));
+    return (job.fileSize / 1000000).toFixed(1) + " MB · Expires in " + minutes + " min";
+  }
+  if (job.status === "failed") return job.error || "Download failed.";
+  if (job.status === "expired") return "The temporary file has been deleted.";
+  const quality = job.quality === "best" ? "Best available" : job.quality + "p";
+  return [quality, job.speed, job.eta && "ETA " + job.eta].filter(Boolean).join(" · ");
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function renderJobs(view) {
+  if (!view.jobs.length) {
+    $("jobs").replaceChildren(element("p", "No downloads yet.", "empty"));
     return;
   }
-  refresh().catch((error) => {
-    renderWorker({ online: false, busy: false });
-    setFormMessage(error.message || "Couldn’t reach the downloader service.");
+  const rows = view.jobs.map(job => {
+    const row = element("article", "", "job " + job.status);
+    const body = element("div");
+    const heading = element("div", "", "job-heading");
+    heading.append(element("strong", job.title || job.filename || job.videoUrl), element("span", states[job.status]));
+    body.append(heading);
+    if (job.status === "processing" || job.status === "uploading") {
+      const bar = element("progress");
+      bar.setAttribute("aria-label", states[job.status]);
+      bar.max = 100;
+      bar.value = job.progress;
+      body.append(bar);
+    }
+    body.append(element("p", jobDetail(job)));
+    row.append(body);
+    if (job.status === "ready") {
+      const button = element("button", view.saving.has(job.id) ? "Saving…" : "Save MP4");
+      button.disabled = view.saving.has(job.id);
+      button.addEventListener("click", () => saveVideo(view, job));
+      row.append(button);
+    }
+    return row;
   });
+  $("jobs").replaceChildren(...rows);
 }
 
-els.form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  setFormMessage();
-  els.submit.disabled = true;
-  els.submit.innerHTML = '<span aria-hidden="true">↓</span> Queueing…';
+async function saveVideo(view, job) {
+  if (!active(view) || view.saving.has(job.id)) return;
+  view.saving.add(job.id);
+  renderJobs(view);
+  notify("message");
   try {
-    await convexRequest("mutation", "videoDownloads:requestDownload", {
-      videoUrl: els.videoUrl.value.trim(),
-      quality: els.quality.value,
-      permissionConfirmed: els.permission.checked,
-    });
-    els.videoUrl.value = "";
-    els.permission.checked = false;
-    setFormMessage("Added to the private queue.", "success");
-    await refresh();
+    const parts = [];
+    const size = 16 * 1024 * 1024;
+    for (let start = 0; start < job.fileSize; start += size) {
+      const end = Math.min(start + size, job.fileSize) - 1;
+      const response = await fetchPrivate(view, files + "?id=" + encodeURIComponent(job.id), {
+        headers: { Range: "bytes=" + start + "-" + end },
+      });
+      if (response.status === 404) throw Error("This file is no longer available.");
+      if (response.status !== 206) throw Error("Couldn’t save this video. Please try again.");
+      const part = await response.blob();
+      if (part.size !== end - start + 1) throw Error("The transfer stopped early. Please try again.");
+      parts.push(part);
+    }
+    if (!active(view)) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+    link.download = job.filename || "video.mp4";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   } catch (error) {
-    setFormMessage(error.message || "The download could not be queued.");
+    if (active(view)) notify("message", error.message, true);
   } finally {
-    els.submit.innerHTML = '<span aria-hidden="true">↓</span> Queue MP4';
-    updateSubmitState();
+    view.saving.delete(job.id);
+    if (active(view)) renderJobs(view);
+  }
+}
+
+async function refresh(view) {
+  if (!active(view)) return;
+  if (view.loading) {
+    view.refreshAgain = true;
+    return;
+  }
+  clearTimeout(view.timer);
+  view.loading = true;
+  $("refresh").disabled = true;
+  try {
+    const [status, jobs] = await Promise.all([rpc(view, "workerStatus"), rpc(view, "listMine")]);
+    if (!active(view)) return;
+    if ($("app").hidden) restoreDraft(view);
+    $("gate").hidden = true;
+    $("worker").hidden = $("app").hidden = false;
+    renderWorker(view, status);
+    view.jobs = jobs;
+    renderJobs(view);
+    notify("notice", status.online ? "" : "Open the downloader on your Mac to queue a video.");
+  } catch {
+    if (!active(view)) return;
+    if ($("app").hidden) {
+      lock("Couldn’t load your downloads. Please try again.");
+      $("retry").hidden = false;
+      return;
+    }
+    notify("notice", "Couldn’t refresh downloads. Showing the last successful check.");
+  } finally {
+    if (active(view)) {
+      view.loading = false;
+      $("refresh").disabled = false;
+      const working = view.jobs.some(job => ["processing", "queued", "uploading"].includes(job.status));
+      const delay = view.refreshAgain ? 0 : (working ? 4000 : 30000);
+      view.refreshAgain = false;
+      view.timer = setTimeout(() => { if (!document.hidden) void refresh(view); }, delay);
+    }
+  }
+}
+
+form.addEventListener("input", () => {
+  urlInput.setCustomValidity("");
+  if (current) saveDraft(current);
+  updateForm();
+});
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const view = current;
+  if (!view || !active(view) || $("submit-download").disabled || view.busy) return;
+  const url = new URL(urlInput.value.trim());
+  if (!/^(https?:)$/.test(url.protocol) || url.port || url.username || url.password ||
+      !/(^|\.)youtube\.com$|^(www\.)?youtu\.be$/.test(url.hostname)) {
+    urlInput.setCustomValidity("Enter a YouTube video link.");
+    urlInput.reportValidity();
+    return;
+  }
+  view.busy = true;
+  form.inert = true;
+  $("submit-download").textContent = "Queueing…";
+  updateForm();
+  notify("message");
+  try {
+    await rpc(view, "requestDownload", {
+      videoUrl: url.href, quality: form.elements.quality.value, permissionConfirmed: $("permission").checked,
+    }, "mutation");
+    if (!active(view)) return;
+    urlInput.value = "";
+    $("permission").checked = false;
+    saveDraft(view);
+    notify("message", "Added to your queue.");
+    void refresh(view);
+  } catch (error) {
+    if (active(view)) notify("message", error.message + " Check the queue before retrying.", true);
+  } finally {
+    if (active(view)) {
+      view.busy = false;
+      form.inert = false;
+      $("submit-download").textContent = "Queue MP4";
+      updateForm();
+    }
   }
 });
 
-els.videoUrl.addEventListener("input", updateSubmitState);
-els.permission.addEventListener("change", updateSubmitState);
-els.refreshJobs.addEventListener("click", () => refresh().catch((error) => setFormMessage(error.message)));
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refresh().catch(() => {});
-});
-window.setInterval(() => refresh().catch(() => {}), 4_000);
+function onSession({ session }) {
+  if (session === undefined || lastSessionId === (session?.id ?? null)) return;
+  if (lastSessionId) {
+    try { sessionStorage.removeItem("video-draft/" + lastSessionId); } catch { /* Storage is disabled. */ }
+  }
+  lastSessionId = session?.id ?? null;
+  lock(session ? "Checking access…" : "Sign in to access your downloads.");
+  $("sign-out").hidden = !session;
+  $("sign-in").hidden = Boolean(session);
+  if (!session) return;
+  current = { session, lifetime: new AbortController(), jobs: [], saving: new Set() };
+  void refresh(current);
+}
 
-initialize();
+$("refresh").addEventListener("click", () => { if (current) void refresh(current); });
+$("retry").addEventListener("click", () => location.reload());
+$("sign-out").addEventListener("click", async () => {
+  lock("Signing out…");
+  try { await window.Clerk.signOut({ redirectUrl: home }); }
+  catch { lock("Sign-out failed. Please try again."); }
+});
+window.addEventListener("pagehide", () => lock("Checking access…"));
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && current) void refresh(current); });
+
+async function start() {
+  try {
+    await window.Clerk.load({ runtimeEnvironment: "headless" });
+    onSession({ session: window.Clerk.session });
+    window.Clerk.addListener(onSession);
+  } catch {
+    lock("Couldn’t load sign-in. Please try again.");
+    $("retry").hidden = false;
+  }
+}
+void start();

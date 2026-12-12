@@ -3,60 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131917" media="(prefers-color-scheme: dark)">
-  <title>Group standings design review · Sleepington</title>
-  <meta name="description" content="Explore your day, compare sleep trackers and see how friends rank with fictional data.">
-  <meta property="og:title" content="Your day and group scorecard · Sleepington">
-  <meta property="og:description" content="Try the personal dashboard and group scorecard with fictional sleep, recovery and workout data.">
-  <link rel="icon" href="../sleepington.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./studio.css">
-  <link rel="stylesheet" href="./phone.css">
-  <link rel="stylesheet" href="./finalists.css">
-  <link rel="stylesheet" href="./person-review.css">
-  <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
-  <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
-  <link rel="stylesheet" href="./standings.css?v=card-3">
-  <link rel="stylesheet" href="./home.css?v=day-3">
-  <script>
-    const reviewView = new URLSearchParams(location.search).get('view');
-    const personal = ['home','journal','connections'].includes(reviewView);
-    if (personal || !location.search || reviewView === 'ladder' || reviewView === 'scorecard') {
-      document.documentElement.classList.add('standings-preview');
-    }
-  </script>
-  <script type="module">
-    if (personal) {
-      await import('./home.mjs?v=day-3');
-    } else if (document.documentElement.classList.contains('standings-preview')) {
-      await import('./standings.mjs?v=personal-1');
-    } else {
-      await import('./studio.js?v=card-3');
-    }
-  </script>
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Private tool · John Ta</title>
+  <style id="access-styles">
+    body{margin:0;background:#f7f6f1;color:#172e2a;font:1rem/1.55 system-ui,sans-serif}
+    main{margin:clamp(48px,17vh,180px) auto;width:min(420px,88vw)}
+    main>a{color:inherit;text-decoration:none;font-weight:700}
+    section{background:white;margin-top:24px;border:1px solid #d8e1db;border-radius:20px;padding:clamp(22px,5vw,36px)}
+    h1{font-size:1.8rem;line-height:1.2;letter-spacing:-.04em;margin:0}
+    p{color:#465d56;margin:12px 0 20px}
+    section a,button{display:inline-block;background:#205347;color:white;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+    #switch{color:#205347;background:transparent}
+    [hidden]{display:none!important}
+  </style>
+  <link rel="preconnect" href="https://merry-zebra-914.convex.cloud" crossorigin>
+  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer src="/assets/js/private-tool.js?v=1"></script>
 </head>
-<body>
-  <a class="skip" href="#content">Skip to content</a>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a href="./" data-studio-home class="wordmark" aria-label="Sleepington design gallery"><span class="moon" aria-hidden="true"></span>sleepington<span class="wordmark-stop">.</span></a>
-      <span class="mast-divider" aria-hidden="true"></span><span class="mast-label">Design review</span><a class="ls-backlink" data-nav data-layout-home href="?review=layouts" hidden>Layouts</a>
-      <div class="mast-actions">
-        <button type="button" class="quiet theme" id="theme" aria-label="Change appearance">System theme</button>
-        <button type="button" class="action copy" id="copy">Copy link</button>
-      </div>
-    </div>
-  </header>
-  <main class="wrap" id="content" tabindex="-1">
-    <noscript>Enable JavaScript to open the Sleepington preview.</noscript>
+<body data-tool="designs">
+  <main>
+    <a href="/">John Ta</a>
+    <section>
+      <h1>Private tool</h1>
+      <p id="access-status" role="status">Checking sign-in…</p>
+      <noscript>Enable JavaScript to sign in.</noscript>
+      <a hidden id="sign-in">Sign in</a>
+      <button hidden id="retry">Retry</button>
+      <button hidden id="switch">Switch accounts</button>
+    </section>
   </main>
-  <aside class="wrap" id="share-fallback" hidden>
-    <label for="share-text">Copy this message to your group chat</label>
-    <input id="share-text" readonly>
-    <button class="quiet" type="button" id="close-share">Done</button>
-  </aside>
-  <footer class="wrap footer"><span>Sleepington · Group design review</span><div class="lr-footer-tools"></div><span id="sample-period">Fictional readings · Nov 19–25, 2026</span></footer>
-  <div id="notice" role="status" aria-live="polite"></div>
 </body>
 </html>

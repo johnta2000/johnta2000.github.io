@@ -1,7 +1,7 @@
-import { internalMutation, mutation, query } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
+import { httpAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -18,11 +18,16 @@ const quality = v.union(
   v.literal("480"),
 );
 
-function requesterFor(visitorId: string) {
-  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(visitorId)) {
-    throw new Error("This browser session could not be identified. Refresh and try again.");
+const OWNERS = new Set(["john@affil.ai", "johnta2018@gmail.com"]);
+
+async function requireOwner(ctx: Pick<QueryCtx, "auth">) {
+  const identity = await ctx.auth.getUserIdentity();
+  const email = identity?.email?.trim().toLowerCase() ?? "";
+  if (!identity?.subject || identity.issuer !== "https://clerk.john-ta.com" ||
+      (identity.emailVerified !== true && identity.emailVerified !== undefined) || !OWNERS.has(email)) {
+    throw new ConvexError("DOWNLOADER_ACCESS_REQUIRED");
   }
-  return { subject: `shared:${visitorId}`, email: "shared-password" };
+  return { subject: identity.subject, email };
 }
 
 function requireWorkerSecret(secret: string) {
@@ -40,7 +45,7 @@ function normalizeYouTubeUrl(value: string) {
   } catch {
     throw new Error("Enter a valid YouTube URL.");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
+  if (url.username || url.password || url.port || (url.protocol !== "https:" && url.protocol !== "http:")) {
     throw new Error("Enter a valid YouTube URL.");
   }
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
@@ -73,25 +78,27 @@ async function touchWorker(
 
 export const requestDownload = mutation({
   args: {
-    visitorId: v.string(),
     videoUrl: v.string(),
     quality,
     permissionConfirmed: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const user = requesterFor(args.visitorId);
+    const user = await requireOwner(ctx);
     if (!args.permissionConfirmed) {
       throw new Error("Confirm that you have permission to download this video.");
     }
 
+    const videoUrl = normalizeYouTubeUrl(args.videoUrl.trim());
     const recent = await ctx.db
       .query("videoDownloads")
       .withIndex("by_requester_created", (q) => q.eq("requesterSubject", user.subject))
       .order("desc")
       .take(20);
-    const activeCount = recent.filter((job) => ["queued", "processing", "uploading"].includes(job.status)).length;
-    if (activeCount >= MAX_ACTIVE_PER_PERSON) {
-      throw new Error("You already have three active downloads. Let one finish first.");
+    const active = recent.filter((job) => ["queued", "processing", "uploading"].includes(job.status));
+    const pending = active.find(job => job.videoUrl === videoUrl && job.quality === args.quality);
+    if (pending) return pending._id;
+    if (active.length >= MAX_ACTIVE_PER_PERSON) {
+      throw new ConvexError("You already have three active downloads. Let one finish first.");
     }
 
     const queued = await ctx.db
@@ -99,14 +106,14 @@ export const requestDownload = mutation({
       .withIndex("by_status", (q) => q.eq("status", "queued"))
       .take(MAX_QUEUED_GLOBALLY);
     if (queued.length >= MAX_QUEUED_GLOBALLY) {
-      throw new Error("The team queue is full right now. Try again in a few minutes.");
+      throw new ConvexError("The queue is full right now. Try again in a few minutes.");
     }
 
     const now = Date.now();
     return await ctx.db.insert("videoDownloads", {
       requesterSubject: user.subject,
       requesterEmail: user.email,
-      videoUrl: normalizeYouTubeUrl(args.videoUrl.trim()),
+      videoUrl,
       quality: args.quality,
       status: "queued",
       progress: 0,
@@ -117,9 +124,9 @@ export const requestDownload = mutation({
 });
 
 export const listMine = query({
-  args: { visitorId: v.string() },
-  handler: async (ctx, args) => {
-    const user = requesterFor(args.visitorId);
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireOwner(ctx);
     const now = Date.now();
     const jobs = await ctx.db
       .query("videoDownloads")
@@ -127,11 +134,11 @@ export const listMine = query({
       .order("desc")
       .take(20);
 
-    return await Promise.all(jobs.map(async (job) => ({
+    return jobs.map((job) => ({
       id: job._id,
       videoUrl: job.videoUrl,
       quality: job.quality,
-      status: job.status,
+      status: job.status === "ready" && (!job.storageId || (job.expiresAt ?? 0) <= now) ? "expired" : job.status,
       progress: job.progress,
       speed: job.speed,
       eta: job.eta,
@@ -142,17 +149,14 @@ export const listMine = query({
       createdAt: job.createdAt,
       completedAt: job.completedAt,
       expiresAt: job.expiresAt,
-      downloadUrl: job.status === "ready" && job.storageId && (job.expiresAt || 0) > now
-        ? await ctx.storage.getUrl(job.storageId)
-        : null,
-    })));
+    }));
   },
 });
 
 export const workerStatus = query({
-  args: { visitorId: v.string() },
-  handler: async (ctx, args) => {
-    requesterFor(args.visitorId);
+  args: {},
+  handler: async (ctx) => {
+    await requireOwner(ctx);
     const worker = await ctx.db
       .query("videoDownloaderWorkers")
       .withIndex("by_last_seen")
@@ -165,6 +169,59 @@ export const workerStatus = query({
       busy: Boolean(worker?.currentJobId),
     };
   },
+});
+
+// Keep the storage URL on the server, including when delivering large videos.
+export const fileForOwner = internalQuery({
+  args: { jobId: v.string() },
+  handler: async (ctx, { jobId }) => {
+    const user = await requireOwner(ctx);
+    const id = ctx.db.normalizeId("videoDownloads", jobId);
+    if (!id) return null;
+    const job = await ctx.db.get(id);
+    if (!job || job.requesterSubject !== user.subject || job.status !== "ready" ||
+        !job.storageId || !job.fileSize || (job.expiresAt ?? 0) <= Date.now()) return null;
+    const url = await ctx.storage.getUrl(job.storageId);
+    return url ? { url, size: job.fileSize } : null;
+  },
+});
+
+export const videoFile = httpAction(async (ctx, request): Promise<Response> => {
+  const headers = {
+    "Access-Control-Allow-Origin": "https://www.john-ta.com",
+    "Access-Control-Allow-Headers": "Authorization, Range",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  try {
+    await requireOwner(ctx);
+  } catch {
+    return new Response(null, { status: 403, headers });
+  }
+  const jobId = new URL(request.url).searchParams.get("id");
+  if (!jobId) return new Response(null, { status: 400, headers });
+  const file = await ctx.runQuery(internal.videoDownloads.fileForOwner, { jobId }).catch(() => null);
+  if (!file) return new Response(null, { status: 404, headers });
+  // The Mac can produce 200 MB files, larger than a single HTTP action response.
+  const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get("Range") ?? "");
+  const start = Number(range?.[1]);
+  const end = Number(range?.[2]);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start > end || end >= file.size || end - start >= 16 * 1024 * 1024) {
+    return new Response(null, { status: 416, headers });
+  }
+  const source = await fetch(file.url, { headers: { Range: `bytes=${start}-${end}` } });
+  const contentRange = `bytes ${start}-${end}/${file.size}`;
+  const wholeFile = source.status === 200 && start === 0 && end + 1 === file.size;
+  if (!wholeFile && (source.status !== 206 || source.headers.get("Content-Range") !== contentRange)) {
+    return new Response(null, { status: 502, headers });
+  }
+  return new Response(source.body, {
+    status: 206,
+    headers: { ...headers, "Content-Type": "video/mp4", "Content-Range": contentRange },
+  });
 });
 
 export const heartbeat = mutation({

@@ -14,6 +14,11 @@
 
   function lock(message) {
     verifiedSessionId = null;
+    const image = document.querySelector("[data-private-reference]");
+    if (image) {
+      image.hidden = true;
+      image.removeAttribute("src");
+    }
     callbacks?.onLocked();
     status().hidden = false;
     status().textContent = message;
@@ -87,6 +92,32 @@
     status().hidden = true;
   }
 
+  async function showReference(session, generationAtStart) {
+    const image = document.querySelector("[data-private-reference]");
+    if (!image || !isAuthorized()) return;
+    try {
+      const token = await tokenFor(session);
+      if (!token || generation !== generationAtStart || !isAuthorized()) return;
+      const response = await fetch("https://merry-zebra-914.convex.cloud/api/query", {
+        method: "POST", cache: "no-store", signal: AbortSignal.timeout(20000),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ path: "privateTools:resource", args: { key: "whiteboard" } }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.status !== "success") throw new Error("Reference unavailable");
+      const bytes = Uint8Array.from(atob(data.value.value), c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const png = await new Response(stream).json();
+      if (generation !== generationAtStart || !isAuthorized()) return;
+      image.src = "data:image/png;base64," + png;
+      image.hidden = false;
+    } catch {
+      if (generation !== generationAtStart || !isAuthorized()) return;
+      image.alt = "The whiteboard could not load. Refresh to try again.";
+      image.hidden = false;
+    }
+  }
+
   async function handleSession(session) {
     const nextId = session?.id || null;
     if (nextId === sessionId && (verifiedSessionId || !nextId)) return;
@@ -106,6 +137,7 @@
       if (currentGeneration !== generation || window.Clerk?.session?.id !== nextId) return;
       verifiedSessionId = nextId;
       await callbacks.onAuthorized(viewer);
+      if (generation === currentGeneration) void showReference(session, currentGeneration);
     } catch (error) {
       if (currentGeneration !== generation) return;
       if (!/FORBIDDEN|UNAUTHENTICATED/.test(error.message)) {

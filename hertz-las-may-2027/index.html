@@ -1,168 +1,37 @@
 <!doctype html>
 <html lang="en">
-  <head>
-  <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="hertz-las-may-2027"></script>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Hertz LAS May 2027 price watch for 6–12 passenger vehicles, excluding trucks and pickups." />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>Hertz LAS May 2027 · Price Watch</title>
-    <link rel="icon" href="../assets/img/favicon.png" />
-    <link rel="stylesheet" href="styles.css?v=20260906.4" />
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="wordmark" href="/" aria-label="John Ta home">JT<span>/</span>HERTZ WATCH</a>
-      <nav aria-label="Page links">
-        <a href="#trip">Trip</a>
-        <a href="#history">History</a>
-        <a href="#options">Options</a>
-        <a id="booking-link-top" class="booking-link" href="#" target="_blank" rel="noreferrer">Open Hertz ↗</a>
-      </nav>
-    </header>
-
-    <main>
-      <section class="hero" aria-labelledby="page-title">
-        <div class="hero-copy">
-          <p class="eyebrow">Las Vegas · May 20–24, 2027 · 6–12 passengers</p>
-          <h1 id="page-title">How low can<br />the rate <em>go?</em></h1>
-          <p class="lede">A durable record of the lowest visible Hertz rate for a 6–12 passenger vehicle, excluding pickups and trucks—not filter values, hidden markup, or booking-page guesses.</p>
-        </div>
-        <aside class="rate-card" aria-live="polite">
-          <div class="rate-card-top">
-            <span id="monitor-status" class="status-pill pending">Loading</span>
-            <span id="last-success-relative">Reading history…</span>
-          </div>
-          <p class="rate-label">Last qualifying rate</p>
-          <div class="rate-value"><strong id="latest-rate">—</strong><span>/day</span></div>
-          <p id="latest-vehicle" class="rate-vehicle">Waiting for monitor data</p>
-          <div class="rate-footer">
-            <span>Estimated total</span>
-            <strong id="latest-total">—</strong>
-          </div>
-        </aside>
-      </section>
-
-      <div id="latest-alert" class="alert" role="status" hidden></div>
-
-      <section id="trip" class="trip-panel" aria-labelledby="trip-title">
-        <div class="section-label">
-          <span>01</span>
-          <p>Itinerary</p>
-        </div>
-        <div class="trip-route">
-          <div class="airport-code">LAS</div>
-          <div class="route-line" aria-hidden="true"><span></span></div>
-          <div class="airport-code">LAS</div>
-        </div>
-        <div class="trip-times">
-          <div><span>Pick up</span><strong id="pickup-time">—</strong><small id="pickup-location">—</small></div>
-          <div><span>Return</span><strong id="return-time">—</strong><small id="return-location">—</small></div>
-        </div>
-      </section>
-
-      <section id="history" class="history-section" aria-labelledby="history-title">
-        <div class="section-heading">
-          <div class="section-label"><span>02</span><p>Price history</p></div>
-          <div>
-            <h2 id="history-title">The full story.</h2>
-            <p id="history-summary">Loading recorded observations…</p>
-          </div>
-        </div>
-
-        <div class="metrics" aria-label="Pricing summary">
-          <article><span>Threshold</span><strong id="threshold-rate">—</strong><small id="threshold-note">Target daily rate</small></article>
-          <article><span>Change since first</span><strong id="price-change">—</strong><small id="price-change-note">Across successful checks</small></article>
-          <article><span>Recorded prices</span><strong id="successful-count">—</strong><small id="failed-count">—</small></article>
-        </div>
-
-        <div class="chart-panel">
-          <div class="chart-heading">
-            <div><span>Lowest daily rate</span><strong id="chart-current">—</strong><small id="legacy-count">Loading series…</small></div>
-            <div class="legend"><span class="legend-legacy">Legacy all-vehicle</span><span class="legend-family">6–12 seats, no trucks</span><span class="legend-threshold">$120 threshold</span></div>
-          </div>
-          <div id="price-chart" class="chart-wrap" aria-live="polite"></div>
-        </div>
-      </section>
-
-      <section id="options" class="options-section" aria-labelledby="options-title">
-        <div class="section-heading">
-          <div class="section-label"><span>03</span><p>Current market</p></div>
-          <div>
-            <h2 id="options-title">What qualified at the last check.</h2>
-            <p>Latest verified snapshot: <strong id="snapshot-time">loading…</strong> <span id="snapshot-age"></span>. This is a saved observation—not a live Hertz feed.</p>
-          </div>
-        </div>
-
-        <div class="metrics options-metrics" aria-label="Current qualifying vehicle summary">
-          <article><span>Qualifying options</span><strong id="options-count">—</strong><small>Visible priced cards</small></article>
-          <article><span>Daily-rate range</span><strong id="options-range">—</strong><small>Lowest to highest</small></article>
-          <article><span>At or below $120</span><strong id="under-threshold-count">—</strong><small>Target-matching options</small></article>
-        </div>
-
-        <div class="market-grid">
-          <article class="chart-panel options-panel">
-            <div class="chart-heading"><div><span>Daily rate by vehicle</span><strong>Cheapest first</strong></div><div class="legend"><span class="legend-under">At/below target</span><span class="legend-over">Above target</span></div></div>
-            <div id="options-chart" class="chart-wrap" aria-live="polite"></div>
-          </article>
-          <article class="capacity-panel">
-            <p class="eyebrow">Seat mix</p>
-            <h3>Capacity at a glance.</h3>
-            <div id="capacity-chart" class="capacity-chart" aria-live="polite"></div>
-          </article>
-        </div>
-      </section>
-
-      <section class="details-grid">
-        <article class="evidence-card">
-          <div class="section-label"><span>04</span><p>Last success</p></div>
-          <h2 id="evidence-vehicle">No successful check yet</h2>
-          <div class="evidence-meta">
-            <span id="evidence-date">—</span>
-            <span id="evidence-tax">Taxes/fees unknown</span>
-          </div>
-          <p id="evidence-copy">Rendered evidence will appear here.</p>
-          <a id="booking-link-evidence" href="#" target="_blank" rel="noreferrer">Inspect the same Hertz search ↗</a>
-        </article>
-
-        <article class="method-card">
-          <p class="eyebrow">Eligibility rule</p>
-          <h2>6–12 seats.<br />No trucks.</h2>
-          <p>The checker reads the visible passenger-capacity feature, rejects pickup/truck classes, and accepts a rate only when <code>$N</code> is visibly paired with <code>/day</code> inside that card.</p>
-          <div class="method-example"><span>Refresh schedule</span><strong>Daily <small>9 AM Pacific</small></strong></div>
-          <p>Checks use the regular browser on the owner's Mac. If a check fails or the last price is over 36 hours old, a warning appears above.</p>
-        </article>
-      </section>
-
-      <section class="runs-section" aria-labelledby="runs-title">
-        <div class="runs-heading">
-          <div><p class="eyebrow">Durable run log</p><h2 id="runs-title">Every attempt, kept.</h2></div>
-          <div class="data-links" aria-label="Download monitor history">
-            <a href="history.csv" download>Download CSV</a>
-            <a href="history.json" download>Download JSON</a>
-          </div>
-        </div>
-        <details class="run-details">
-          <summary>View all recorded attempts</summary>
-          <div class="filter-group" aria-label="Filter run history">
-            <button class="filter active" data-filter="all" type="button">All</button>
-            <button class="filter" data-filter="success" type="button">Successful</button>
-            <button class="filter" data-filter="failure" type="button">Unavailable</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Checked</th><th>Status</th><th>Daily rate</th><th>Seats</th><th>Vehicle</th><th>Est. total</th><th>Source</th></tr></thead>
-              <tbody id="run-rows"><tr><td colspan="7">Loading run history…</td></tr></tbody>
-            </table>
-          </div>
-        </details>
-      </section>
-    </main>
-
-    <footer>
-      <span>Hertz LAS price watch</span>
-      <span>Repository-backed · Read-only · No bookings</span>
-    </footer>
-    <script src="app.js?v=20261003.1" type="module"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Private tool · John Ta</title>
+  <style id="access-styles">
+    body{margin:0;background:#f7f6f1;color:#172e2a;font:1rem/1.55 system-ui,sans-serif}
+    main{margin:clamp(48px,17vh,180px) auto;width:min(420px,88vw)}
+    main>a{color:inherit;text-decoration:none;font-weight:700}
+    section{background:white;margin-top:24px;border:1px solid #d8e1db;border-radius:20px;padding:clamp(22px,5vw,36px)}
+    h1{font-size:1.8rem;line-height:1.2;letter-spacing:-.04em;margin:0}
+    p{color:#465d56;margin:12px 0 20px}
+    section a,button{display:inline-block;background:#205347;color:white;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+    #switch{color:#205347;background:transparent}
+    [hidden]{display:none!important}
+  </style>
+  <link rel="preconnect" href="https://merry-zebra-914.convex.cloud" crossorigin>
+  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer src="/assets/js/private-tool.js?v=1"></script>
+</head>
+<body data-tool="rental">
+  <main>
+    <a href="/">John Ta</a>
+    <section>
+      <h1>Private tool</h1>
+      <p id="access-status" role="status">Checking sign-in…</p>
+      <noscript>Enable JavaScript to sign in.</noscript>
+      <a hidden id="sign-in">Sign in</a>
+      <button hidden id="retry">Retry</button>
+      <button hidden id="switch">Switch accounts</button>
+    </section>
+  </main>
+</body>
 </html>

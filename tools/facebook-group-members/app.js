@@ -1,7 +1,26 @@
-function renderTracker(snapshots) {
+const get = id => document.getElementById(id);
+const pageTitle = document.title;
+const trackerUrl = new URL("https://www.john-ta.com/tools/facebook-group-members/");
+
+// Keep group names and Facebook addresses out of copied links and sign-in redirects.
+async function groupId(slug) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(slug));
+  const hex = Array.from(new Uint8Array(hash, 0, 12), byte => byte.toString(16).padStart(2, "0"));
+  return "g-" + hex.join("");
+}
+
+async function directoryFor(snapshots) {
+  const directory = new Map();
+  await Promise.all(snapshots.at(-1).groups.map(async group => {
+    const match = /^https:\/\/www\.facebook\.com\/groups\/([a-z0-9]+)\/$/.exec(group.url);
+    if (!match) throw new Error("Invalid group address.");
+    directory.set(group.url, await groupId(match[1]));
+  }));
+  return directory;
+}
+
+function renderTracker(snapshots, directory, signal) {
   const latest = snapshots.at(-1);
-  const get = (id) => document.getElementById(id);
-  const slug = (url) => new URL(url).pathname.split("/")[2];
   const number = new Intl.NumberFormat("en-US");
   const fullDate = new Intl.DateTimeFormat("en-US", {
     month: "long", day: "numeric", year: "numeric", timeZone: "UTC"
@@ -32,15 +51,19 @@ function renderTracker(snapshots) {
   const available = latest.groups.filter((group) => hasCount(group) || hasLabel(group)).length;
   get("coverage").textContent = `${available} of ${latest.groups.length} counts available`;
   get("coverage").hidden = false;
-  for (const row of get("group-list").children) {
-    const group = latest.groups.find((entry) => slug(entry.url) === row.dataset.group);
+  for (const group of latest.groups) {
+    const row = get("group-row").content.firstElementChild.cloneNode(true);
+    row.querySelector(".group-name").textContent = group.name;
     const count = row.querySelector(".count");
     count.textContent = countLabel(group);
-    count.classList.remove("empty-cell");
     count.classList.toggle("unavailable", !hasCount(group) && !hasLabel(group));
-    const link = row.querySelector(".history-link");
-    link.previousElementSibling.hidden = true;
-    link.hidden = false;
+    const link = row.querySelector(".open-group");
+    link.href = group.url;
+    link.setAttribute("aria-label", "Open " + group.name + " on Facebook");
+    const detail = row.querySelector(".history-link");
+    detail.href = "?group=" + directory.get(group.url);
+    detail.setAttribute("aria-label", "View " + group.name + " member history");
+    get("group-list").append(row);
   }
 
   function drawTrend(canvas, history) {
@@ -109,9 +132,8 @@ function renderTracker(snapshots) {
   }
 
   function showGroup(group) {
-    const groupSlug = slug(group.url);
     const history = snapshots.map((snapshot) => {
-      const entry = snapshot.groups.find((candidate) => slug(candidate.url) === groupSlug);
+      const entry = snapshot.groups.find((candidate) => candidate.url === group.url);
       return { time: asTime(snapshot.date), group: entry, reading: plottedCount(entry) };
     });
     get("overview").hidden = true;
@@ -121,7 +143,6 @@ function renderTracker(snapshots) {
     const facebookLink = get("detail-facebook");
     facebookLink.href = group.url;
     facebookLink.setAttribute("aria-label", `Open ${group.name} on Facebook`);
-    document.title = group.name + " · Member counts";
     const total = history.filter((item) => item.reading).length;
     const note = total === 1 ? "1 count so far" : `${total} counts`;
     get("trend-note").textContent = total ? note : "No count available yet";
@@ -129,7 +150,9 @@ function renderTracker(snapshots) {
     canvas.hidden = total === 0;
     if (total) {
       canvas.setAttribute("aria-label", `Daily member count for ${group.name}`);
-      observer = new ResizeObserver(() => drawTrend(canvas, history));
+      observer = new ResizeObserver(() => {
+        if (!signal.aborted) drawTrend(canvas, history);
+      });
       observer.observe(canvas);
     }
     for (const item of history.slice().reverse()) {
@@ -141,13 +164,12 @@ function renderTracker(snapshots) {
 
   get("date").textContent = fullDate.format(asTime(latest.date)) + " · Pacific time";
   get("date").hidden = false;
-  const pageTitle = document.title;
   let observer;
   function showCurrentView() {
     observer?.disconnect();
     get("history").replaceChildren();
     const selected = new URLSearchParams(location.search).get("group");
-    const group = latest.groups.find((entry) => slug(entry.url) === selected);
+    const group = latest.groups.find((entry) => directory.get(entry.url) === selected);
     if (group) {
       showGroup(group);
       return;
@@ -156,7 +178,6 @@ function renderTracker(snapshots) {
     get("detail").hidden = true;
     get("back").hidden = true;
     get("title").textContent = pageTitle;
-    document.title = pageTitle;
   }
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-history]");
@@ -166,8 +187,9 @@ function renderTracker(snapshots) {
     if (link.href === location.href) return;
     history.pushState(null, "", link.href);
     showCurrentView();
-  });
-  window.addEventListener("popstate", showCurrentView);
+  }, { signal });
+  window.addEventListener("popstate", showCurrentView, { signal });
+  signal.addEventListener("abort", () => observer?.disconnect(), { once: true });
   showCurrentView();
 }
 
@@ -192,70 +214,138 @@ function loadClerk() {
   });
 }
 
-async function openTracker() {
-  const status = document.getElementById("access-status");
-  const signIn = document.getElementById("sign-in");
-  const returnUrl = new URL("https://www.john-ta.com/tools/facebook-group-members/");
-  const selected = new URLSearchParams(location.search).get("group");
-  if ([...document.getElementById("group-list").children].some((row) => row.dataset.group === selected)) {
-    returnUrl.searchParams.set("group", selected);
+let activeSession;
+let controller;
+let suspended = false;
+
+function clearTracker() {
+  controller?.abort();
+  controller = null;
+  activeSession = undefined;
+  for (const id of ["overview", "detail", "back", "date", "coverage", "sign-in", "sign-out"]) {
+    get(id).hidden = true;
   }
-  if (location.origin !== returnUrl.origin) {
-    signIn.href = returnUrl.href;
-    signIn.textContent = "Open live tracker for counts";
-    signIn.hidden = false;
+  for (const id of ["group-list", "history", "date", "coverage", "trend-note", "access-status"]) {
+    get(id).replaceChildren();
+  }
+  get("title").textContent = pageTitle;
+  get("detail-facebook").removeAttribute("href");
+  get("detail-facebook").removeAttribute("aria-label");
+  get("trend").removeAttribute("aria-label");
+  get("trend").width = 0;
+}
+
+function destination() {
+  const url = new URL(trackerUrl);
+  const selected = new URLSearchParams(location.search).get("group");
+  if (/^g-[a-f0-9]{24}$/.test(selected)) url.searchParams.set("group", selected);
+  return url;
+}
+
+function showSignIn() {
+  const signIn = get("sign-in");
+  const link = new URL(signIn.href);
+  link.searchParams.set("redirect_url", destination().href);
+  signIn.href = link.href;
+  signIn.hidden = false;
+}
+
+async function sessionChanged({ session }) {
+  if (suspended || session === undefined || activeSession === (session?.id ?? null)) return;
+  clearTracker();
+  activeSession = session?.id ?? null;
+  if (!session) {
+    showSignIn();
     return;
   }
-  const signInUrl = new URL(signIn.href);
-  signInUrl.searchParams.set("redirect_url", returnUrl.href);
-  signIn.href = signInUrl.href;
-  const switchAccount = document.getElementById("sign-out");
+  controller = new AbortController();
+  const { signal } = controller;
+  const status = get("access-status");
+  status.textContent = "Loading groups…";
   try {
-    const clerk = await loadClerk();
-    await clerk.load({ runtimeEnvironment: "headless" });
-    if (!clerk.session) {
-      signIn.hidden = false;
-      return;
-    }
-
-    switchAccount.addEventListener("click", async () => {
-      try {
-        await clerk.signOut({ redirectUrl: returnUrl.href });
-      } catch {
-        status.textContent = "Sign-out failed. Please try again.";
-      }
-    });
-    const token = await clerk.session.getToken({ template: "convex" }).catch(() => null) ||
-      await clerk.session.getToken();
-    if (!acceptsConvex(token)) {
-      switchAccount.hidden = false;
-      throw new Error("Your session could not load member counts. Try switching accounts.");
-    }
+    const current = await session.getToken().catch(() => null);
+    const token = acceptsConvex(current) ? current : await session.getToken({ template: "convex" });
+    if (signal.aborted) return;
+    if (!acceptsConvex(token)) throw new Error("Invalid session.");
     const response = await fetch("https://merry-zebra-914.convex.cloud/api/query", {
       method: "POST",
       cache: "no-store",
+      signal,
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify({ path: "facebookGroupCounts:history", args: {} }),
     });
     const result = await response.json();
+    if (signal.aborted) return;
+    get("sign-out").hidden = false;
     if (!response.ok || result.status !== "success") {
       const denied = typeof result.errorData === "string" && result.errorData.includes("approved email");
-      switchAccount.hidden = !denied;
-      throw new Error(denied
+      status.textContent = denied
         ? "This account does not have access to the tracker."
-        : "The tracker could not load. Refresh to try again.");
+        : "The tracker could not load. Refresh to try again.";
+      return;
     }
     if (!result.value.length) {
       status.textContent = "No group snapshots are available yet.";
       return;
     }
-    renderTracker(result.value);
+    const directory = await directoryFor(result.value);
+    if (signal.aborted) return;
+    renderTracker(result.value, directory, signal);
     status.textContent = "";
-    signIn.hidden = true;
-    switchAccount.hidden = true;
-  } catch (error) {
-    status.textContent = error.message;
-    signIn.hidden = !switchAccount.hidden;
+  } catch {
+    if (signal.aborted) return;
+    clearTracker();
+    status.textContent = "The tracker could not load. Refresh to try again.";
+    get("sign-out").hidden = false;
+  }
+}
+
+async function openTracker() {
+  const status = get("access-status");
+  const selected = new URLSearchParams(location.search).get("group");
+  if (selected && /^[a-z0-9]{1,128}$/.test(selected)) {
+    // Upgrade previously bookmarked group links before starting authentication.
+    history.replaceState(null, "", "?group=" + await groupId(selected));
+  }
+  if (location.origin !== trackerUrl.origin) {
+    status.textContent = "";
+    get("sign-in").href = destination().href;
+    get("sign-in").textContent = "Open live tracker";
+    get("sign-in").hidden = false;
+    return;
+  }
+  try {
+    const clerk = await loadClerk();
+    await clerk.load({ runtimeEnvironment: "headless" });
+    get("sign-out").addEventListener("click", async () => {
+      clearTracker();
+      suspended = true;
+      try {
+        await clerk.signOut({ redirectUrl: destination().href });
+        showSignIn();
+      } catch {
+        status.textContent = "Sign-out failed. Please try again.";
+        get("sign-out").hidden = false;
+      } finally {
+        suspended = false;
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      suspended = true;
+      clearTracker();
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) location.reload();
+    });
+    window.addEventListener("popstate", () => {
+      if (!get("sign-in").hidden) showSignIn();
+    });
+    clerk.addListener(sessionChanged);
+    await sessionChanged({ session: clerk.session ?? null });
+  } catch {
+    clearTracker();
+    status.textContent = "Secure sign-in is unavailable. Refresh to try again.";
+    showSignIn();
   }
 }
 

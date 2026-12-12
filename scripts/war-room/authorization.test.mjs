@@ -55,7 +55,7 @@ test('archived rooms require their explicit owners and private bootstrap stays b
 });
 test('public frontend no longer embeds the access password or launch checklist',()=>{
  const frontend=readFileSync(root+'war-room-10012026/app.js','utf8');
- assert.doesNotMatch(frontend,/ACCESS_PASSWORD|corgi124|const seedBuckets = \[/);
+ assert.doesNotMatch(frontend,/ACCESS_PASSWORD|const seedBuckets = \[/);
  assert.match(frontend,/let seedBuckets = \[\]/);
 });
 

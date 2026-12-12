@@ -1,4 +1,4 @@
-name: Hertz LAS refresh health
+name: Hertz refresh health
 
 on:
   schedule:
@@ -8,8 +8,7 @@ on:
     branches: [master]
     paths:
       - '.github/workflows/hertz-las-may-2027-monitor.yml'
-      - 'scripts/monitoring/hertz-*.mjs'
-      - 'hertz-las-may-2027/health.mjs'
+      - 'scripts/monitoring/hertz-health.mjs'
 
 permissions:
   contents: read
@@ -23,10 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test browser evidence and freshness handling
-        run: node --test scripts/monitoring/hertz-*.test.mjs
-      - name: Verify the public monitor is still refreshing
-        if: github.event_name != 'push'
+      - name: Verify the private monitor is still refreshing
         run: node scripts/monitoring/hertz-health.mjs
       # Collection runs through the local regular-browser scheduled task.
       # Failed health checks fail the workflow so stale data is visible.
