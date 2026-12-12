@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131917" media="(prefers-color-scheme: dark)">
   <title>Group standings design review · Sleepington</title>
-  <meta name="description" content="Compare sleep and activity in Ladder and Scorecard. Try four weeks of fictional readings from ten friends.">
-  <meta property="og:title" content="Which group scoreboard would you use? · Sleepington">
-  <meta property="og:description" content="One group, two live layouts. Compare four weeks of fictional sleep and activity readings.">
+  <meta name="description" content="Explore the Sleepington group scorecard, individual trends and head-to-head comparisons with four weeks of fictional readings.">
+  <meta property="og:title" content="Group scorecard · Sleepington">
+  <meta property="og:description" content="See how ten fictional friends compare across sleep, recovery and workouts.">
   <link rel="icon" href="../sleepington.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./phone.css">
@@ -17,23 +17,23 @@
   <link rel="stylesheet" href="./person-review.css">
   <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
   <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
-  <link rel="stylesheet" href="./standings.css?v=pair-2">
+  <link rel="stylesheet" href="./standings.css?v=card-3">
   <script>
     const reviewView = new URLSearchParams(location.search).get('view');
-    if (reviewView === 'ladder' || reviewView === 'scorecard') {
+    if (!location.search || reviewView === 'ladder' || reviewView === 'scorecard') {
       document.documentElement.classList.add('standings-preview');
     }
   </script>
   <script type="module">
     if (document.documentElement.classList.contains('standings-preview')) {
-      await import('./standings.mjs?v=pair-2');
+      await import('./standings.mjs?v=card-3');
     } else {
-      await import('./studio.js?v=week-1');
+      await import('./studio.js?v=card-3');
     }
   </script>
 </head>
 <body>
-  <a class="skip" href="#content">Skip to designs</a>
+  <a class="skip" href="#content">Skip to content</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a href="./" data-studio-home class="wordmark" aria-label="Sleepington design gallery"><span class="moon" aria-hidden="true"></span>sleepington<span class="wordmark-stop">.</span></a>

@@ -98,6 +98,7 @@ function href(patch={}) {
   else if(s.mobile) {p.set('mobile',s.mobile);if(s.beside!==defaults.beside)p.set('beside',s.beside)}
   else if(s.choose) p.set('compare',s.choose);
   else if(s.design) {p.set('design',s.design);if(s.with)p.set('with',s.with)}
+  else p.set('gallery','1');
   const keys=s.ladder || s.review ? ['metric','theme'] : ['metric','second','who','peer','theme'];
   for(const k of keys) if(s[k]!==defaults[k])p.set(k,s[k]);
   if(s.day!==defaults.day)p.set('day',dates[s.day]);
@@ -123,11 +124,11 @@ function previewCard(d, choosing) {
 }
 function gallery() {
   const choosing=!!state.choose;
-  const title=choosing?'Compare with '+designById[state.choose].name:'Group standings';
+  const title=choosing?'Compare with '+designById[state.choose].name:'Earlier designs';
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
   const ladderEntry=link(href({ladder:'trend',night:dates[3]}),'Group standings <span>Open Trend ↗</span>','phone-entry');
-  return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':'<a class="phone-entry" href="?view=ladder&amp;night=2026-11-20">Ladder &amp; Scorecard <span>Try the new standings ↗</span></a>'+link(href({review:true,night:dates[1],metric:'score'}),'Standings layouts <span>Compare three mockups ↗</span>','phone-entry')+ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+  return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Explore past layouts with the same ten fictional members.')+'</p></section>'+
+    (choosing?'':'<a class="phone-entry" href="?view=scorecard">Scorecard <span>Open current preview ↗</span></a><a class="phone-entry" href="?view=ladder&amp;night=2026-11-20">Ladder <span>Weekly ranges and trends ↗</span></a>'+link(href({review:true,night:dates[1],metric:'score'}),'Standings layouts <span>Compare three mockups ↗</span>','phone-entry')+ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -170,8 +171,8 @@ function render() {
     page.innerHTML=layoutStudy(context);
     const fresh=document.createElement('a');
     fresh.className='phone-entry';
-    fresh.href='?view=ladder&night=2026-11-20';
-    fresh.textContent='Try the new Ladder and Scorecard ↗';
+    fresh.href='?view=scorecard&night=2026-11-20';
+    fresh.textContent='Open the current Scorecard ↗';
     page.querySelector('.ls-board header').after(fresh);
     unmountLadderPeriod=mountLayoutStudy(page);
   } else if (state.ladder) renderLadder(page,context);

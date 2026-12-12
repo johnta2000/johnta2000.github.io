@@ -40,13 +40,10 @@ body.s-study {
 .s-short {display:none}
 .s-icon {flex-shrink:0;display:block}
 .s-top {border-bottom:1px solid var(--line);background:var(--card)}
-.s-top>div {width:var(--outer);margin:auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:72px}
+.s-top>div {width:var(--outer);margin:auto;display:flex;justify-content:space-between;align-items:center;min-height:64px}
 .s-top .s-logo {justify-self:start;display:inline-flex;align-items:center;gap:9px;font-weight:750;font-size:22px;letter-spacing:-.065em}
 .s-logo svg {color:var(--brand);width:29px;height:29px}
-.s-top nav,.s-actions,.s-top nav a,.s-top button {display:flex;align-items:center;justify-content:center}
-.s-top nav {padding:4px;gap:2px;background:var(--soft);border-radius:12px}
-.s-top nav a {gap:8px;padding:0 17px;height:34px;border-radius:9px;color:var(--muted);font-size:14px;font-weight:545;letter-spacing:-.02em}
-.s-top nav a[aria-current] {background:var(--card);color:var(--ink);box-shadow:0 1px 4px #1622461a,0 0 0 .5px #16224608;font-weight:650}
+.s-actions,.s-top button {display:flex;align-items:center;justify-content:center}
 .s-actions {justify-self:end;gap:10px}
 .s-actions button {display:flex;align-items:center;justify-content:center;height:38px;min-width:38px;gap:8px;padding:0 13px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:580}
 .s-actions [data-appearance] {color:var(--muted);padding:0;border:0}
@@ -124,6 +121,7 @@ body.s-study {
 .s-matrix-head .s-long {display:none}
 [data-mode=scorecard] .s-entry {min-height:59px}
 [data-mode=scorecard] .s-entry a {height:100%}
+.s-entry .s-person>.s-icon {display:none}
 .s-entry [data-cell] {display:flex;align-items:center;justify-content:center;gap:2px;line-height:1.28;border-radius:8px}
 .s-entry [data-cell] b {font-size:14px;font-weight:565}
 
@@ -189,7 +187,7 @@ body.s-study {
 .s-space footer svg {width:13px;height:13px}
 @media(hover:hover) {
   .s-actions button:hover,.s-week a:hover,.s-profile nav a:hover,.s-days a:not([aria-current]):hover,.s-entry:not([aria-current],[data-selected]):hover {background:var(--soft)}
-  .s-top nav a:hover,.s-space footer a:hover {color:var(--ink)}
+  .s-space footer a:hover {color:var(--ink)}
   .s-entry [data-cell]:hover,.s-breakdown a:hover {background:var(--tint);color:var(--tone)}
   .s-filters a:hover,.s-matrix-head a:hover {color:var(--tone)}
 }
@@ -213,12 +211,11 @@ body.s-study {
 
 @media(max-width:880px) {
   body.s-study {--outer:min(620px,100%);--gutter:16px;--bg:var(--card)}
-  .s-top>div {min-height:60px;padding:0 12px 0 16px}
-  .s-top nav {padding:3px}
-  .s-top nav a {font-size:12.5px;min-height:38px;gap:5px;padding:0 10px}
-  .s-top .s-logo span,.s-actions span {display:none}
+  .s-top>div {min-height:56px;padding:0 12px 0 var(--gutter)}
+  .s-actions span {display:none}
+  .s-top .s-logo {font-size:20px;gap:7px;height:44px}
   .s-top .s-logo svg {width:24px;height:24px}
-  .s-top .s-logo,.s-actions button,.s-week a,.s-week button,.s-profile nav a,.s-group [data-back] {width:44px;height:44px}
+  .s-actions button,.s-week a,.s-week button,.s-profile nav a {width:44px;height:44px}
   .s-actions {gap:0;margin-right:-8px}
   .s-actions button {border:0;padding:0}
   .s-actions [data-appearance] svg {width:18px;height:18px}
@@ -235,7 +232,8 @@ body.s-study {
   .s-days a[aria-current] {background:var(--active)}
   .s-stage {display:block}
   .s-space:not([data-open]) .s-panel,.s-space[data-open] .s-roster {display:none}
-  .s-space[data-open] .s-group [data-back] {display:grid;place-items:center;margin-left:calc(0px - min(13px,var(--gutter)))}
+  .s-space[data-open] .s-group [data-back] {display:inline-flex;gap:5px;align-items:center;margin-left:-5px;min-height:44px;padding-right:8px;font-weight:595;letter-spacing:-.03em;font-size:16px}
+  .s-space[data-open] .s-group [data-back] svg {width:19px}
   .s-roster,.s-panel {padding:0 var(--gutter);border:0;border-radius:0;box-shadow:none}
   .s-filters {padding:0}
   .s-filters a {min-height:49px;padding:0 2px;font-size:13px;gap:5px}
@@ -247,6 +245,9 @@ body.s-study {
   .s-entry>small {font-size:13px}
   .s-entry .s-unranked {font-size:11px}
   .s-space .s-list .s-entry:is([aria-current],[data-selected]) {background:none}
+  [data-mode=scorecard] .s-entry .s-person>.s-icon {display:block;width:13px;height:14px;color:var(--muted);opacity:.75;margin-left:-4px}
+  [data-mode=scorecard] .s-entry .s-person {gap:5px}
+  [data-mode=scorecard] .s-entry .s-name {font-weight:600}
   .s-space .s-list .s-entry:is([aria-current],[data-selected]) .s-name {font-weight:610;color:var(--ink)}
   .s-entry:is([aria-current],[data-selected])::before,.s-entry:is([aria-current],[data-selected]) + .s-entry::before {display:block}
   .s-entry [data-cell][aria-current] {background:none;color:inherit}
@@ -266,12 +267,11 @@ body.s-study {
   .s-space footer a {min-height:40px}
   .s-space footer .s-actions {width:100%;order:3;justify-content:center;margin-right:0}
   .s-space footer .s-actions button {background:var(--soft);border-radius:50%;margin:0 5px}
-  .s-space[data-open] .s-group h1 {font-size:17px}
+  .s-space[data-open] .s-group h1 {display:none}
 }
 @media(max-width:530px) {
   body.s-study {--gutter:14px}
-  .s-top>div {display:flex;justify-content:space-between;gap:4px}
-  .s-top .s-logo {width:37px}
+  .s-top>div {gap:4px}
   .s-person {gap:7px}
   .s-name {font-size:13px}
   .s-columns>span:first-child {font-size:0}
@@ -284,6 +284,7 @@ body.s-study {
   .s-space[data-whole] .s-range {font-size:11px;letter-spacing:-.035em;gap:7px;margin:0 3px}
   .s-spark {height:28px}
   .s-entry .s-avatar {width:27px;font-size:11.5px}
+  [data-mode=scorecard][data-ranks] .s-person .s-avatar {width:22px;font-size:11px}
   .s-spark .chosen {width:6px;height:6px}
   .s-spark i:not(.chosen) {width:2.5px;height:2.5px}
   .s-entry>strong,.s-entry>small {font-size:12.5px;letter-spacing:-.03em}
@@ -310,8 +311,6 @@ body.s-study {
 }
 @media(max-width:375px) {
   body.s-study {--gutter:10px}
-  .s-top nav a {font-size:12px;padding:0 9px}
-  .s-top nav a .s-icon {display:none}
   .s-filters a {font-size:12px;gap:3px}
   .s-entry .s-avatar {width:24px}
   .s-person {gap:4px}
@@ -332,7 +331,7 @@ body.s-study {
   .s-profile small,.s-vs>span,.s-primary>div>span {font-size:11px}
 }
 @media(pointer:coarse) {
-  .s-top nav a,.s-space footer a {min-height:44px}
+  .s-space footer a {min-height:44px}
 }
 
 /* One figure per column, with the leading result picked out in each metric. */
@@ -345,8 +344,8 @@ body.s-study {
 [data-mode=scorecard] .s-entry [data-cell][aria-current] {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 17%,transparent)}
 [data-ranks] .s-entry [data-cell] b {min-width:42px;text-align:center;font-size:15px}
 [data-ranks] .s-entry [data-cell] .s-leader {background:var(--tone);color:var(--card)}
-.s-group .s-compare {display:none}
-.s-profile .s-compare,.s-group .s-compare {gap:5px;align-items:center;justify-content:center;color:var(--brand);font-size:13px;min-height:44px;font-weight:600}
+.s-top .s-compare {display:none}
+.s-profile .s-compare,.s-top .s-compare {gap:5px;align-items:center;justify-content:center;color:var(--brand);font-size:13px;min-height:44px;font-weight:600}
 .s-profile .s-compare {display:flex;margin-left:auto}
 .s-compare svg {width:16px}
 .s-profile .s-compare+nav {margin-left:0}
@@ -421,7 +420,8 @@ body.s-study {
   .s-entry [data-cell] b {font-size:13px}
 }
 @media(max-width:880px) {
-  .s-group .s-compare {display:flex;margin-left:10px;gap:4px;font-size:12.5px}
+  .s-top .s-compare {display:flex;gap:5px;font-size:13px;margin-right:7px;position:relative;padding:0 11px;isolation:isolate}
+  .s-top .s-compare::before {content:"";position:absolute;inset:5px 0;z-index:-1;background:color-mix(in srgb,var(--brand) 9%,var(--card));border-radius:10px}
   .s-profile .s-compare svg {display:block}
   .s-profile .s-compare {font-size:12.5px}
   .s-profile h2 {font-size:20px}
@@ -435,7 +435,7 @@ body.s-study {
 }
 @media(max-width:530px) {
   [data-mode=scorecard]:not([data-ranks]) .s-person .s-avatar {display:none}
-  [data-mode=scorecard] .s-person .s-place {min-width:27px}
+  [data-mode=scorecard] .s-person .s-place {min-width:17px}
   [data-mode=scorecard][data-ranks] .s-person .s-place {display:none}
   .s-entry [data-cell] .s-leader {padding:3px 4px}
   .s-matrix-head [data-swap] {font-size:12px;min-width:0;gap:5px;padding-inline:5px}
@@ -448,9 +448,12 @@ body.s-study {
 }
 @media(max-width:389px) {
   .s-group h1 {font-size:21px}
-  .s-group .s-compare,.s-profile .s-compare {font-size:12px;margin-left:auto}
+  .s-top .s-compare,.s-profile .s-compare {font-size:12px;margin-left:auto}
+  .s-top .s-compare {margin-right:2px;padding:0 9px}
+  .s-top .s-logo {font-size:18px;gap:5px}
   .s-compare svg {display:none}
   .s-week b {min-width:64px;font-size:12px}
+  .s-space[data-open] .s-group [data-back] {font-size:15px}
   .s-profile .s-avatar {width:34px;font-size:15px}
   .s-profile h2 {font-size:18px}
   .s-profile small {font-size:10.5px}
@@ -459,7 +462,9 @@ body.s-study {
   .s-panel[data-pair] .s-labels span:not(:first-child)::before {width:9px}
   .s-duo a .s-name {font-size:13px}
   .s-duo .s-avatar {width:23px}
-  [data-mode=scorecard] .s-person .s-place {min-width:24px}
+  [data-mode=scorecard] .s-person .s-place {min-width:14px}
+  [data-mode=scorecard] .s-entry .s-person {gap:4px}
+  [data-mode=scorecard][data-ranks] .s-entry .s-person>.s-icon {display:none}
   .s-panel[data-pair] .s-context {font-size:11px}
   .s-pick nav a:not([hidden]) {min-height:53px}
 }

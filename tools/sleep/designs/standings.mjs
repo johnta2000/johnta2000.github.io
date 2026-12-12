@@ -41,7 +41,7 @@ function readState() {
   const peer = active && !active.private && members.find(p=>p.id===params.get('vs') && p!==active && !p.private);
   const pick = !active || active.private ? '' : peer && params.get('pick')==='member' ? 'member' : params.get('pick')==='vs' ? 'vs' : '';
   return {
-    view:params.get('view') === 'scorecard' ? 'scorecard' : 'ladder',
+    view:params.get('view') === 'ladder' ? 'ladder' : 'scorecard',
     sort,
     metric:metricKeys.includes(params.get('metric')) ? params.get('metric') : sort,
     member:active?.id || '', vs:peer?.id || '', pick,
@@ -85,13 +85,11 @@ function compareLink(id) {
   return link({member:id,pick:'vs'},icon('compare')+'Compare','class="s-compare" data-compare');
 }
 function topbar() {
-  const views = ['ladder','scorecard'].map(view => link({view},icon(view) + (view==='ladder'?'Ladder':'Scorecard'),
-    `data-view="${view}"`,state.view===view)).join('');
   const theme = state.theme==='auto' ? 'System' : state.theme==='dark' ? 'Dark' : 'Light';
   return `<header class="s-top"><div>
-    <a class="s-logo" aria-label="Sleepington design gallery" href="./">${icon('moon')}<span>sleepington</span></a>
-    <nav aria-label="Standings layout">${views}</nav>
+    ${link({view:'scorecard',member:'',metric:state.sort},icon('moon')+'<span>sleepington</span>','class="s-logo" aria-label="Sleepington scorecard"')}
     <div class="s-actions">
+      ${state.member?'':compareLink('you')}
       <button data-appearance title="${theme} appearance · Change theme" aria-label="${theme} appearance · Change theme">${icon(state.theme==='dark'?'moon':state.theme)}</button>
       <button data-copy aria-label="Copy link">${icon('share')}<span>Copy link</span></button>
     </div>
@@ -110,9 +108,9 @@ function period() {
   const dates = week.dates.map((date,i) => link({night:date},
     `<span>${weekdays[i].slice(0,1)}</span><b>${Number(date.slice(-2))}</b>`,
     `data-day="${date}" aria-label="${week.dateLabel(i)}"`,night===date)).join('');
-  const back = link({member:'',metric:state.sort},icon('left'),'data-back aria-label="Back to standings"');
+  const back = link({member:'',metric:state.sort},icon('left')+(state.view==='scorecard'?'Scorecard':'Ladder'),'data-back');
   return `<div class="s-period">
-    <div class="s-group">${state.member ? back : ''}<h1>Friendos</h1><small>${icon('users')} 10 members</small>${state.member?'':compareLink('you')}</div>
+    <div class="s-group">${state.member ? back : ''}<h1>Friendos</h1><small>${icon('users')} 10 members</small></div>
     <nav class="s-week" aria-label="Browse weeks">${arrow(-1)}<b>${week.label}</b>${arrow(1)}</nav>
     <nav class="s-days" aria-label="Rank by date">${link({night:''},'Week','data-weekly',!night)}${dates}</nav>
   </div>`;
@@ -208,7 +206,7 @@ function scorecard(rows) {
   const header = `<div class="s-matrix-head">${toggle}${metricKeys.map(sortLink).join('')}</div>`;
   const lines = rows.map(({person,rank:position}) => {
     const place = state.ranks ? '<span class="s-place" aria-hidden="true"></span>' : `<span class="s-place">${position ?? '–'}</span>`;
-    const name = link({member:person.id,metric:sort,vs:'',pick:''},place+personLabel(person),`class="s-person" data-person="${person.id}" aria-label="View ${person.name}"`);
+    const name = link({member:person.id,metric:sort,vs:'',pick:''},place+personLabel(person)+icon('right'),`class="s-person" data-person="${person.id}" aria-label="View ${person.name}"`);
     const cells = person.private ? '<span class="s-hidden-value">Private</span>' : metricKeys.map(key => {
       const row = byMetric[key].get(person.id);
       const value = reading(key,row,night);
@@ -343,7 +341,7 @@ function chooseMember(person) {
       `<span class="s-person">${portrait(candidate)}<span class="s-name">${candidate.name}<small>${candidate.provider}</small></span></span><span>${value}</span>${icon('right')}`,
       `data-choice="${candidate.name}" data-${pick}="${candidate.id}"`,state[pick]===candidate.id);
   }).join('');
-  const close = link({pick:'',member:history.state?.pickFromList?'':state.member},icon('close'),'data-close-pick aria-label="Cancel selection"');
+  const close = link(exitDetail(),icon('close'),'data-close-pick aria-label="Cancel selection"');
   const date = night ? week.dateLabel(week.dates.indexOf(night)) : week.label;
   return `<div class="s-pick">
     <div class="s-profile"><h2 tabindex="-1">${heading}</h2>${close}</div>
@@ -362,7 +360,7 @@ function matchup(person,weekly) {
     return link({pick},personLabel(p)+icon('right'),`data-change="${pick}" aria-label="Change ${p.name}"`);
   });
   return `<div class="s-profile s-match"><h2 tabindex="-1">${metrics[metric].label}</h2>
-    ${link({vs:''},icon('close'),'data-clear-vs aria-label="End comparison"')}</div>
+    ${link(exitDetail(),icon('close'),'data-clear-vs aria-label="End comparison"')}</div>
     <div class="s-duo">${labels.join('')}</div>
     <div class="s-headline">${headline(person,night)}</div>
     ${trend(person,weekly)}
@@ -402,7 +400,7 @@ function render() {
     </div>
     <footer><span>Fictional group · ${week.label}, 2026</span>
       <span>Weekly averages · Workouts use totals</span>
-      <a href="?review=layouts">Earlier designs ${icon('right')}</a>
+      ${view==='ladder' ? link({view:'scorecard'},'Open Scorecard '+icon('right'),'data-view="scorecard"') : '<a href="?gallery=1">Earlier designs '+icon('right')+'</a>'}
     </footer>
   </section>`;
   if (member && phone.matches) {
@@ -487,41 +485,63 @@ function animateRanks(oldPositions) {
       {duration:270,easing:'cubic-bezier(.22,.7,.24,1)'});
   }
 }
-function navigate(target,source) {
+// A comparison started from the group returns there. From a profile, return to that person.
+function exitDetail() {
+  const board = {member:'',metric:state.sort};
+  if (state.pick && state.vs) return {pick:''};
+  if (history.state?.entry?.compare) return board;
+  if (state.pick) return {pick:''};
+  if (state.vs) return {vs:''};
+  return board;
+}
+function navigate(target,source,keyboard=false) {
   const before = state;
   const oldScroll = scrollY;
   const previous = new Map([...content.querySelectorAll('[data-row]')].map(row=>[row.dataset.row,row.getBoundingClientRect().top]));
   if (target) {
     if (target===location.search) return;
-    history.replaceState({...history.state,scroll:oldScroll},'');
-    const origin = before.member ? history.state?.origin : oldScroll;
-    const nextPick = new URLSearchParams(target).get('pick');
+    const params = new URLSearchParams(target);
+    const nextPick = params.get('pick');
     const term = nextPick && before.pick===nextPick ? history.state?.term : undefined;
-    const pickFromList = !!nextPick && (history.state?.pickFromList || (!before.member && phone.matches));
-    history.pushState({origin,term,pickFromList},'',target);
+    const entering = phone.matches && !before.member && params.has('member');
+    const entry = entering ? {
+      compare:!!nextPick, person:params.get('member'), cell:source?.dataset.cell,
+      scroll:oldScroll, top:source?.closest('[data-row]')?.getBoundingClientRect().top
+    } : before.member ? history.state?.entry : undefined;
+    history.replaceState({...history.state,entry,scroll:oldScroll},'');
+    history.pushState({entry,term},'',target);
   }
   state = readState();
   const opening = phone.matches && !before.member && state.member;
   const returning = phone.matches && before.member && !state.member;
   render();
   const changing = phone.matches && (before.pick!==state.pick || before.vs!==state.vs);
-  if (opening || changing) window.scrollTo(0,0);
-  else if (returning) window.scrollTo(0,history.state?.scroll ?? history.state?.origin ?? 0);
+  if (returning) window.scrollTo(0,history.state?.entry?.scroll ?? 0);
+  else if (opening || changing) window.scrollTo(0,history.state?.scroll ?? 0);
   else window.scrollTo(0,target ? oldScroll : history.state?.scroll ?? oldScroll);
-  if (state.pick && before.pick!==state.pick) {
+  if (returning) {
+    const entry = history.state?.entry;
+    const member = entry?.person || before.member;
+    const cell = entry ? entry.cell : before.metric;
+    const row = entry?.compare ? content.querySelector('.s-top .s-compare') :
+      (cell && content.querySelector(`[data-person="${member}"][data-cell="${cell}"]`)) ||
+      content.querySelector(`[data-person="${member}"]`);
+    if (row) {
+      row.focus({preventScroll:true});
+      const rect = row.getBoundingClientRect();
+      if (entry?.compare) window.scrollTo(0,0);
+      else if (Number.isFinite(entry?.top)) {
+        const top = Math.max(content.querySelector('.s-period').offsetHeight,Math.min(innerHeight-rect.height,entry.top));
+        window.scrollBy(0,rect.top-top);
+      } else row.scrollIntoView({block:'nearest'});
+    }
+  } else if (state.pick && before.pick!==state.pick) {
     content.querySelector('.s-pick h2').focus({preventScroll:true});
   } else if (before.pick && !state.pick && before.member===state.member) {
     content.querySelector('.s-panel [data-compare], .s-panel [data-change="'+before.pick+'"]')?.focus({preventScroll:true});
   } else if (opening || (phone.matches && before.member!==state.member && state.member)) {
     content.querySelector('.s-panel h2')?.focus({preventScroll:true});
-  } else if (returning && before.pick && !state.member) {
-    content.querySelector('.s-group .s-compare')?.focus({preventScroll:true});
-  } else if (returning) {
-    const row = content.querySelector(`[data-person="${before.member}"][data-cell="${before.metric}"]`)
-      || content.querySelector(`[data-person="${before.member}"]`);
-    row?.focus({preventScroll:true});
-    row?.scrollIntoView({block:'nearest'});
-  } else if (source) {
+  } else if (source && keyboard) {
     const marker = Object.keys(source.dataset).find(key=>!['key','link','row'].includes(key));
     const candidate = marker && [...content.querySelectorAll('a,button')].find(node=>node.dataset[marker]===source.dataset[marker] && node.dataset.cell===source.dataset.cell && node.getClientRects().length);
     candidate?.focus({preventScroll:true});
@@ -609,7 +629,7 @@ content.addEventListener('click',event=>{
   const link = event.target.closest('[data-link]');
   if (link) {
     event.preventDefault();
-    navigate(link.search,event.detail===0?link:null);
+    navigate(link.search,link,event.detail===0);
   } else if (event.target.closest('[data-copy]')) copyLink();
   else if (event.target.closest('[data-appearance]')) {
     const dark=document.documentElement.dataset.scheme==='dark';
@@ -622,7 +642,7 @@ document.addEventListener('keydown',event=>{
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key==='Escape' && state.member) {
     event.preventDefault();
-    navigate(url(state.pick ? {pick:'',member:history.state?.pickFromList?'':state.member} : state.vs ? {vs:''} : {member:'',metric:state.sort}));
+    navigate(url(exitDetail()));
     return;
   }
   if (event.target.matches('input')) return;
