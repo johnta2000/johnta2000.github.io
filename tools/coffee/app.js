@@ -11,6 +11,9 @@
   const pickers = new Map(filters.map(select => [select, SearchableSelect.enhance(select)]));
   const categories = [...document.querySelectorAll('.categories a')];
   const headers = [...document.querySelectorAll('[data-sort]')];
+  const markupUnits = [...document.querySelectorAll('[data-unit]')];
+  const sortKeys = new Set([...headers.map(a => a.dataset.sort), ...markupUnits.map(a => a.dataset.unit)]);
+  $('#reset').href = location.pathname;
   const collator = new Intl.Collator('en', {sensitivity:'base', numeric:true});
   const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/(\d)\s*(oz|lb)\b/g, '$1$2');
@@ -44,7 +47,7 @@
       q: p.get('q') || '',
       matched: p.get('matched') === '1',
       compared: p.get('compared') === '1' || p.get('matched') === '1',
-      sort: headers.some(a => a.dataset.sort === p.get('sort')) ? p.get('sort') : 'name',
+      sort: sortKeys.has(p.get('sort')) ? p.get('sort') : 'name',
       dir: p.get('dir') === 'desc' ? 'desc' : 'asc',
       item: p.get('item') || ''
     };
@@ -73,7 +76,7 @@
     order = sort + dir;
     const sign = dir === 'desc' ? -1 : 1;
     rows.sort((a,b) => {
-      const av = a.dataset[sort], bv = b.dataset[sort];
+      const av = a.dataset[sort] ?? '', bv = b.dataset[sort] ?? '';
       if (sort === 'name' || sort === 'cafe') {
         const cmp = collator.compare(av,bv);
         if (cmp) return cmp * sign;
@@ -81,6 +84,10 @@
         // A missing price always sorts after verified prices, in either direction.
         if ((av === '') !== (bv === '')) return av ? -1 : 1;
         if (av !== bv) return (Number(av) - Number(bv)) * sign;
+        if (sort === 'diff' && a.dataset.markup && b.dataset.markup) {
+          const byPercent = Number(a.dataset.markup) - Number(b.dataset.markup);
+          if (byPercent) return byPercent * sign;
+        }
       }
       return collator.compare(a.dataset.name,b.dataset.name) || collator.compare(a.dataset.cafe,b.dataset.cafe);
     });
@@ -143,7 +150,15 @@
     $('#clear-search').hidden = !s.q;
     compared.checked = s.compared;
     matched.checked = s.matched;
-    $('.compare-options').hidden = !s.compared;
+    const sortingMarkup = markupUnits.some(a => a.dataset.unit === s.sort);
+    $('.compare-options').hidden = !s.compared && !sortingMarkup;
+    $('.compare-options label').hidden = !s.compared;
+    for (const a of markupUnits) {
+      const active = a.dataset.unit === s.sort;
+      if (active) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+      a.href = url({...s, item:'', sort:a.dataset.unit, dir:active && s.dir === 'desc' ? 'asc' : 'desc'});
+    }
     document.body.classList.toggle('show-sources',s.sources);
     $('#source-notes').hidden = !s.sources;
     sources.href = url({...s,sources:!s.sources});
@@ -200,10 +215,16 @@
       a.href = url({...s,item:'',kind:a.dataset.kind});
     }
     for (const a of headers) {
-      const active = s.sort === a.dataset.sort;
+      const markup = a.dataset.sort === 'markup';
+      const active = markup ? sortingMarkup : s.sort === a.dataset.sort;
+      const sort = active ? s.sort : a.dataset.sort;
+      if (markup) {
+        a.setAttribute('aria-label', sort === 'diff' ? 'DoorDash markup in dollars' : 'DoorDash markup as a percentage');
+      }
       a.closest('th').setAttribute('aria-sort',active ? s.dir === 'asc' ? 'ascending' : 'descending' : 'none');
       a.querySelector('.sorting use').setAttribute('href',active ? '#asc' : '#sort');
-      a.href = url({...s,item:'',sort:a.dataset.sort,dir:active && s.dir === 'asc' ? 'desc' : 'asc'});
+      const descending = active ? s.dir === 'asc' : markup;
+      a.href = url({...s,item:'',sort,dir:descending ? 'desc' : 'asc'});
     }
   }
 
@@ -235,7 +256,7 @@
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const row = event.target.closest('tr[data-item]');
     const link = event.target.closest('a') || row?.querySelector('.item-link');
-    if (!link?.matches('.item-link, #sources-toggle, [data-sort], .categories a, #reset, [data-reset]')) return;
+    if (!link?.matches('.item-link, #sources-toggle, [data-sort], [data-unit], .categories a, #reset, [data-reset]')) return;
     if (row && !window.getSelection().isCollapsed && !event.target.closest('a')) return;
     event.preventDefault();
     editingSearch = false;

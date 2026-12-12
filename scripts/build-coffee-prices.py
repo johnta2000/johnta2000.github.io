@@ -104,17 +104,26 @@ def row(key):
         size = f'{len(sizes)} sizes'
     count = f'<span class="more">+{len(sizes)-1}</span>' if len(sizes) > 1 and (dd_size or shop_size) else ''
     delta = None
+    markup_attr = ''
     diff = "—"
     if shop and shop['sizeMatched']:
         assert shop['sourceId'] != 'philz-storefront'
         assert dd_size and dd_size == shop_size and channel == 'online', key
         delta = round(dd_price - shop_price, 2)
         sign = '+' if delta > 0 else '−' if delta < 0 else ''
-        diff = f'<span class="delta">{sign}{money(abs(delta))}</span>'
+        amount = sign + money(abs(delta))
+        diff = f'<span class="amount">{amount}</span>'
+        if shop_price > 0:
+            # Sort by the full percentage, rounding only the visible label.
+            markup = 100 * delta / shop_price
+            markup_attr = f' data-markup="{markup}"'
+            percent = f'{sign}{abs(markup):.1f}%'
+            diff = (f'<span class="markup" title="DoorDash pickup vs. direct for {escape(dd_size)}">'
+                    f'{diff} <span class="delta">{percent}</span></span>')
     return (
         f'<tr data-cafe="{cafe}" data-kind="{main["kind"]}" data-source="{channel}" '
         f'data-name="{escape(name)}" data-category="{escape(main["category"])}" data-item="{slug}" '
-        f'data-dd="{attr(dd_price)}" data-direct="{attr(shop_price)}" data-diff="{attr(delta)}">'
+        f'data-dd="{attr(dd_price)}" data-direct="{attr(shop_price)}" data-diff="{attr(delta)}"{markup_attr}>'
         f'<th scope="row"><a class="item-link" href="?item={slug}" aria-expanded="false">{escape(display_name(name))}</a></th>'
         f'<td class="cafe-col"><span class="cafe"><svg aria-hidden="true"><use href="#mark-{cafe}"/></svg>{escape(cafes[cafe])}</span></td>'
         f'<td class="size-col">{escape(size) or "—"}{count}</td>'
