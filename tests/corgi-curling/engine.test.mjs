@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, defaultAim, emergencyToot, flicksInRound, launchSpot, newMatch, nextRound, pepperAim, restoreMatch, throwDog, tick, totals, turn, validMatch } from '../../games/corgi-curling/engine.mjs';
+import {
+  COURSES, HEIGHT, RADIUS, WIDTH, beginMatch, completedRounds, defaultAim, emergencyToot, flicksInHeat,
+  flicksInRound, heatIndex, heatScore, launchSpot, newMatch, nextRound, pepperAim, restoreMatch,
+  roundResults, throwDog, tick, totals, turn, validMatch,
+} from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
 test('the last landing holds for one second and a restored hold scores once', () => {
@@ -48,16 +52,78 @@ test('practice saves without a score and clears the rink and toots before round 
     assert.equal(nextRound(g), false);
     const restored = restoreMatch(JSON.parse(JSON.stringify(g)));
     assert.ok(beginMatch(restored));
-    assert.equal(flicksInRound(restored), players * 5);
+    assert.equal(flicksInRound(restored), players === 4 ? 16 : players * 5);
     assert.deepEqual(restored.dogs, []);
     assert.deepEqual(restored.toots, Array(players).fill(true));
     assert.equal(stageFor(restored).id, HOUSE_MIX[0]);
     assert.equal(turn(restored), 0);
   }
 });
-test('group matches rotate the opener, score each player, and keep a launch lane through the last throw', () => {
+test('six heats rotate openers, clear automatically and restore at the last landing without double scoring', () => {
+  for (const [mode, players, limits] of [['trio', 3, [9, 6]], ['quartet', 4, [8, 8]]]) {
+    let game = newMatch('heat-save', mode, HOUSE_MIX);
+    const expected = Array(players).fill(0);
+    for (let round = 0; round < 3; round++) {
+      for (let heat = 0; heat < 2; heat++) {
+        const index = round * 2 + heat;
+        assert.equal(stageFor(game).id, HOUSE_MIX[round]);
+        assert.equal(game.dogs.length, 0);
+        assert.equal(heatIndex(game), heat);
+        assert.equal(completedRounds(game), round);
+        assert.equal(flicksInHeat(game), limits[heat]);
+        for (let i = 0; i < limits[heat]; i++) {
+          assert.equal(turn(game), (index + i) % players);
+          assert.ok(throwDog(game, (i - 3) * .08, .6));
+          if (!index && !i) assert.ok(emergencyToot(game));
+          if (i + 1 < limits[heat]) settle(game);
+        }
+        while (!game.landingSteps) tick(game);
+        const score = heatScore(game);
+        if (score.winner !== null) expected[score.winner]++;
+        game = restoreMatch(JSON.parse(JSON.stringify(game)));
+        assert.equal(game.ends.length, index);
+        assert.ok(!throwDog(game, 0, .5));
+        settle(game);
+        assert.equal(game.ends.length, index + 1);
+        assert.deepEqual(game.ends.at(-1), score);
+        assert.deepEqual(totals(game), expected);
+        assert.equal(game.toots[0], false);
+        assert.equal(game.phase, heat === 0 ? 'aim' : 'scored');
+        assert.equal(game.dogs.length, heat === 0 ? 0 : limits[heat]);
+        assert.equal(completedRounds(game), round + heat);
+        assert.equal(roundResults(game, round).length, heat + 1);
+        if (!heat) assert.equal(nextRound(game), false);
+        game = restoreMatch(JSON.parse(JSON.stringify(game)));
+        assert.ok(game);
+      }
+      assert.equal(nextRound(game), round < 2);
+    }
+    assert.equal(validMatch({ ...game, ends: game.ends.slice(1) }), false);
+    assert.equal(validMatch({ ...game, phase: 'aim', dogs: [] }), false);
+  }
+});
+test('a tied heat gives no point and early scorecards exclude later heats', () => {
+  const game = newMatch('heat-tie', 'trio');
+  const target = stageFor(game).target;
+  for (let i = 0; i < 9; i++) {
+    throwDog(game, 0, .5);
+    if (i < 8) settle(game);
+  }
+  while (!game.landingSteps) tick(game);
+  for (const [i, dog] of game.dogs.entries()) {
+    dog.x = target.x - 20 - i * 40; dog.y = target.y;
+  }
+  game.dogs[1].x = target.x + 20;
+  settle(game);
+  assert.equal(game.ends[0].winner, null);
+  assert.deepEqual(totals(game), [0, 0, 0]);
+  game.ends.push({ winner: 1, distances: [20, 10, 40] }, { winner: 2, distances: [10, 20, 5] });
+  assert.deepEqual(totals(game, 1), [0, 1, 0]);
+  assert.deepEqual(totals(game), [0, 1, 1]);
+});
+test('existing group matches keep their five-flick boards, turn order and scores', () => {
   for (const [mode, players] of [['trio', 3], ['quartet', 4]]) {
-    const g = newMatch('group-test', mode, HOUSE_MIX);
+    const g = { ...newMatch('group-test', mode, HOUSE_MIX), version: 4 };
     const crowd = structuredClone(g);
     for (let i = 0; i < players * 5; i++) {
       const spot = launchSpot(crowd);

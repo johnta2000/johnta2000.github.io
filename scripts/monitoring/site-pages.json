@@ -37,10 +37,10 @@
     "title": "Blanket Fort Architects · Pepsi, Pepper & Pee"
   },
   {
+    "app": "corgi-curling",
     "path": "/games/corgi-curling/",
     "file": "games/corgi-curling/index.html",
-    "analytics": false,
-    "title": "Corgi Curling · Pepsi & Pepper"
+    "analyticsVersion": "20261211-1"
   },
   {
     "path": "/games/corgi-days/",

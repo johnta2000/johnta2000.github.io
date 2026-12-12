@@ -64,6 +64,30 @@ test('interaction capture ignores labels, values, and dynamic links', () => {
   assert.equal(captures[0][0], 'ui_interaction');
   assert.doesNotMatch(JSON.stringify(captures), /PRIVATE|SECRET/);
 });
+test('Corgi Curling accepts bounded game stats and strips matches, names and throw coordinates', () => {
+  const { config, context, captures } = setup('www.john-ta.com', 'corgi-curling');
+  const event = 'curling_flick_landed';
+  const stats = {
+    mode: 'quartet', player_count: 4, stage_id: 'ice-floes', difficulty: 'hard', heat_number: 2,
+    round_number: 3, heat_flicks: 8, flick_number: 7, player_number: 1, distance_tiles: 0.65,
+    bumped: true, used_toot: false, practice: false,
+  };
+  context.window.SiteAnalytics.capture(event, {
+    ...stats, id: 'PRIVATE', match: 'SECRET', name: 'PRIVATE', dogs: [{ x: 123 }], x: 23, y: 10,
+    $current_url: 'https://www.john-ta.com/games/corgi-curling/?view=play&match=SECRET',
+  });
+  const clean = config.before_send({ event, properties: captures[0][1] }).properties;
+  assert.deepEqual({ ...clean }, {
+    ...stats, app: 'corgi-curling', tracking_version: '20261211-1',
+    $current_url: 'https://www.john-ta.com/games/corgi-curling/',
+  });
+  const bad = config.before_send({ event, properties: {
+    mode: 'SECRET', stage_id: 'PRIVATE', player_count: 9, heat_number: 3, distance_tiles: -1, used_toot: 1,
+  } });
+  assert.deepEqual(Object.keys(bad.properties).sort(), ['app', 'tracking_version']);
+  assert.equal(config.before_send({ event: 'curling_unknown' }), null);
+  assert.equal(setup().config.before_send({ event, properties: stats }), null);
+});
 test('all published HTML pages declare their analytics policy and page identity', () => {
   const manifest = JSON.parse(fs.readFileSync('scripts/monitoring/site-pages.json'));
   const tracked = require('node:child_process').execFileSync('git', ['ls-files', '*.html'], {encoding:'utf8'}).trim().split('\n');

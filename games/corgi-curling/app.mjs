@@ -1,14 +1,20 @@
-import { COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, defaultAim, emergencyToot, flicksInRound, nextRound, pepperAim, playerCount, restoreMatch, throwDog, tick, totals, turn, validMode } from './engine.mjs?v=11';
+import {
+  COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, completedRounds, defaultAim, emergencyToot,
+  flicksInHeat, heatIndex, heatPlan, heatScore, nextRound, pepperAim, playerCount, restoreMatch,
+  roundResults, throwDog, tick, totals, turn, validMode,
+} from './engine.mjs?v=14';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=11';
-import { createRink } from './rink.mjs?v=11';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=14';
+import { createRink } from './rink.mjs?v=14';
 import { portrait } from './plush.mjs?v=11';
 import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=11';
+import * as matches from './matches.mjs?v=14';
+import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=14';
 import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
+const standardRules = $('match-rules').textContent;
 const views = ['home', 'stages', 'play', 'practice-complete', 'rules', 'recap', 'missing'];
 const base = new URL('./', location.href);
 let view = '', record, setup, aim, drag, puff, recapRound, finalScore, handle = 0;
@@ -25,7 +31,7 @@ function setupUrl(mode, stages, slot = 0, difficulty) { return url('stages', set
 function activeMatchLink(entry) {
   if (entry.game.practice) return matchUrl('practice', entry);
   if (entry.game.phase !== 'scored') return matchUrl('play', entry);
-  if (entry.game.ends.length === ROUNDS) return matchUrl('result', entry);
+  if (completedRounds(entry.game) === ROUNDS) return matchUrl('result', entry);
   return matchUrl('round', entry, { round: entry.game.round + 1 });
 }
 function warning(entry = matches.unsaved()) {
@@ -82,6 +88,9 @@ function route(focus = false) {
   $('help-link').hidden = requested === 'rules';
   if (requested === 'rules') {
     show('rules');
+    $('match-rules').textContent = record?.game.version === 4 && playerCount(record.game.mode) > 2
+      ? 'This saved match uses the original rules. Everyone gets five flicks before the round scores and the rink clears.'
+      : standardRules;
     const from = ['play', 'practice', 'round', 'result'].includes(q.get('from')) ? q.get('from') : 'play';
     $('rules-return').href = record ? matchUrl(from, record, from === 'round' ? { round: q.get('round') } : {}) : url();
     $('rules-return').textContent = record ? 'Back to match' : 'Back to the kitchen';
@@ -101,7 +110,7 @@ function route(focus = false) {
     $('resume').hidden = !last;
     if (last) {
       $('resume').href = activeMatchLink(last);
-      $('resume').textContent = last.game.practice ? 'Resume practice' : last.game.ends.length === ROUNDS ? 'View last match' : 'Resume match';
+      $('resume').textContent = last.game.practice ? 'Resume practice' : completedRounds(last.game) === ROUNDS ? 'View last match' : 'Resume match';
     }
   } else if (requested === 'stages') {
     setup = readSetup(q);
@@ -131,9 +140,9 @@ function route(focus = false) {
         $('help-link').href = matchUrl('rules', record, { from: 'practice' });
       }
       show('play'); updateTurn(); draw(); schedule();
-    } else if (requested === 'round' && Number.isInteger(round) && round >= 1 && round <= g.ends.length) {
+    } else if (requested === 'round' && Number.isInteger(round) && round >= 1 && round <= completedRounds(g)) {
       show('recap'); recapRound = round; finalScore = false; renderRecap();
-    } else if (requested === 'result' && g.ends.length === ROUNDS) {
+    } else if (requested === 'result' && completedRounds(g) === ROUNDS) {
       show('recap'); recapRound = ROUNDS; finalScore = true; renderRecap();
     } else {
       unavailable('This scorecard isn’t ready yet. Resume your match from the kitchen to keep playing.');
@@ -155,7 +164,12 @@ function meter() {
 function updateTurn() {
   const g = record.game, side = turn(g), name = NAMES[side], computer = isCPU();
   const players = playerCount(g.mode);
+  const heat = heatIndex(g);
+  const heatCount = heatPlan(g).length;
+  const totalFlicks = flicksInHeat(g);
+  const result = heatCount > 1 && g.landingSteps && g.dogs.length === totalFlicks ? heatScore(g) : null;
   const points = totals(g);
+  if (result && result.winner !== null) points[result.winner]++;
   const play = $('play');
   play.classList.toggle('group-play', players > 2);
   play.classList.toggle('practice-play', Boolean(g.practice));
@@ -164,7 +178,7 @@ function updateTurn() {
   for (const [i, name] of NAMES.entries()) {
     const team = $('team-' + i);
     team.hidden = i >= players;
-    team.classList.toggle('active-team', g.phase !== 'scored' && side === i);
+    team.classList.toggle('active-team', result ? result.winner === i : g.phase !== 'scored' && side === i);
     team.setAttribute('role', 'group');
     team.setAttribute('aria-label', name + (g.practice || i >= players ? '' : ', ' + points[i] + ' points'));
     $('score-' + i).textContent = points[i] ?? 0;
@@ -174,11 +188,12 @@ function updateTurn() {
   $('stage-label').textContent = stageFor(g).name;
   $('round-label').textContent = g.practice ? 'Practice' : 'Round ' + (g.round + 1) + ' / ' + ROUNDS;
   if (g.difficulty === 'hard') $('round-label').textContent += ' · Hard';
+  $('heat-label').hidden = heatCount === 1;
+  $('heat-label').textContent = ' · Heat ' + (heat + 1) + ' / ' + heatCount;
   $('skip-practice').hidden = !g.practice || g.phase === 'scored';
   const which = g.phase === 'aim' ? g.dogs.length + 1 : g.dogs.length;
-  const totalFlicks = flicksInRound(g);
   $('throw-label').textContent = 'Flick ' + which + ' / ' + totalFlicks;
-  const k = [g.id, g.round, g.dogs.length, g.phase].join('-');
+  const k = [g.id, g.round, heat, g.dogs.length, g.phase].join('-');
   if (k !== lastAimKey) {
     aim = g.aim ? { ...g.aim } : defaultAim(g);
     if (!g.aim && g.difficulty === 'hard' && !computer) aim.angle = 0;
@@ -198,6 +213,14 @@ function updateTurn() {
       name + '’s flick ' + Math.ceil(which / players) + ' of ' + (totalFlicks / players);
     const handoff = g.mode !== 'solo' && g.dogs.length ? 'Pass to Player ' + (side + 1) + '. ' : '';
     $('turn-hint').textContent = computer ? 'He’s eyeing the sunny spot.' : handoff + 'Swipe toward the sunbeam. Longer goes farther.';
+    if (heat > 0 && !g.dogs.length) {
+      const winner = g.ends.at(-1).winner;
+      const previous = winner === null ? 'Heat 1 tied.' : NAMES[winner] + ' won Heat 1.';
+      $('turn-hint').textContent = previous + ' Pass to Player ' + (side + 1) + '.';
+    }
+  } else if (result) {
+    $('turn-label').textContent = result.winner === null ? 'Heat tied!' : NAMES[result.winner] + ' scores a point!';
+    $('turn-hint').textContent = heat + 1 < heatCount ? 'Clearing the rink for Heat 2.' : 'Round complete.';
   } else if (g.landingSteps) {
     $('turn-label').textContent = name + ' landed!';
     $('turn-hint').textContent = which === totalFlicks ? 'Last flick of the round.' : 'Next up: ' + NAMES[(side + 1) % players] + '.';
@@ -207,7 +230,8 @@ function updateTurn() {
     if (!computer && g.toots[side] && tootButton.disabled) $('turn-hint').textContent = 'Waiting for the other corgis to settle.';
   } else {
     $('turn-label').textContent = g.practice ? 'Practice complete' : 'Round complete';
-    $('turn-hint').textContent = g.practice ? 'Round 1 starts fresh, including your emergency toot.' : 'All ' + g.dogs.length + ' corgis have landed.';
+    $('turn-hint').textContent = g.practice ? 'Round 1 starts fresh, including your emergency toot.' :
+      heatCount > 1 ? 'Both heats are complete.' : 'All ' + g.dogs.length + ' corgis have landed.';
     roundButton.textContent = g.practice ? 'Start round 1' : 'Round score';
   }
 }
@@ -226,6 +250,7 @@ function launch(angle, power) {
 function toot() {
   if (record.conflict || !emergencyToot(record.game)) return;
   const dog = record.game.dogs.at(-1);
+  trackPlay('curling_toot_used', record.game, { player_number: dog.team + 1, flick_number: record.game.dogs.length });
   puff = { x: dog.x, y: dog.y, until: performance.now() + 950 };
   playSound('toot'); save(); updateTurn(); draw(); schedule();
 }
@@ -239,6 +264,8 @@ function frame(now) {
   }
   if (g.phase === 'sliding') {
     const alreadyLanded = Boolean(g.landingSteps);
+    const pieces = g.dogs;
+    const ends = g.ends.length;
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, .075) : 0;
     debt += dt;
     while (debt >= STEP && g.phase === 'sliding') {
@@ -248,12 +275,13 @@ function frame(now) {
     }
     if (g.phase !== 'sliding') {
       save(); updateTurn(); draw();
+      if (g.ends.length > ends) trackScore(g, pieces);
       if (g.phase === 'scored') {
-        if (g.practice) { setMusicActive(false); return; }
+        if (g.practice) { trackPlay('curling_practice_completed', g); setMusicActive(false); return; }
         playSound('win'); go(matchUrl('round', record, { round: g.round + 1 })); return;
       }
     } else if (g.landingSteps) {
-      if (!alreadyLanded) { save(); updateTurn(); }
+      if (!alreadyLanded) { save(); updateTurn(); trackLanding(g); }
     } else {
       const tootDisabled = !canToot(g);
       if (!isCPU() && $('toot-action').disabled !== tootDisabled) updateTurn();
@@ -292,16 +320,34 @@ function resultTable(headings, rows) {
   }
   $('result-stats').replaceChildren(table);
 }
+function heatDistances(end) {
+  const rounded = end.distances.map(d => (d / TILE).toFixed(2));
+  const closeFinish = end.winner !== null && rounded.some((tiles, side) =>
+    side !== end.winner && tiles === rounded[end.winner]);
+  return end.distances.map((distance, side) => {
+    const tiles = closeFinish ? (distance / TILE).toFixed(3) : rounded[side];
+    if (side !== end.winner) return tiles;
+    const cell = document.createElement('strong');
+    cell.className = 'heat-winner';
+    cell.textContent = '★ ' + tiles;
+    cell.setAttribute('aria-label', tiles + ' tiles, one point');
+    return cell;
+  });
+}
 function renderRecap() {
   const g = record.game;
   const points = totals(g, recapRound);
-  const end = g.ends[recapRound - 1];
-  const top = Math.max(...points);
-  const closest = Math.min(...end.distances);
-  const leaders = finalScore ? points.flatMap((score, side) => score === top ? [side] : []) :
-    end.winner === null ? end.distances.flatMap((distance, side) => distance - closest < .25 ? [side] : []) : [end.winner];
-  const winner = finalScore ? (leaders.length === 1 ? leaders[0] : null) : end.winner;
   const names = NAMES.slice(0, points.length);
+  const heats = roundResults(g, recapRound - 1);
+  const roundPoints = results => names.map((_, side) => results.filter(end => end.winner === side).length);
+  const scores = finalScore ? points : roundPoints(heats);
+  const top = Math.max(...scores);
+  let leaders = scores.flatMap((score, side) => score === top ? [side] : []);
+  if (!finalScore && !top && heats.length === 1) {
+    const closest = Math.min(...heats[0].distances);
+    leaders = heats[0].distances.flatMap((distance, side) => distance - closest < .25 ? [side] : []);
+  }
+  const winner = leaders.length === 1 ? leaders[0] : null;
   $('recap').classList.toggle('group-result', names.length > 2);
   const art = $('result-art'); art.replaceChildren();
   for (const side of leaders) {
@@ -309,44 +355,62 @@ function renderRecap() {
     portrait(canvas, COATS[side], true); art.append(canvas);
   }
   $('result-kicker').textContent = finalScore ? 'Final score' : 'Round ' + recapRound + ' · ' + stageFor(g, recapRound - 1).name;
-  $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + (finalScore ? ' wins the match!' : ' takes the point!');
-  $('result-detail').textContent = finalScore ? (winner === null ? 'The tied corgis share the sunny spot.' : 'The top score takes the sunny spot.') :
-    winner === null ? 'The closest corgis tied. This round scores zero.' : 'The closest loaf gets the sunny spot.';
+  if (finalScore) {
+    $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + ' wins the match!';
+    $('result-detail').textContent = winner === null ? 'The tied corgis share the sunny spot.' : 'The top score takes the sunny spot.';
+  } else if (heats.length > 1) {
+    let title = 'Both heats tied!';
+    if (winner !== null) title = NAMES[winner] + (top === 2 ? ' wins both heats!' : ' wins the round!');
+    else if (top) title = leaders.map(side => NAMES[side]).join(' and ') + ' split the round!';
+    $('result-heading').textContent = title;
+    $('result-detail').textContent = 'Distances in tiles from the center. Each ★ earns one point.';
+  } else {
+    $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + ' takes the point!';
+    $('result-detail').textContent = winner === null ? 'The closest corgis tied. This round scores zero.' : 'The closest loaf gets the sunny spot.';
+  }
   const choices = $('result-actions'); choices.replaceChildren();
   if (finalScore) {
-    const rows = g.ends.map((e, i) => [link('Round ' + (i + 1), matchUrl('round', record, { round: i + 1 }), ''), stageFor(g, i).name, ...names.map((_, side) => Number(e.winner === side))]);
+    const rows = Array.from({ length: ROUNDS }, (_, i) => [
+      link('Round ' + (i + 1), matchUrl('round', record, { round: i + 1 }), ''),
+      stageFor(g, i).name, ...roundPoints(roundResults(g, i)),
+    ]);
     rows.push(['Total', '', ...points]); resultTable(['Round', 'Stage', ...names], rows);
     const lineup = g.stages ?? CLASSIC_LINEUP;
-    choices.append(action('Play a rematch', () => start(g.mode, lineup, false, g.difficulty)));
+    choices.append(action('Play a rematch', () => start(g.mode, lineup, false, g.difficulty, 'rematch')));
     choices.append(link('Choose new stages', setupUrl(g.mode, lineup, 0, g.difficulty), 'button secondary'));
   } else {
-    resultTable(['', ...names], [
-      ['Closest to center', ...end.distances.map(d => (d / TILE).toFixed(2) + ' tiles')],
-      ['Match points', ...points],
-    ]);
+    const rows = heats.length > 1
+      ? heats.map((end, i) => ['Heat ' + (i + 1), ...heatDistances(end)])
+      : [['Closest to center', ...heats[0].distances.map(d => (d / TILE).toFixed(2) + ' tiles')]];
+    rows.push(['Match points', ...points]);
+    resultTable(['', ...names], rows);
     if (recapRound === ROUNDS) choices.append(link('Final score', matchUrl('result'), 'button primary'));
     else if (g.round + 1 === recapRound && g.phase === 'scored') choices.append(action('Play round ' + (recapRound + 1), () => {
       if (record.conflict) return;
       if (nextRound(g)) { save(); go(matchUrl('play')); }
     }));
-    else choices.append(link(g.ends.length === ROUNDS ? 'Final score' : 'Resume match', activeMatchLink(record), 'button primary'));
+    else choices.append(link(completedRounds(g) === ROUNDS ? 'Final score' : 'Resume match', activeMatchLink(record), 'button primary'));
   }
   choices.append(link('Back to the kitchen', url(), 'text-link'));
 }
 
-function start(mode, stages, practice = false, difficulty = 'normal') {
+function start(mode, stages, practice, difficulty, source = 'setup') {
   wake();
   rememberSlide();
   const entry = matches.create(mode, null, stages, practice, difficulty);
+  trackPlay(practice ? 'curling_practice_started' : 'curling_match_started', entry.game, { start_type: source });
   go(activeMatchLink(entry), false);
 }
 $('restart-match').addEventListener('click', () => {
   if (!record) return;
   const game = record.game;
-  start(game.mode, game.stages ?? CLASSIC_LINEUP, Boolean(game.practice), game.difficulty);
+  trackPlay('curling_restart', game, { flick_number: game.dogs.length });
+  start(game.mode, game.stages ?? CLASSIC_LINEUP, Boolean(game.practice), game.difficulty, 'restart');
 });
 function startScoredRounds() {
+  const finished = record.game.phase === 'scored';
   if (record.conflict || !beginMatch(record.game)) return;
+  trackPlay('curling_match_started', record.game, { start_type: finished ? 'practice_complete' : 'practice_skipped' });
   wake(); save(); go(matchUrl('play'));
 }
 function playerCanAim() { return view === 'play' && record?.game.phase === 'aim' && !record.conflict && !isCPU(); }

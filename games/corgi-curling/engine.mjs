@@ -14,7 +14,7 @@ export const validMode = mode => mode === 'solo' || LOCAL_MODES.includes(mode);
 export const pieceRadius = mode => ({ trio: 18, quartet: 17 })[mode] ?? RADIUS;
 export const FLICKS_PER_PLAYER = 5;
 export const COURSES = CLASSIC_LINEUP.map(stageById);
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 const BUMPER_AIM_OFFSETS = Array.from({ length: 15 }, (_, index) => (index - 7) * .12);
 const launchSpots = [210, 152, 268, 94, 326].map(y => ({ x: 79, y }));
 // A resting dog can block at most one of these widely spaced spare spots.
@@ -47,11 +47,41 @@ export function beginMatch(game) {
   return true;
 }
 
-export function flicksInRound(game) {
-  return playerCount(game.mode) * (game.practice ? 1 : game.version === 1 ? 2 : FLICKS_PER_PLAYER);
+// A saved end is one scored heat. Pre-heat matches keep their original turn order and scorecards.
+export function heatPlan({ mode, practice, version = SAVE_VERSION }) {
+  if (practice) return [1];
+  if (version === 1) return [2];
+  if (version >= 5 && mode === 'trio') return [3, 2];
+  if (version >= 5 && mode === 'quartet') return [2, 2];
+  return [FLICKS_PER_PLAYER];
 }
 
-const sideAt = (game, shot) => (game.round + shot) % playerCount(game.mode);
+export function heatIndex(game) {
+  if (game.phase === 'scored') return heatPlan(game).length - 1;
+  return game.ends.length - game.round * heatPlan(game).length;
+}
+
+export function completedRounds(game) {
+  return Math.floor(game.ends.length / heatPlan(game).length);
+}
+
+export function roundResults(game, round) {
+  const count = heatPlan(game).length;
+  return game.ends.slice(round * count, (round + 1) * count);
+}
+
+export function flicksInRound(game) {
+  return playerCount(game.mode) * heatPlan(game).reduce((sum, flicks) => sum + flicks, 0);
+}
+
+export function flicksInHeat(game) {
+  return playerCount(game.mode) * heatPlan(game)[heatIndex(game)];
+}
+
+function sideAt(game, shot) {
+  const opener = game.round * heatPlan(game).length + heatIndex(game);
+  return (opener + shot) % playerCount(game.mode);
+}
 export function turn(game) {
   if (game.phase === 'sliding') return game.dogs.at(-1).team;
   return sideAt(game, game.dogs.length);
@@ -71,7 +101,7 @@ export function defaultAim(game) {
 }
 
 export function throwDog(game, angle, power) {
-  if (game.phase !== 'aim' || game.dogs.length >= flicksInRound(game) || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
+  if (game.phase !== 'aim' || game.dogs.length >= flicksInHeat(game) || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
   const team = turn(game);
   const speed = 100 + clamp(power, 0, 1) * 470;
   angle = clamp(angle, -1.38, 1.38);
@@ -97,6 +127,7 @@ export function emergencyToot(game) {
   const kick = clamp(Math.sqrt(2 * TILE_DRAG * distance) * 0.61, 45, 220);
   dog.vx = dog.vx * 0.54 + dx / Math.max(1, distance) * kick;
   dog.vy = dog.vy * 0.54 + dy / Math.max(1, distance) * kick;
+  dog.tooted = true;
   game.toots[dog.team] = false;
   return true;
 }
@@ -143,16 +174,25 @@ function nearest(game) {
   return distances;
 }
 
+export function heatScore(game) {
+  const distances = nearest(game);
+  const best = Math.min(...distances);
+  const closest = distances.map((d, side) => d - best < .25 ? side : -1).filter(side => side >= 0);
+  return { winner: closest.length === 1 ? closest[0] : null, distances };
+}
+
 function finishThrow(game) {
-  if (game.dogs.length < flicksInRound(game)) {
+  if (game.dogs.length < flicksInHeat(game)) {
     game.phase = 'aim';
     return;
   }
   if (!game.practice) {
-    const distances = nearest(game);
-    const best = Math.min(...distances);
-    const closest = distances.map((d, side) => d - best < .25 ? side : -1).filter(side => side >= 0);
-    game.ends.push({ winner: closest.length === 1 ? closest[0] : null, distances });
+    game.ends.push(heatScore(game));
+    if (completedRounds(game) === game.round) {
+      game.dogs = [];
+      game.phase = 'aim';
+      return;
+    }
   }
   game.phase = 'scored';
 }
@@ -192,7 +232,12 @@ export function tick(game) {
     }
   }
   for (let i = 0; i < game.dogs.length; i++) {
-    for (let j = i + 1; j < game.dogs.length; j++) if (bump(game.dogs[i], game.dogs[j], radius * 2)) sound = 'bump';
+    for (let j = i + 1; j < game.dogs.length; j++) {
+      if (bump(game.dogs[i], game.dogs[j], radius * 2)) {
+        sound = 'bump';
+        game.dogs.at(-1).bumped = true;
+      }
+    }
   }
   if (game.dogs.every(dog => !dog.vx && !dog.vy)) game.landingSteps = LANDING_STEPS;
   return sound;
@@ -207,9 +252,9 @@ export function nextRound(game) {
   return true;
 }
 
-export function totals(game, count = game.ends.length) {
+export function totals(game, count = ROUNDS) {
   const points = Array(playerCount(game.mode)).fill(0);
-  for (const end of game.ends.slice(0, count)) if (end.winner !== null) points[end.winner]++;
+  for (const end of game.ends.slice(0, count * heatPlan(game).length)) if (end.winner !== null) points[end.winner]++;
   return points;
 }
 
@@ -234,7 +279,7 @@ export function pepperAim(game, random = Math.random) {
 }
 
 export function validMatch(game) {
-  if (!game || ![1, 2, 3, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
+  if (!game || ![1, 2, 3, 4, SAVE_VERSION].includes(game.version) || typeof game.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(game.id) ||
       !validMode(game.mode) || !Number.isInteger(game.round) || !range(game.round, 0, ROUNDS - 1) ||
       !['aim', 'sliding', 'scored'].includes(game.phase) || !Array.isArray(game.toots) ||
       !game.toots.every(v => typeof v === 'boolean') ||
@@ -247,10 +292,14 @@ export function validMatch(game) {
   if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
   if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;
   if (game.practice !== undefined && (game.version < 4 || game.practice !== true || game.round !== 0)) return false;
-  const limit = flicksInRound(game);
   const scored = game.phase === 'scored';
+  const heats = heatPlan(game).length;
+  const results = game.ends.length - game.round * heats;
+  if (game.practice && results !== 0) return false;
+  if (!game.practice && (scored ? results !== heats : !range(results, 0, heats - 1))) return false;
+  const limit = flicksInHeat(game);
   if (game.aim != null && (game.phase !== 'aim' || !range(game.aim.angle, -1.38, 1.38) || !range(game.aim.power, 0, 1))) return false;
-  if (game.dogs.length > limit || game.ends.length !== game.round + Number(scored && !game.practice) ||
+  if (game.dogs.length > limit ||
       (scored && game.dogs.length !== limit) || (game.phase === 'aim' && game.dogs.length === limit) ||
       (game.phase === 'sliding' && !game.dogs.length)) return false;
   return game.ends.every(end => end && (end.winner === null || Number.isInteger(end.winner) && range(end.winner, 0, players - 1)) &&

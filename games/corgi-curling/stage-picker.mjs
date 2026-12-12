@@ -1,6 +1,6 @@
 import { HOUSE_MIX, ROUNDS, STAGES, stageById, validLineup } from './stages.mjs?v=5';
-import { drawStagePreview } from './rink.mjs?v=11';
-import { playerCount, validMode } from './engine.mjs?v=11';
+import { drawStagePreview } from './rink.mjs?v=14';
+import { heatPlan, validMode } from './engine.mjs?v=14';
 
 export function setupFields(mode, stages, slot = 0, difficulty = 'normal') {
   return { mode, stages: stages.join(','), round: slot + 1, difficulty: difficulty === 'hard' ? 'hard' : undefined };
@@ -69,5 +69,8 @@ export function renderStagePicker({ mode, stages, slot, difficulty }, hrefFor) {
     a.querySelector('.stage-check').textContent = '✓ Round ' + (slot + 1);
   }
   cards.setAttribute('aria-label', 'Rinks for round ' + (slot + 1));
-  document.getElementById('setup-mode').textContent = mode === 'solo' ? 'Solo against Pepper' : playerCount(mode) + ' players · One phone';
+  const [first, second] = heatPlan({ mode });
+  document.getElementById('setup-mode').textContent = second
+    ? `Two heats per round · ${first} then ${second} flicks each`
+    : (mode === 'solo' ? 'Solo against Pepper' : '2 players') + ' · 5 flicks each';
 }

@@ -413,6 +413,12 @@ async function localGroup(browser, mobile, errors) {
   const mode = mobile ? 'quartet' : 'trio';
   const context = await browser.newContext(mobile ? { ...devices['iPhone 13'], deviceScaleFactor: 1 } : {});
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  const events = [];
+  await page.exposeFunction('collectGameEvent', (event, properties) => events.push({ event, ...properties }));
+  await page.addInitScript(() => {
+    window.__siteAnalytics = true;
+    window.SiteAnalytics = { capture: window.collectGameEvent };
+  });
   try {
     await page.clock.install();
     await page.goto(BASE);
@@ -453,37 +459,72 @@ async function localGroup(browser, mobile, errors) {
     await page.goBack(); await copied(context, page, 'practice-complete');
     await page.goForward(); await visit(page, 'play'); await layout(page, true);
     await page.screenshot({ path: path.join(out, mode + '-rink.png') });
-    for (let shot = 0; shot < count * 5; shot++) {
-      assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (shot + 1) + ' / ' + count * 5);
-      await swipe(page, mobile); await settle(page);
-    }
-    await copied(context, page, 'recap'); await layout(page);
-    assert.equal(await page.locator('#result-stats thead th').count(), count + 1);
-    assert.equal((await state(page)).dogs.length, count * 5);
-    await page.getByRole('button', { name: 'Play round 2' }).click();
-    assert.match(await page.locator('#turn-label').innerText(), /^Pepper/);
-    const finished = await state(page);
-    const engine = await import('../../games/corgi-curling/engine.mjs');
-    do {
-      while (finished.phase !== 'scored') {
-        if (finished.phase === 'aim') engine.throwDog(finished, .18, .7);
-        else engine.tick(finished);
+    const limits = mobile ? [8, 8] : [9, 6];
+    const points = Array(count).fill(0);
+    for (let round = 0; round < 3; round++) {
+      for (let heat = 0; heat < 2; heat++) {
+        const index = round * 2 + heat;
+        assert.equal((await state(page)).dogs.length, 0);
+        assert.match(await page.locator('#heat-label').innerText(), new RegExp('Heat ' + (heat + 1) + ' / 2'));
+        for (let shot = 0; shot < limits[heat]; shot++) {
+          assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (shot + 1) + ' / ' + limits[heat]);
+          await swipe(page, mobile);
+          assert.equal((await state(page)).dogs.at(-1).team, (index + shot) % count);
+          if (!index && !shot) await page.locator('#toot-action').click();
+          if (!index && shot + 1 === limits[heat]) {
+            for (let n = 0; n < 90 && !(await state(page)).landingSteps; n++) await page.clock.runFor(80);
+            assert.match(await page.locator('#turn-label').innerText(), /scores a point|Heat tied/);
+            await page.reload(); await visit(page, 'play');
+          }
+          await settle(page);
+        }
+        const game = await state(page);
+        assert.equal(game.ends.length, index + 1);
+        assert.equal(game.toots[0], false);
+        const winner = game.ends[index].winner;
+        if (winner !== null) points[winner]++;
+        if (heat === 0) {
+          assert.equal(game.phase, 'aim');
+          assert.deepEqual(game.dogs, []);
+          assert.deepEqual(await page.locator('.team:visible .points').allTextContents(), points.map(String));
+          if (!round) {
+            await copied(context, page, 'play');
+            await page.reload(); await visit(page, 'play');
+            assert.deepEqual(await state(page), game);
+          }
+        }
       }
-    } while (engine.nextRound(finished));
-    finished.id = mode + '-final-score';
-    finished.ends = [0, 1, 2].map(winner => ({
-      winner, distances: Array.from({ length: count }, (_, side) => side === winner ? 20 : 110),
-    }));
-    await page.evaluate(game => localStorage.setItem('corgi-curling-v1:match:' + game.id, JSON.stringify(game)), finished);
-    await page.goto(BASE + '?view=result&match=' + finished.id);
+      await copied(context, page, 'recap'); await layout(page);
+      assert.equal(await page.locator('#result-stats thead th').count(), count + 1);
+      assert.deepEqual(await page.locator('#result-stats tbody tr td:first-child').allTextContents(), ['Heat 1', 'Heat 2', 'Match points']);
+      assert.deepEqual(await page.locator('#result-stats tbody tr:last-child td').allTextContents(), ['Match points', ...points.map(String)]);
+      if (round === 0) await page.screenshot({ path: path.join(out, mode + '-heats.png') });
+      if (round < 2) await page.getByRole('button', { name: 'Play round ' + (round + 2) }).click();
+    }
+    await page.getByRole('link', { name: 'Final score', exact: true }).click();
     await visit(page, 'recap');
-    assert.equal(await page.locator('#result-art canvas').count(), 3);
+    assert.equal(await page.locator('#result-art canvas').count(), points.filter(n => n === Math.max(...points)).length);
     assert.equal(await page.locator('#result-stats thead th').count(), count + 2);
+    assert.deepEqual(await page.locator('#result-stats tbody tr:last-child td').allTextContents(), ['Total', '', ...points.map(String)]);
+    assert.equal(await page.locator('#result-stats tbody tr').count(), 4);
     if (mobile) await page.setViewportSize({ width: 320, height: 568 });
     assert.ok(await page.locator('#result-stats').evaluate(stats => stats.scrollWidth <= stats.clientWidth + 1));
     await copied(context, page, 'recap');
     await page.getByRole('link', { name: 'Round 1', exact: true }).click();
     await page.goBack(); assert.match(page.url(), /view=result/);
+    const captured = name => events.filter(e => e.event === name);
+    assert.equal(captured('curling_practice_started').length, 1);
+    assert.equal(captured('curling_practice_completed').length, 1);
+    assert.equal(captured('curling_match_started').length, 1);
+    assert.equal(captured('curling_match_started')[0].start_type, 'practice_complete');
+    assert.equal(captured('curling_toot_used').length, 2);
+    assert.equal(captured('curling_flick_landed').filter(e => !e.practice).length, 3 * (limits[0] + limits[1]));
+    assert.deepEqual(captured('curling_heat_completed').map(e => e.heat_flicks), [...limits, ...limits, ...limits]);
+    assert.deepEqual(captured('curling_heat_completed').map(e => e.last_player), Array.from({ length: 6 }, (_, i) => (i + count - 1) % count + 1));
+    assert.equal(captured('curling_round_completed').length, 3);
+    assert.equal(captured('curling_match_completed').length, 1);
+    assert.equal(captured('curling_match_completed')[0].winning_points, Math.max(...points));
+    assert.ok(events.every(e => e.player_count === count && e.mode === mode && !JSON.stringify(e).includes(began.id)));
   } finally { await context.close(); }
 }
 async function olderMatches(browser, errors) {

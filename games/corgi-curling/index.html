@@ -11,7 +11,8 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=13" />
+    <link rel="stylesheet" href="./style.css?v=14" />
+    <script defer src="/assets/js/analytics.js?v=20261211-1" data-app="corgi-curling"></script>
   </head>
   <body>
     <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -107,7 +108,7 @@
             <span
               ><svg class="icon"><use href="#i-flag" /></svg>3 rounds</span
             ><span
-              ><svg class="icon"><use href="#i-flick" /></svg>5 flicks per player each round</span
+              ><svg class="icon"><use href="#i-flick" /></svg>Closest to the sunbeam scores</span
             ><span
               ><svg class="icon"><use href="#i-toot" /></svg>1 emergency toot per side</span
             >
@@ -148,7 +149,7 @@
               ><span class="team-copy"><strong>Pepsi</strong><small id="side-0">Player 1</small></span><span class="team-number" aria-hidden="true">1</span
               ><b class="points" id="score-0">0</b>
             </div>
-            <div class="round-info"><strong id="stage-label"></strong><span class="round-counts"><span id="round-label"></span> · <span id="throw-label"></span></span><button class="quiet" id="skip-practice" type="button" hidden>Skip practice</button></div>
+            <div class="round-info"><strong id="stage-label"></strong><span class="round-counts"><span id="round-label"></span><span id="heat-label" hidden></span> · <span id="throw-label"></span></span><button class="quiet" id="skip-practice" type="button" hidden>Skip practice</button></div>
             <div class="team away" id="team-1">
               <span class="team-face"
                 ><canvas width="100" height="100" data-portrait="pepper" aria-hidden="true"></canvas></span
@@ -207,7 +208,9 @@
             </li>
             <li>
               <strong>Play the angles.</strong> Ice carries you farther, rugs slow you down, and toy bumpers spring you back.
-              Take turns flicking five corgis each. Once all the corgis settle, the one closest to the center earns a point.
+            </li>
+            <li>
+              <strong>Win the sunbeam.</strong> Take turns flicking one corgi at a time. The corgi closest to the center at the end of a heat earns one point. A tie scores zero.
             </li>
             <li>
               <strong>Call Pee.</strong> While your corgi is sliding, tap <b>Emergency toot</b> to puff it
@@ -217,10 +220,8 @@
           <p>
             In practice, everyone gets one flick. Round 1 starts with a clear rink, zero points, and a fresh emergency toot for each player.
           </p>
-          <p>
-            Play all three rounds, even if one side wins the first two. Tied rounds score zero.
-            The side with the most points gets the sunny spot. If the match is tied, you share it.
-          </p>
+          <p id="match-rules">Solo and 2 players get five flicks each per round. With 3 or 4 players, each round has two heats. Three players get three flicks each, then two. Four players get two each in both heats. The rink clears and the starting player rotates after each heat.</p>
+          <p>After three rounds, the highest score wins. Tied winners share the sunny spot.</p>
           <p class="keyboard">
             <b>Keyboard</b> Left and right adjust aim, up and down adjust power, Space throws, and T toots.
           </p>
@@ -251,6 +252,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=13"></script>
+    <script type="module" src="./app.mjs?v=14"></script>
   </body>
 </html>

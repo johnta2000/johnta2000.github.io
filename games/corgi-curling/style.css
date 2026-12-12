@@ -864,6 +864,10 @@ main {
 .result-stats th {
   font-size: 0.9rem;
 }
+.heat-winner {
+  color: var(--rust);
+  white-space: nowrap;
+}
 .result-stats a {
   font-weight: 750;
   text-underline-offset: 3px;
@@ -1212,6 +1216,9 @@ main {
   }
   .round-info .round-counts {
     white-space: nowrap;
+  }
+  .group-play .round-info .round-counts {
+    white-space: normal;
   }
   .round-info strong {
     font-size: 0.98rem;

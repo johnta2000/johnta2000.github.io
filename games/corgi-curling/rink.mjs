@@ -1,4 +1,4 @@
-import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=11';
+import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=14';
 import { PATCH_CORNER, stageFor } from './stages.mjs?v=7';
 import { drawPlush } from './plush.mjs?v=11';
 
