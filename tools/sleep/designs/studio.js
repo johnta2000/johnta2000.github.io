@@ -127,7 +127,7 @@ function gallery() {
   const crumb=choosing?link(href(galleryPatch),'All designs','backlink'):'';
   const ladderEntry=link(href({ladder:'trend',night:dates[3]}),'Group standings <span>Open Trend ↗</span>','phone-entry');
   return '<section class="intro">'+crumb+'<h1 tabindex="-1">'+title+'</h1><p>'+(choosing?'Choose a second layout to see both with the same group.':'Try six layouts with ten fictional friends. Compare two, then send John your pick.')+'</p></section>'+
-    (choosing?'':link(href({review:true,night:dates[1],metric:'score'}),'Standings layouts <span>Compare three mockups ↗</span>','phone-entry')+ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
+    (choosing?'':'<a class="phone-entry" href="?view=ladder&amp;night=2026-11-20">Ladder &amp; Scorecard <span>Try the new standings ↗</span></a>'+link(href({review:true,night:dates[1],metric:'score'}),'Standings layouts <span>Compare three mockups ↗</span>','phone-entry')+ladderEntry+link(href({personView:'sheet',night:dates[3]}),'Member details <span>Compare three ways to open a person ↗</span>','phone-entry')+link(href({study:'ladder'}),'Rank ladder &amp; range bars <span>Compare three mockups ↗</span>','phone-entry')+link(href({mobile:'ledger'}),'Mobile moodboards <span>Split scoreboard and Highs &amp; lows ↗</span>','phone-entry'))+'<div class="gallery">'+directions.map(d=>previewCard(d,choosing)).join('')+'</div>';
 }
 function pairSummary(c) {
   return '<nav class="pair-summary" aria-label="Design to inspect on your phone">'+[state.design,state.with].map((id,i)=>{
@@ -168,6 +168,11 @@ function render() {
   if (utilities.parentElement!==toolsHost) toolsHost.append(utilities);
   if (state.review) {
     page.innerHTML=layoutStudy(context);
+    const fresh=document.createElement('a');
+    fresh.className='phone-entry';
+    fresh.href='?view=ladder&night=2026-11-20';
+    fresh.textContent='Try the new Ladder and Scorecard ↗';
+    page.querySelector('.ls-board header').after(fresh);
     unmountLadderPeriod=mountLayoutStudy(page);
   } else if (state.ladder) renderLadder(page,context);
   else page.innerHTML=state.personView?personReview({s:state,url:href}):state.study?finalistsReview({s:state,url:href}):state.mobile?mobileReview({s:state,url:href}):state.design?detail():gallery();

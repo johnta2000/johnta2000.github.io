@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131917" media="(prefers-color-scheme: dark)">
   <title>Group standings design review · Sleepington</title>
-  <meta name="description" content="Try six ways to see the same group's sleep and activity standings. Compare layouts, then share your favorite. All readings are fictional.">
+  <meta name="description" content="Compare sleep and activity in Ladder and Scorecard. Try four weeks of fictional readings from ten friends.">
   <meta property="og:title" content="Which group scoreboard would you use? · Sleepington">
-  <meta property="og:description" content="Six working designs, one sample group. Compare your favorites and send your pick back to John.">
+  <meta property="og:description" content="One group, two live layouts. Compare four weeks of fictional sleep and activity readings.">
   <link rel="icon" href="../sleepington.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./phone.css">
@@ -17,7 +17,20 @@
   <link rel="stylesheet" href="./person-review.css">
   <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
   <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
-  <script type="module" src="./studio.js?v=layouts-5"></script>
+  <link rel="stylesheet" href="./standings.css?v=week-1">
+  <script>
+    const reviewView = new URLSearchParams(location.search).get('view');
+    if (reviewView === 'ladder' || reviewView === 'scorecard') {
+      document.documentElement.classList.add('standings-preview');
+    }
+  </script>
+  <script type="module">
+    if (document.documentElement.classList.contains('standings-preview')) {
+      await import('./standings.mjs?v=week-1');
+    } else {
+      await import('./studio.js?v=week-1');
+    }
+  </script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to designs</a>
