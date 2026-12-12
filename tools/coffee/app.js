@@ -19,6 +19,8 @@
     .replace(/(\d)\s*(oz|lb)\b/g, '$1$2');
   const branches = new Map([...document.querySelectorAll('#source-notes nav a')].map(link =>
     [link.querySelector('b').textContent, link.querySelector('span').textContent]));
+  const cafeTerms = new Map([...$('#cafe-filter').options].map(option =>
+    [option.value, option.dataset.searchText || '']));
   let editingSearch = false;
   let order = '';
   let expanded;
@@ -28,8 +30,8 @@
     const size = row.querySelector('.size-col');
     const label = cafe.textContent;
     const variants = [...row.querySelectorAll('.options span')].map(el => el.firstChild.textContent);
-    row.searchText = normalize([row.dataset.name, row.dataset.category, row.dataset.cafe, label,
-      branches.get(label), size.firstChild.textContent, ...variants].join(' '));
+    row.searchText = normalize([row.dataset.name, row.dataset.alias, row.dataset.category, row.dataset.cafe, label,
+      branches.get(label), cafeTerms.get(row.dataset.cafe), size.firstChild.textContent, ...variants].join(' '));
     if (size.textContent === '—') size.classList.add('missing');
     else {
       const mobile = document.createElement('span');
@@ -120,6 +122,7 @@
       link.textContent = panel.querySelector('h3').textContent;
       link.append($('#source-notes nav .icon').cloneNode(true));
       panel.querySelector('h3').replaceChildren(link);
+      if (index === 1 && row.dataset.alias) line(panel, row.dataset.alias, 'context');
       const options = cell.querySelector('.options');
       if (options) panel.append(options.cloneNode(true));
       else line(panel, [cell.dataset.size, price.textContent].filter(Boolean).join(' · '), 'single');
@@ -127,6 +130,7 @@
       if (index === 1) {
         let note = 'Online menu. In-store prices may differ.';
         if (row.dataset.source === 'store') note = 'Historical menu photo. Current prices may differ.';
+        else if (row.dataset.cafe === 'seiyun') note = 'Toast listed prices with ordering closed when checked.';
         else if (row.dataset.cafe === 'philz') note = 'Philz also uses DoorDash for its own online orders.';
         line(panel, note, 'context');
       }

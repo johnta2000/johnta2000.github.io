@@ -87,6 +87,8 @@ def row(key):
     dash, shop = dd.get(key), prices.get(key)
     main = dash or shop
     name = dash['name'] if dash else shop['menuName']
+    alternate = shop.get('directMenuName', '') if shop else ''
+    alias = f' data-alias="{escape(alternate)}"' if alternate and alternate.lower() != lower else ''
     slug = re.sub('[^a-z0-9]+', '-', plain(f'{cafe}-{lower}')).strip('-')
     assert slug not in slugs, slug
     slugs.add(slug)
@@ -122,7 +124,7 @@ def row(key):
                     f'{diff} <span class="delta">{percent}</span></span>')
     return (
         f'<tr data-cafe="{cafe}" data-kind="{main["kind"]}" data-source="{channel}" '
-        f'data-name="{escape(name)}" data-category="{escape(main["category"])}" data-item="{slug}" '
+        f'data-name="{escape(name)}"{alias} data-category="{escape(main["category"])}" data-item="{slug}" '
         f'data-dd="{attr(dd_price)}" data-direct="{attr(shop_price)}" data-diff="{attr(delta)}"{markup_attr}>'
         f'<th scope="row"><a class="item-link" href="?item={slug}" aria-expanded="false">{escape(display_name(name))}</a></th>'
         f'<td class="cafe-col"><span class="cafe"><svg aria-hidden="true"><use href="#mark-{cafe}"/></svg>{escape(cafes[cafe])}</span></td>'

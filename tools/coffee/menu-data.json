@@ -1,5 +1,5 @@
 {
-  "capturedDate": "2026-12-11",
+  "capturedDate": "2026-12-12",
   "mode": "pickup",
   "currency": "USD",
   "menus": [
@@ -2498,6 +2498,1600 @@
         "Pandan Waffle",
         "Popcorn Chicken"
       ]
+    },
+    {
+      "id": "heyma",
+      "name": "Heyma Yemeni Coffee & Brunch",
+      "address": "248 9th Street",
+      "url": "https://www.doordash.com/store/heyma-yemeni-coffee-san-francisco-36261983/?pickup=true",
+      "items": [
+        {
+          "category": "Hot Lattes",
+          "name": "Vanilla Date Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Mocha Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "latte",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "cookie butter latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Orange Blossom Mint",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "pistachio latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "eclair latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "dubia latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "spanish latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Caramel Macchiato",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "rose lavender latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "White Cinnamon Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "brown butter latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Heyma Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Ginger bread latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Hot cocoa",
+          "displayPrice": "$5.74",
+          "basePrice": 5.74,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "americano",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Capp",
+          "displayPrice": "$7.76",
+          "basePrice": 7.76,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Lattes",
+          "name": "Espresso",
+          "displayPrice": "$5.74",
+          "basePrice": 5.74,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Shaken Espresso",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced cookie butter latte",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Rose Lavender",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced mofawar",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Dubai Latte",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Heyma Latte",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Mocha Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced vanilla date latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Frappé",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Yemeni tea",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced chai",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced eclair latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "iced orange blossom mint",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Caramel Macchiato",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Matcha",
+          "name": "matcha bliss",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Matcha",
+          "name": "cookie butter matcha",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced brown butter latte",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Pistachio",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced Spanish Latte",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Lattes",
+          "name": "Iced americano",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Iced Cookie crumble matcha",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Iced cookie butter matcha",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Strawberry Matcha",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Banana matcha",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Matcha",
+          "name": "matcha latte",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Hot Matcha",
+          "name": "Heyma matcha",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Cold Brew",
+          "name": "salted caramel cold brew",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Cold Brew",
+          "name": "brown butter cold brew",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Iced matcha",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Iced Matcha Bliss",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Iced Matcha",
+          "name": "Iced Heyma matcha",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "IBB",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Baidhani",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Mufawaar",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Juban",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Cold Brew",
+          "name": "cold brew",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Cold Brew",
+          "name": "honey mint cold brew",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Refreshers",
+          "name": "Lemonpom",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Refreshers",
+          "name": "Oasis",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Refreshers",
+          "name": "Tropical Fusion",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Refreshers",
+          "name": "Pink Fusion",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Yemeni Tea",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Aden Tea",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Four spice Adeni",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Specialty Coffee",
+          "name": "Socotra'a",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "12 oz",
+          "variants": [
+            {
+              "size": "12 oz",
+              "price": 5.5
+            },
+            {
+              "size": "16 oz",
+              "price": 5.99
+            },
+            {
+              "size": "32 oz",
+              "price": 15.99
+            },
+            {
+              "size": "48 oz",
+              "price": 17.99
+            },
+            {
+              "size": "96 oz",
+              "price": 29.99
+            }
+          ]
+        },
+        {
+          "category": "Pastries",
+          "name": "Borek",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Chicken turnover",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Spinach Feta Turnover",
+          "displayPrice": "$8.61",
+          "basePrice": 8.61,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Refreshers",
+          "name": "Heyma",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Pastries",
+          "name": "hot dog",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Maamoul Cookie",
+          "displayPrice": "$4.02",
+          "basePrice": 4.02,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Zaatar and cheese",
+          "displayPrice": "$8.61",
+          "basePrice": 8.61,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Spinach Turnover",
+          "displayPrice": "$8.61",
+          "basePrice": 8.61,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Zaatar Bread",
+          "displayPrice": "$8.61",
+          "basePrice": 8.61,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "Cinnamon roll",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Milk Cakes",
+          "name": "biscoff milk cake",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Milk Cakes",
+          "name": "pistachio milk cake",
+          "displayPrice": "$9.76",
+          "basePrice": 9.76,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pudding",
+          "name": "Banana pudding",
+          "displayPrice": "$13.79",
+          "basePrice": 13.79,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pudding",
+          "name": "Oreo pudding",
+          "displayPrice": "$13.79",
+          "basePrice": 13.79,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "honeycomb",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Pastries",
+          "name": "cheese pide",
+          "displayPrice": "$8.61",
+          "basePrice": 8.61,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Baklava",
+          "name": "bird nest",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Baklava",
+          "name": "Triangle baklava",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Baklava",
+          "name": "mini baklava",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Milk Cakes",
+          "name": "caramel milk cake",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Cheesecakes",
+          "name": "Baklava cheesecake",
+          "displayPrice": "$9.76",
+          "basePrice": 9.76,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Cheesecakes",
+          "name": "dubia cheescake",
+          "displayPrice": "$9.76",
+          "basePrice": 9.76,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Cheesecakes",
+          "name": "San Sebastián cheesecake",
+          "displayPrice": "$10.34",
+          "basePrice": 10.34,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Cheesecakes",
+          "name": "ferror cheesecake",
+          "displayPrice": "$9.76",
+          "basePrice": 9.76,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Cheesecakes",
+          "name": "biscoff cheesecake",
+          "displayPrice": "$9.76",
+          "basePrice": 9.76,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Baklava",
+          "name": "big Baklava",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Baklava",
+          "name": "kunufa baklava",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Sambosa",
+          "name": "Veggie sambosa",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Sambosa",
+          "name": "Chicken Sombosa",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Sambosa",
+          "name": "Beef Sambosa",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Coffee Bag",
+          "name": "Medium roast coffee bag",
+          "displayPrice": "$28.75",
+          "basePrice": 28.75,
+          "startingPrice": false,
+          "kind": "pantry"
+        },
+        {
+          "category": "Arabic Coffee 16 Oz",
+          "name": "Arabic coffee",
+          "displayPrice": "$6.89",
+          "basePrice": 6.89,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "16 oz"
+        },
+        {
+          "category": "Turkish",
+          "name": "Turkish 8 oz",
+          "displayPrice": "$6.32",
+          "basePrice": 6.32,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "8 oz"
+        },
+        {
+          "category": "Herbal",
+          "name": "Orange spice",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Herbal",
+          "name": "Lemon ginger",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Herbal",
+          "name": "Cranberry apple",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Herbal",
+          "name": "Sweet dreams",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Herbal",
+          "name": "Cozy chamomile",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Herbal",
+          "name": "Mint medley",
+          "displayPrice": "$5.18",
+          "basePrice": 5.18,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Smoothies",
+          "name": "araysi",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Smoothies",
+          "name": "Banana date smoothie",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Smoothies",
+          "name": "Strawberry Banana",
+          "displayPrice": "$8.04",
+          "basePrice": 8.04,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Smoothies",
+          "name": "Nova Splash",
+          "displayPrice": "$9.19",
+          "basePrice": 9.19,
+          "startingPrice": false,
+          "kind": "drinks"
+        }
+      ],
+      "capturedDate": "2026-12-12"
+    },
+    {
+      "id": "oven",
+      "name": "Oven & Phin",
+      "address": "451 9th Street",
+      "url": "https://www.doordash.com/store/oven-%26-phin-san-francisco-52067357/?pickup=true",
+      "items": [
+        {
+          "category": "Drinks",
+          "name": "Mango Matcha Latte",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Hojicha Latte",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.5
+            },
+            {
+              "size": "Large",
+              "price": 6.5
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Strawberry Matcha Latte",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Vietnamese Milk Coffee",
+          "displayPrice": "$5.00",
+          "basePrice": 5.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.0
+            },
+            {
+              "size": "Large",
+              "price": 6.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Salted Cream Coffee (Cà Phê Muối)",
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 6.75
+            },
+            {
+              "size": "Large",
+              "price": 7.75
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Vietnamese Coconut Coffee",
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 6.75
+            },
+            {
+              "size": "Large",
+              "price": 7.75
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Passion Fruit Matcha Latte",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Mocha",
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 6.75
+            },
+            {
+              "size": "Large",
+              "price": 7.75
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Cheese Crema Matcha Latte",
+          "displayPrice": "$7.25",
+          "basePrice": 7.25,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Drinks",
+          "name": "Vietnamese Black Coffee",
+          "displayPrice": "$5.00",
+          "basePrice": 5.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.0
+            },
+            {
+              "size": "Large",
+              "price": 6.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Matcha Latte",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.5
+            },
+            {
+              "size": "Large",
+              "price": 6.5
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Cappuccino",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.5
+            },
+            {
+              "size": "Large",
+              "price": 6.5
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Latte",
+          "displayPrice": "$5.50",
+          "basePrice": 5.5,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 5.5
+            },
+            {
+              "size": "Large",
+              "price": 6.5
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Passion Fruit Matcha Tonic",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Clear Coco Matcha",
+          "displayPrice": "$6.00",
+          "basePrice": 6.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Drinks",
+          "name": "Mango Matcha Tonic",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Macchiato",
+          "displayPrice": "$3.50",
+          "basePrice": 3.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Drinks",
+          "name": "White Mocha",
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 6.75
+            },
+            {
+              "size": "Large",
+              "price": 7.75
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Strawberry Matcha Tonic",
+          "displayPrice": "$7.00",
+          "basePrice": 7.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 7.0
+            },
+            {
+              "size": "Large",
+              "price": 8.0
+            }
+          ]
+        },
+        {
+          "category": "Drinks",
+          "name": "Cheese Crema Coffee",
+          "displayPrice": "$6.75",
+          "basePrice": 6.75,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 6.75
+            },
+            {
+              "size": "Large",
+              "price": 7.75
+            }
+          ]
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Sparkling Water",
+          "displayPrice": "$1.50",
+          "basePrice": 1.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Sprite Zero",
+          "displayPrice": "$2.00",
+          "basePrice": 2.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Crystal Geyser",
+          "displayPrice": "$1.50",
+          "basePrice": 1.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Coke Zero",
+          "displayPrice": "$2.00",
+          "basePrice": 2.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Drinks",
+          "name": "Espresso",
+          "displayPrice": "$3.50",
+          "basePrice": 3.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Drinks",
+          "name": "Americano",
+          "displayPrice": "$4.00",
+          "basePrice": 4.0,
+          "startingPrice": false,
+          "kind": "drinks",
+          "size": "Small",
+          "variants": [
+            {
+              "size": "Small",
+              "price": 4.0
+            },
+            {
+              "size": "Large",
+              "price": 5.0
+            }
+          ]
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Diet Coke",
+          "displayPrice": "$2.00",
+          "basePrice": 2.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Vita Coconut Water",
+          "displayPrice": "$3.00",
+          "basePrice": 3.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Celsius Zero Sugar",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Celsius Tropical Vibe",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Fiji Water",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Pear Juice Bottle Drink",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Sour Plum Bottle Drink",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Jasmine Tea Bottle Drink",
+          "displayPrice": "$2.50",
+          "basePrice": 2.5,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Fish Patty Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Shiitake Mushroom Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Beef Siumai Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Cold Cut Combo Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bottled drinks",
+          "name": "Regular Coke",
+          "displayPrice": "$2.00",
+          "basePrice": 2.0,
+          "startingPrice": false,
+          "kind": "drinks"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Roasted Chicken Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Grilled Pork Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        },
+        {
+          "category": "Bánh mì",
+          "name": "Fried Egg Omelette Banh Mi",
+          "displayPrice": "$10.00",
+          "basePrice": 10.0,
+          "startingPrice": false,
+          "kind": "food"
+        }
+      ],
+      "capturedDate": "2026-12-12"
     }
   ],
   "unresolved": [
@@ -2510,6 +4104,21 @@
       "name": "Cafe Reveille",
       "address": "610 Long Bridge Street",
       "status": "Exact-branch DoorDash menu not confirmed; found listing is 1998 Polk Street"
+    },
+    {
+      "name": "Ritual Coffee Roasters",
+      "address": "432B Octavia Street",
+      "status": "Exact-branch DoorDash pickup menu not confirmed"
+    },
+    {
+      "name": "Seiyun Yemeni Coffee",
+      "address": "260 5th Street",
+      "status": "Exact-branch DoorDash pickup menu not confirmed"
+    },
+    {
+      "name": "Telescope Coffee",
+      "address": "345 6th Street",
+      "status": "Exact-branch DoorDash pickup menu not confirmed"
     }
   ],
   "priceNotes": "DoorDash pickup menu prices before tax, fees, tips and customizations. A plus sign indicates a starting price. Some prices come from required size or flavor choices. Availability and personal offer eligibility require checkout verification. Items marked notListed were absent from this snapshot. No automatic refresh."

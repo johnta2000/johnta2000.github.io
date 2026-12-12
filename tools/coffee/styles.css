@@ -163,6 +163,11 @@ tbody .cafe-col { font-size:14px; color:#4a3d34 }
 [data-cafe=philz] { --mark-bg:#f9e7d7; --mark-ink:#9e4519 }
 [data-cafe=nirvana] { --mark-bg:#efe5f7; --mark-ink:#795297 }
 [data-cafe=binge] { --mark-bg:#f9e0de; --mark-ink:#be3b30 }
+[data-cafe=heyma] { --mark-bg:#f4e4db; --mark-ink:#894329 }
+[data-cafe=oven] { --mark-bg:#f6e9c8; --mark-ink:#885018 }
+[data-cafe=ritual] { --mark-bg:#f8dfe6; --mark-ink:#a82142 }
+[data-cafe=seiyun] { --mark-bg:#d9eeed; --mark-ink:#146364 }
+[data-cafe=telescope] { --mark-bg:#e3e6f6; --mark-ink:#3e4e95 }
 tbody .size-col { color:var(--muted); font-size:13px; font-weight:450 }
 .more { margin-left:4px; font-size:12px; color:var(--accent); font-weight:600 }
 td.price { font-weight:600; font-size:15px }
