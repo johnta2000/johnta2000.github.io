@@ -1,77 +1,137 @@
-"""Merge sourced café prices into the static, searchable menu table."""
-import html
+"""Build the static coffee comparison table from the two downloadable menus."""
+from datetime import date
+from html import escape
 import json
-import re
 from pathlib import Path
+import re
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1] / 'tools/coffee'
-data = json.loads((ROOT / 'compare/prices.json').read_text())
-prices = {(i['cafe'], i['menuName'].lower()): i for i in data['items']}
-page = (ROOT / 'index.html').read_text()
-seen = set()
-e = html.escape
+pickup = json.loads((ROOT / 'menu-data.json').read_text())
+direct = json.loads((ROOT / 'compare/prices.json').read_text())
+menus = {menu['id']: menu for menu in pickup['menus']}
+sources = direct['sources']
+cafes = {s['cafe']: s['cafeName'] for s in sources.values()}
+dd = {(k, i['name'].lower()): i for k, m in menus.items() for i in m['items']}
+prices = {(i['cafe'], i['menuName'].lower()): i for i in direct['items']}
+keys = dd.keys() | prices.keys()
+assert len(dd) == sum(len(m['items']) for m in menus.values())
+assert len(prices) == len(direct['items'])
 
-# A café can have a photographed menu even when no exact-branch DoorDash
-# listing is available. Keep those items searchable without inventing DD prices.
-page = re.sub(r'<tr data-direct-only="true"[\s\S]*?</tr>\s*', '', page)
-extra_rows = []
-for item in data['items']:
-    if not item.get('directOnly'):
-        continue
-    source = data['sources'][item['sourceId']]
-    name, cafe = e(item['menuName']), e(source['cafeName'])
-    extra_rows.append(
-        f'<tr data-direct-only="true" data-cafe="{e(item["cafe"])}" '
-        f'data-kind="{e(item["kind"])}" data-name="{name}" '
-        f'data-category="{e(item["category"])}" data-dd="" data-direct="" data-diff="">'
-        f'<th scope="row">{name}<small class="mobile-meta">{cafe}</small></th>'
-        f'<td class="cafe-col">{cafe}</td><td class="size-col">—</td>'
-        '<td class="price"><span title="Exact-branch DoorDash price not verified">—</span></td>'
-        '<td class="price">—</td><td class="price difference">—</td></tr>'
-    )
-page = page.replace('</tbody>', '\n'.join(extra_rows) + '</tbody>')
 
-def update(match):
-    row = match.group()
-    attrs = dict(re.findall(r'data-([\w-]+)="([^"]*)"', row.split('>')[0]))
-    key = (attrs['cafe'], html.unescape(attrs['name']).lower())
-    item = prices.get(key)
+def plain(text):
+    return unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower()
+
+
+def display_name(name):
+    # Normalize capitalization for display only.
+    if name.isupper() or name.startswith('ICED '):
+        name = name.title().replace("'S ", "'s ").replace('Gf ', 'GF ').replace('W/', 'w/')
+        name = name.replace(' And ', ' and ').replace(' Oz', ' oz').replace(' ,', ',')
+    name = re.sub('^HOT ', 'Hot ', name)
+    name = re.sub(r'(?<=\d)Oz\b', ' oz', name)
+    name = name.replace('(1 LB)', '(1 lb)')
+    return name[0].upper() + name[1:]
+
+
+def attr(value):
+    return '' if value is None else f'{value:g}'
+
+
+def money(value, plus=False):
+    return f"${value:.2f}" + ('+' if plus else '')
+
+
+def price_cell(item, cafe, is_dd):
     if not item:
-        return row
-    seen.add(key)
-    source = data['sources'][item['sourceId']]
-    price = item['directPrice']
-    diff = round(float(attrs['dd']) - price, 2) if item['sizeMatched'] and attrs['dd'] else None
-    row = re.sub(r'data-direct="[^"]*"', f'data-direct="{price:g}"', row)
-    row = re.sub(r'data-diff="[^"]*"', f'data-diff="{diff:g}"' if diff is not None else 'data-diff=""', row)
-    row = re.sub(r' data-source="[^"]*"', '', row)
-    # Keep the direct-only marker first so rerunning this builder is idempotent.
-    row = row.replace(' data-cafe=', f' data-source="{source["channel"]}" data-cafe=', 1)
-    cells = re.findall(r'<td\b[^>]*>.*?</td>', row)
-    assert len(cells) == 5
-    size = item['size']
-    size_label = size + (' café' if not item['sizeMatched'] else '') if size else '—'
-    row = row.replace(cells[1], f'<td class="size-col">{e(size_label)}</td>')
-    hint = source['basis'] + ' ' + source['dateLabel']
-    if item['variants']:
-        hint += ' Sizes: ' + '; '.join(f'{v["size"]} ${v["price"]:.2f}' for v in item['variants'])
-    suffix = '+' if item['startingPrice'] else ''
-    source_html = f'<small class="price-source">{e(source["label"])}</small>'
-    if len(item['variants']) > 1:
-        source_html += '<small class="price-variant">' + ' · '.join(f'{e(v["size"])} ${v["price"]:.2f}' for v in item['variants'][1:]) + '</small>'
-    if size and not item['sizeMatched']:
-        source_html += f'<small class="mobile-size">{e(size)} café</small>'
-    label = f'{item["menuName"]} café price ${price:.2f}{suffix}. {hint}'
-    cell = f'<td class="price"><a href="{e(item["sourceUrl"])}" target="_blank" rel="noopener" title="{e(hint)}" aria-label="{e(label)}">${price:.2f}{suffix}</a>{source_html}</td>'
-    row = row.replace(cells[3], cell)
-    delta = f'+${diff:.2f}' if diff is not None and diff > 0 else f'${diff:.2f}' if diff is not None else '—'
-    row = row.replace(cells[4], f'<td class="price difference" title="'+('DoorDash minus café price, same serving size' if diff is not None else 'Serving size not matched across both menus')+f'">{delta}</td>')
-    return row
+        return '<td class="price missing"><span title="Price unverified">—</span></td>'
+    if is_dd:
+        menu = menus[cafe]
+        label = 'DoorDash pickup'
+        link = menu['url']
+        note = 'Pickup · ' + date.fromisoformat(menu['capturedDate']).strftime('%b %d')
+        hint = 'DoorDash pickup at ' + menu['address']
+        price = item['displayPrice']
+    else:
+        source = sources[item['sourceId']]
+        label = 'Direct'
+        link = item['sourceUrl']
+        note = source['label']
+        hint = source['basis'] + ' ' + source['dateLabel']
+        price = money(item['directPrice'], item['startingPrice'])
+    options = item.get('variants') or item.get('options') or []
+    if options:
+        assert options[0]['price'] == item['basePrice' if is_dd else 'directPrice']
+    details = ''.join(
+        f'<span>{escape(v.get("size") or v["name"])} <b>{money(v["price"])}</b></span>'
+        for v in options
+    )
+    if item.get('outOfStockAtCapture'):
+        note += ' · Sold out when checked'
+    size = item.get('size', '')
+    return (
+        f'<td class="price" data-size="{escape(size)}">'
+        f'<a href="{escape(link)}" target="_blank" rel="noopener" title="{escape(hint)}" '
+        f'aria-label="{label} {escape(price)}, {escape(cafes[cafe])}">{price}</a>'
+        f'<small class="price-source">{escape(note)}</small>'
+        + (f'<small class="options">{details}</small>' if details else '')
+        + '</td>'
+    )
 
-page = re.sub(r'<tr data-[\s\S]*?</tr>', update, page)
-assert seen == set(prices), set(prices) - seen
-total = len(re.findall(r'<tr data-', page))
-both = sum(not i.get('directOnly') for i in data['items'])
-page = re.sub(r'\d+ items · \d+ with both prices', f'{total} items · {both} with both prices', page)
+
+slugs = set()
+
+
+def row(key):
+    cafe, lower = key
+    dash, shop = dd.get(key), prices.get(key)
+    main = dash or shop
+    name = dash['name'] if dash else shop['menuName']
+    slug = re.sub('[^a-z0-9]+', '-', plain(f'{cafe}-{lower}')).strip('-')
+    assert slug not in slugs, slug
+    slugs.add(slug)
+    dd_price = dash and dash['basePrice']
+    shop_price = shop and shop['directPrice']
+    channel = sources[shop['sourceId']]['channel'] if shop else ''
+    dd_size, shop_size = (i.get('size', '') if i else '' for i in (dash, shop))
+    size = dd_size or shop_size
+    if dd_size and shop_size and dd_size != shop_size:
+        size = 'Varies'
+    elif size and dash and shop and not (dd_size and shop_size):
+        size += ' DD' if dd_size else ' café'
+    sizes = {v['size'] for i in (dash, shop) if i for v in i.get('variants', [])}
+    if not size and sizes:
+        size = f'{len(sizes)} sizes'
+    count = f'<span class="more">+{len(sizes)-1}</span>' if len(sizes) > 1 and (dd_size or shop_size) else ''
+    delta = None
+    diff = "—"
+    if shop and shop['sizeMatched']:
+        assert shop['sourceId'] != 'philz-storefront'
+        assert dd_size and dd_size == shop_size and channel == 'online', key
+        delta = round(dd_price - shop_price, 2)
+        sign = '+' if delta > 0 else '−' if delta < 0 else ''
+        diff = f'<span class="delta">{sign}{money(abs(delta))}</span>'
+    return (
+        f'<tr data-cafe="{cafe}" data-kind="{main["kind"]}" data-source="{channel}" '
+        f'data-name="{escape(name)}" data-category="{escape(main["category"])}" data-item="{slug}" '
+        f'data-dd="{attr(dd_price)}" data-direct="{attr(shop_price)}" data-diff="{attr(delta)}">'
+        f'<th scope="row"><a class="item-link" href="?item={slug}" aria-expanded="false">{escape(display_name(name))}</a></th>'
+        f'<td class="cafe-col"><span class="cafe"><svg aria-hidden="true"><use href="#mark-{cafe}"/></svg>{escape(cafes[cafe])}</span></td>'
+        f'<td class="size-col">{escape(size) or "—"}{count}</td>'
+        + price_cell(dash, cafe, True) + price_cell(shop, cafe, False)
+        + f'<td class="price difference">{diff}</td>'
+        '<td class="expander"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></td></tr>'
+    )
+
+
+rows = '\n'.join(row(key) for key in sorted(keys, key=lambda k: (plain(k[1]), k[0])))
+page = (ROOT / 'index.html').read_text()
+before, table = page.split('<tbody>')
+_, after = table.split('</tbody>')
+page = before + '<tbody>\n' + rows + '\n</tbody>' + after
+page = re.sub(r'\d+ items · \d+ with both prices',
+              f'{len(keys)} items · {len(dd.keys() & prices.keys())} with both prices', page)
+updated = date.fromisoformat(max(pickup['capturedDate'], direct['capturedDate']))
+page = re.sub(r'<time datetime=".*?</time>', f'<time datetime="{updated}">{updated:%b %d, %Y}</time>', page)
 (ROOT / 'index.html').write_text(page)
-print(f'Updated {len(seen)} sourced prices; {sum(i["sizeMatched"] for i in data["items"])} size-matched differences.')
+print(f'Built {len(keys)} items with {len(dd)} DoorDash and {len(prices)} direct prices.')

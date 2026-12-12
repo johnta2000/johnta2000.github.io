@@ -1,109 +1,280 @@
 (() => {
   'use strict';
-  const tbody = document.querySelector('tbody');
+  const $ = selector => document.querySelector(selector);
+  const tbody = $('tbody');
   const rows = [...tbody.rows];
-  const search = document.querySelector('#search');
-  const compared = document.querySelector('#compared');
+  const search = $('#search');
+  const compared = $('#compared');
+  const matched = $('#matched');
+  const sources = $('#sources-toggle');
   const filters = [...document.querySelectorAll('select[data-filter]')];
   const pickers = new Map(filters.map(select => [select, SearchableSelect.enhance(select)]));
-  const sortLinks = [...document.querySelectorAll('[data-sort]')];
+  const categories = [...document.querySelectorAll('.categories a')];
+  const headers = [...document.querySelectorAll('[data-sort]')];
+  const collator = new Intl.Collator('en', {sensitivity:'base', numeric:true});
+  const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/(\d)\s*(oz|lb)\b/g, '$1$2');
+  const branches = new Map([...document.querySelectorAll('#source-notes nav a')].map(link =>
+    [link.querySelector('b').textContent, link.querySelector('span').textContent]));
   let editingSearch = false;
-  const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  rows.forEach(row => { row.searchText = normalize([row.dataset.name, row.dataset.category, row.dataset.cafe].join(' ')); });
+  let order = '';
+  let expanded;
+
+  for (const row of rows) {
+    const cafe = row.querySelector('.cafe');
+    const size = row.querySelector('.size-col');
+    const label = cafe.textContent;
+    const variants = [...row.querySelectorAll('.options span')].map(el => el.firstChild.textContent);
+    row.searchText = normalize([row.dataset.name, row.dataset.category, row.dataset.cafe, label,
+      branches.get(label), size.firstChild.textContent, ...variants].join(' '));
+    if (size.textContent === '—') size.classList.add('missing');
+    else {
+      const mobile = document.createElement('span');
+      mobile.className = 'mobile-size';
+      mobile.append(...[...size.childNodes].map(node => node.cloneNode(true)));
+      cafe.after(mobile);
+    }
+  }
+
   function state() {
     const p = new URLSearchParams(location.search);
-    return {
-      cafe: ['delah','sightglass','philz','binge','nirvana','reveille'].includes(p.get('cafe')) ? p.get('cafe') : 'all',
-      kind: ['drinks','food','pantry'].includes(p.get('kind')) ? p.get('kind') : 'all',
-      source: ['store','online'].includes(p.get('source')) ? p.get('source') : 'all',
+    const s = {
+      kind: categories.some(a => a.dataset.kind === p.get('kind')) ? p.get('kind') : 'all',
       sources: p.get('sources') === '1',
-      q: p.get('q') || '', compared: p.get('compared') === '1',
-      sort: ['name','dd','direct','diff'].includes(p.get('sort')) ? p.get('sort') : 'name',
-      dir: p.get('dir') === 'desc' ? 'desc' : 'asc'
+      q: p.get('q') || '',
+      matched: p.get('matched') === '1',
+      compared: p.get('compared') === '1' || p.get('matched') === '1',
+      sort: headers.some(a => a.dataset.sort === p.get('sort')) ? p.get('sort') : 'name',
+      dir: p.get('dir') === 'desc' ? 'desc' : 'asc',
+      item: p.get('item') || ''
     };
+    for (const select of filters) {
+      const key = select.dataset.filter;
+      s[key] = [...select.options].some(opt => opt.value === p.get(key)) ? p.get(key) : 'all';
+    }
+    return s;
   }
+
   function url(s) {
     const p = new URLSearchParams();
     for (const key of ['cafe','kind','source']) if (s[key] !== 'all') p.set(key,s[key]);
     if (s.sources) p.set('sources','1');
     if (s.q) p.set('q',s.q);
     if (s.compared) p.set('compared','1');
+    if (s.matched) p.set('matched','1');
     if (s.sort !== 'name') p.set('sort',s.sort);
     if (s.dir !== 'asc') p.set('dir',s.dir);
+    if (s.item) p.set('item',s.item);
     return location.pathname + (p.size ? '?' + p.toString() : '');
   }
-  function render() {
-    const s = state(), terms = normalize(s.q).trim().split(/\s+/).filter(Boolean);
-    if (search.value !== s.q) search.value = s.q;
-    compared.checked = s.compared;
-    document.body.classList.toggle('show-sources',s.sources);
-    document.querySelector('#source-notes').hidden = !s.sources;
-    const sourcesToggle = document.querySelector('#sources-toggle');
-    sourcesToggle.href = url({...s,sources:!s.sources});
-    sourcesToggle.setAttribute('aria-expanded',String(s.sources));
-    sourcesToggle.textContent = s.sources ? 'Hide sources & notes' : 'Show sources & notes';
-    document.querySelector('#clear-search').hidden = !s.q;
-    const sorted = [...rows].sort((a,b) => {
-      if (s.sort === 'name') return a.dataset.name.localeCompare(b.dataset.name,undefined,{sensitivity:'base'}) * (s.dir === 'desc' ? -1 : 1);
-      const av = a.dataset[s.sort], bv = b.dataset[s.sort];
-      if (av === '' || bv === '') return av === bv ? a.dataset.name.localeCompare(b.dataset.name) : av === '' ? 1 : -1;
-      return (Number(av)-Number(bv)) * (s.dir === 'desc' ? -1 : 1) || a.dataset.name.localeCompare(b.dataset.name);
+
+  function sortRows({sort,dir}) {
+    if (order === sort + dir) return;
+    order = sort + dir;
+    const sign = dir === 'desc' ? -1 : 1;
+    rows.sort((a,b) => {
+      const av = a.dataset[sort], bv = b.dataset[sort];
+      if (sort === 'name' || sort === 'cafe') {
+        const cmp = collator.compare(av,bv);
+        if (cmp) return cmp * sign;
+      } else {
+        // A missing price always sorts after verified prices, in either direction.
+        if ((av === '') !== (bv === '')) return av ? -1 : 1;
+        if (av !== bv) return (Number(av) - Number(bv)) * sign;
+      }
+      return collator.compare(a.dataset.name,b.dataset.name) || collator.compare(a.dataset.cafe,b.dataset.cafe);
     });
-    let count = 0, both = 0;
-    const fragment = document.createDocumentFragment();
-    for (const row of sorted) {
-      const hasBoth = row.dataset.direct !== '' && row.dataset.dd !== '';
-      const visible = (s.cafe === 'all' || row.dataset.cafe === s.cafe) && (s.kind === 'all' || row.dataset.kind === s.kind) && (s.source === 'all' || row.dataset.source === s.source) && (!s.compared || hasBoth) && terms.every(term=>row.searchText.includes(term));
-      row.hidden = !visible;
-      if (visible) { count++; if (hasBoth) both++; }
-      fragment.append(row);
+    tbody.replaceChildren(...rows);
+  }
+
+  function line(parent, text, className='') {
+    const el = document.createElement('p');
+    el.className = className;
+    el.textContent = text;
+    parent.append(el);
+  }
+
+  function showItem(row) {
+    const detail = $('#detail-template').content.firstElementChild.cloneNode(true);
+    const cafe = row.querySelector('.cafe').textContent;
+    detail.querySelector('.branch-name').textContent = cafe;
+    detail.querySelector('.address').textContent = branches.get(cafe);
+    detail.querySelector('.category').textContent = row.dataset.category;
+    const channels = detail.querySelectorAll('.channel');
+    row.querySelectorAll('td.price:not(.difference)').forEach((cell, index) => {
+      const panel = channels[index];
+      const price = cell.querySelector('a');
+      if (!price) {
+        line(panel, 'No verified price for this branch.');
+        return;
+      }
+      const link = price.cloneNode(false);
+      link.removeAttribute('aria-label');
+      link.textContent = panel.querySelector('h3').textContent;
+      link.append($('#source-notes nav .icon').cloneNode(true));
+      panel.querySelector('h3').replaceChildren(link);
+      const options = cell.querySelector('.options');
+      if (options) panel.append(options.cloneNode(true));
+      else line(panel, [cell.dataset.size, price.textContent].filter(Boolean).join(' · '), 'single');
+      line(panel, cell.querySelector('.price-source').textContent, 'context');
+      if (index === 1) {
+        let note = 'Online menu. In-store prices may differ.';
+        if (row.dataset.source === 'store') note = 'Historical menu photo. Current prices may differ.';
+        else if (row.dataset.cafe === 'philz') note = 'Philz also uses DoorDash for its own online orders.';
+        line(panel, note, 'context');
+      }
+    });
+    row.after(detail);
+    row.classList.add('expanded');
+    row.querySelector('a').setAttribute('aria-expanded','true');
+    expanded = row;
+  }
+
+  function render() {
+    const s = state();
+    const terms = normalize(s.q).trim().split(/\s+/).filter(Boolean);
+    if (expanded) {
+      tbody.querySelector('.detail').remove();
+      expanded.classList.remove('expanded');
+      expanded.querySelector('a').setAttribute('aria-expanded','false');
+      expanded = null;
     }
-    tbody.append(fragment);
-    document.querySelector('#count').textContent = `${count} ${count === 1 ? 'item' : 'items'} · ${both} with both prices`;
-    document.querySelector('#empty').hidden = count !== 0;
-    filters.forEach(select => {
+    if (search.value !== s.q) search.value = s.q;
+    $('#clear-search').hidden = !s.q;
+    compared.checked = s.compared;
+    matched.checked = s.matched;
+    $('.compare-options').hidden = !s.compared;
+    document.body.classList.toggle('show-sources',s.sources);
+    $('#source-notes').hidden = !s.sources;
+    sources.href = url({...s,sources:!s.sources});
+    sources.setAttribute('aria-expanded',String(s.sources));
+
+    sortRows(s);
+    let count = 0, candidates = 0, pairs = 0;
+    const filtered = url({...s,item:''});
+    for (const row of rows) {
+      const d = row.dataset;
+      const hasBoth = d.direct !== '' && d.dd !== '';
+      const eligible = (s.cafe === 'all' || d.cafe === s.cafe) &&
+        (s.kind === 'all' || d.kind === s.kind) && (s.source === 'all' || d.source === s.source) &&
+        terms.every(term => row.searchText.includes(term));
+      if (eligible) {
+        candidates++;
+        if (hasBoth) pairs++;
+      }
+      row.hidden = !eligible || (s.compared && !hasBoth) || (s.matched && d.diff === '');
+      if (row.hidden) continue;
+      count++;
+      const selected = d.item === s.item;
+      row.querySelector('.item-link').href = selected ? filtered : filtered + (filtered.includes('?') ? '&' : '?') + 'item=' + d.item;
+      if (selected) showItem(row);
+    }
+    const total = document.createElement('span');
+    total.className = 'totals';
+    total.textContent = ' · ' + pairs + ' with both prices';
+    $('#count').textContent = count + (count === 1 ? ' item' : ' items');
+    if (!s.compared && pairs) $('#count').append(total);
+    $('#empty').hidden = count !== 0;
+    if (!count) {
+      const noSizes = s.matched && pairs > 0;
+      const noPairs = s.compared && candidates > 0 && !pairs;
+      const emptyLink = $('#empty a');
+      $('#empty h2').textContent = noSizes ? 'No matching sizes' : noPairs ? 'No items with both prices' : 'No matching items';
+      $('#empty p').textContent = noSizes
+        ? 'These items have two prices, but the same size could not be verified on independent menus.'
+        : noPairs ? 'Only one price source is available for each item in this selection.'
+        : 'Try a shorter search or clear your filters.';
+      emptyLink.textContent = noSizes ? 'Show both prices' : noPairs ? 'Include single prices' : 'Clear filters';
+      emptyLink.href = noSizes || noPairs ? url({...s,matched:false,compared:noSizes,item:''}) : location.pathname;
+    }
+    for (const select of filters) {
       select.value = s[select.dataset.filter];
       select.parentElement.classList.toggle('is-filtered', select.value !== 'all');
       pickers.get(select).sync();
-    });
-    document.querySelector('#reset').hidden = !s.q && !s.compared && s.cafe === 'all' && s.kind === 'all' && s.source === 'all' && s.sort === 'name' && s.dir === 'asc';
-    sortLinks.forEach(link => {
-      const active = s.sort === link.dataset.sort;
-      link.closest('th').setAttribute('aria-sort',active ? s.dir === 'asc' ? 'ascending' : 'descending' : 'none');
-      link.querySelector('span').textContent = active ? s.dir === 'asc' ? '↑' : '↓' : '';
-      link.href = url({...s,sort:link.dataset.sort,dir:active && s.dir === 'asc' ? 'desc' : 'asc'});
-    });
+    }
+    $('#reset').hidden = !s.q && !s.compared && s.cafe === 'all' && s.kind === 'all' &&
+      s.source === 'all' && s.sort === 'name' && s.dir === 'asc';
+    for (const a of categories) {
+      if (a.dataset.kind === s.kind) a.setAttribute('aria-current','page');
+      else a.removeAttribute('aria-current');
+      a.href = url({...s,item:'',kind:a.dataset.kind});
+    }
+    for (const a of headers) {
+      const active = s.sort === a.dataset.sort;
+      a.closest('th').setAttribute('aria-sort',active ? s.dir === 'asc' ? 'ascending' : 'descending' : 'none');
+      a.querySelector('.sorting use').setAttribute('href',active ? '#asc' : '#sort');
+      a.href = url({...s,item:'',sort:a.dataset.sort,dir:active && s.dir === 'asc' ? 'desc' : 'asc'});
+    }
   }
-  function navigate(next,replace=false) {
-    const dest = typeof next === 'string' ? next : url(next);
-    if (dest !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState'](null,'',dest);
+
+  function navigate(dest, replace=false) {
+    if (dest === location.pathname + location.search) return;
+    history[replace ? 'replaceState' : 'pushState'](null,'',dest);
     render();
   }
-  document.querySelector('#sources-toggle').addEventListener('click',event=>{
-    if (!isPlainClick(event)) return;
-    event.preventDefault();editingSearch=false;navigate({...state(),sources:!state().sources});
+
+  function revealItem() {
+    if (!expanded) return;
+    const bottom = expanded.nextElementSibling.getBoundingClientRect().bottom;
+    const top = expanded.getBoundingClientRect().top;
+    const header = $('thead').getBoundingClientRect().bottom;
+    if (top < header || bottom > innerHeight) expanded.scrollIntoView({block:'start'});
+  }
+
+  function revealResults() {
+    const table = $('table');
+    if (table.getBoundingClientRect().top < 0) table.scrollIntoView({block:'start'});
+  }
+
+  function filter(changes, replace=false) {
+    navigate(url({...state(),item:'',...changes}),replace);
+    revealResults();
+  }
+
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const row = event.target.closest('tr[data-item]');
+    const link = event.target.closest('a') || row?.querySelector('.item-link');
+    if (!link?.matches('.item-link, #sources-toggle, [data-sort], .categories a, #reset, [data-reset]')) return;
+    if (row && !window.getSelection().isCollapsed && !event.target.closest('a')) return;
+    event.preventDefault();
+    editingSearch = false;
+    navigate(link.pathname + link.search);
+    if (row) revealItem();
+    else if (link !== sources) revealResults();
   });
-  function isPlainClick(event) { return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey; }
-  filters.forEach(select=>select.addEventListener('change',()=>{
-    editingSearch=false;
-    navigate({...state(),[select.dataset.filter]:select.value});
-  }));
-  sortLinks.forEach(link=>link.addEventListener('click',event=>{
-    if (!isPlainClick(event)) return;
-    event.preventDefault(); editingSearch=false; navigate(link.pathname+link.search);
-  }));
-  search.addEventListener('input',()=>{
-    navigate({...state(),q:search.value},editingSearch);
-    editingSearch=true;
+  filters.forEach(select => select.addEventListener('change', () => filter({[select.dataset.filter]:select.value})));
+  compared.addEventListener('change', () => filter({compared:compared.checked, matched:false}));
+  matched.addEventListener('change', () => filter({matched:matched.checked}));
+  search.addEventListener('input', () => {
+    filter({q:search.value}, editingSearch);
+    editingSearch = true;
   });
-  search.addEventListener('blur',()=>{editingSearch=false;});
-  document.querySelector('#search-form').addEventListener('submit',event=>{event.preventDefault();editingSearch=false;});
-  document.querySelector('#clear-search').addEventListener('click',()=>{editingSearch=false;navigate({...state(),q:''});search.focus();});
-  compared.addEventListener('change',()=>{editingSearch=false;navigate({...state(),compared:compared.checked});});
-  document.querySelectorAll('#reset,[data-reset]').forEach(link=>link.addEventListener('click',event=>{
-    if (!isPlainClick(event)) return;
-    event.preventDefault();editingSearch=false;navigate(location.pathname);
-  }));
-  window.addEventListener('popstate',()=>{editingSearch=false;render();});
+  search.addEventListener('blur', () => { editingSearch=false; });
+  $('#search-form').addEventListener('submit', event => { event.preventDefault(); search.blur(); });
+  $('#clear-search').addEventListener('click', () => { filter({q:''}); search.focus(); });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && expanded && event.target.closest('tbody')) {
+      const item = expanded.querySelector('.item-link');
+      navigate(item.pathname + item.search);
+      item.focus({preventScroll:true});
+    }
+    if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey &&
+        !event.target.closest('input,textarea,select,[contenteditable],.search-select')) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
+  });
+  const topButton = $('#to-top');
+  const updateTopButton = () => { topButton.hidden = window.scrollY < innerHeight; };
+  topButton.addEventListener('click', () => {
+    window.scrollTo(0,0);
+    $('.back').focus({preventScroll:true});
+  });
+  window.addEventListener('scroll', updateTopButton, {passive:true});
+  window.addEventListener('popstate', () => { editingSearch=false; render(); });
   render();
+  revealItem();
+  updateTopButton();
 })();
