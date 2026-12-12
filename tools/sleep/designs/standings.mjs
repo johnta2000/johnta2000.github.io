@@ -1,3 +1,4 @@
+import {icon, navigation, sectionUrl} from './navigation.mjs?v=personal-1';
 import {members, memberById, metricKeys, metrics, weekdays, latestWeek, difference} from './sample.mjs';
 import {ladderAxes, ladderWeek, ladderWeeks, switchWeek} from './sample-history.mjs';
 import {rangeMark} from './finalists.mjs?v=trend-2';
@@ -9,30 +10,6 @@ const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const phone = matchMedia('(max-width: 880px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const names = {sleep:'Sleep',score:'Score',recovery:'Recovery',workout:'Workouts'};
-const symbols = {
-  moon:'<path fill="currentColor" stroke="none" d="M20.8 14.1A9.6 9.6 0 0 1 10 2.4a9.85 9.85 0 1 0 10.8 11.7Z"/><path fill="currentColor" stroke="none" d="M17 1c.65 3.8 1.5 4.6 5.3 5.4-3.8.8-4.65 1.6-5.3 5.4-.8-3.8-1.6-4.6-5.4-5.4C15.4 5.6 16.2 4.8 17 1Z"/>',
-  sleep:'<path d="M21 14a9.5 9.5 0 0 1-11-11A9.5 9.5 0 1 0 21 14Z"/><path d="M17.5 3v5m-2.5-2.5h5"/>',
-  score:'<path d="M3.5 17.5a10 10 0 1 1 17 0M12 13l5-5"/><circle cx="12" cy="13" r="1.4"/><path d="M8 20h8"/>',
-  recovery:'<path d="M3.5 11.5C-.5 5.8 6.4.3 12 6c5.6-5.7 12.5-.2 8.5 5.5M5.6 15.7 12 21l6.4-5.3"/><path d="M2 13h5l2-4 3 7 2-4 1 1h7"/>',
-  workout:'<path d="m13 2-10 12h8l-1 8 11-13h-9z"/>',
-  ladder:'<path d="M8 6h13M8 12h9M8 18h5M3 6h.5M3 12h.5M3 18h.5"/>',
-  scorecard:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16m6-16v16"/>',
-  rank:'<path d="M10 5h11M10 12h8M10 19h5"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/>',
-  compare:'<path d="M3 8h17l-4-4m5 12H4l4 4"/>',
-  close:'<path d="m6 6 12 12M6 18 18 6"/>',
-  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
-  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1M16 4.7a3.5 3.5 0 0 1 0 6.6m2 3.1q4 1.1 4 5.6"/>',
-  share:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
-  auto:'<circle cx="12" cy="12" r="8.7"/><path d="M12 3.3a8.7 8.7 0 0 0 0 17.4Z" stroke="none" fill="currentColor"/>',
-  light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  left:'<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',right:'<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
-  down:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>'
-};
-function icon(name) {
-  return `<svg class="s-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${symbols[name]}</svg>`;
-}
-
 function readState() {
   const params = new URLSearchParams(location.search);
   const week = ladderWeek(params.get('week'),params.get('night'));
@@ -87,7 +64,8 @@ function compareLink(id) {
 function topbar() {
   const theme = state.theme==='auto' ? 'System' : state.theme==='dark' ? 'Dark' : 'Light';
   return `<header class="s-top"><div>
-    ${link({view:'scorecard',member:'',metric:state.sort},icon('moon')+'<span>sleepington</span>','class="s-logo" aria-label="Sleepington scorecard"')}
+    <a href="${sectionUrl('home',state)}" class="s-logo" aria-label="Sleepington home">${icon('moon')}<span>sleepington</span></a>
+    ${navigation(state)}
     <div class="s-actions">
       ${state.member?'':compareLink('you')}
       <button data-appearance title="${theme} appearance · Change theme" aria-label="${theme} appearance · Change theme">${icon(state.theme==='dark'?'moon':state.theme)}</button>
@@ -390,7 +368,7 @@ function render() {
   const rows = rowsFor(sort,night,week);
   const dark = theme === 'dark' || (theme === 'auto' && systemDark.matches);
   document.documentElement.dataset.scheme = dark ? 'dark':'light';
-  document.body.classList.add('s-study');
+  document.body.classList.add('s-study','with-nav');
   document.title = [state.pick?'Select member':member && memberById[member].name + (state.vs?' vs '+memberById[state.vs].name:''), view==='ladder'?'Ladder':'Scorecard','Sleepington'].filter(Boolean).join(' · ');
   content.innerHTML = `${topbar()}<section class="s-space" data-mode="${view}" ${state.ranks?'data-ranks':''} ${member?'data-open':''} ${night?'':'data-whole'}>
     ${period()}
@@ -406,6 +384,7 @@ function render() {
   if (member && phone.matches) {
     const bar = content.querySelector('.s-top');
     const footer = content.querySelector('footer');
+    content.append(bar.querySelector('.h-nav'));
     footer.append(bar.querySelector('.s-actions'));
     bar.remove();
   }

@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131917" media="(prefers-color-scheme: dark)">
   <title>Group standings design review · Sleepington</title>
-  <meta name="description" content="Explore the Sleepington group scorecard, individual trends and head-to-head comparisons with four weeks of fictional readings.">
-  <meta property="og:title" content="Group scorecard · Sleepington">
-  <meta property="og:description" content="See how ten fictional friends compare across sleep, recovery and workouts.">
+  <meta name="description" content="Explore your day, compare sleep trackers and see how friends rank with fictional data.">
+  <meta property="og:title" content="Your day and group scorecard · Sleepington">
+  <meta property="og:description" content="Try the personal dashboard and group scorecard with fictional sleep, recovery and workout data.">
   <link rel="icon" href="../sleepington.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./phone.css">
@@ -18,15 +18,19 @@
   <link rel="stylesheet" href="./ladder-review.css?v=layouts-5">
   <link rel="stylesheet" href="./layout-study.css?v=layouts-5">
   <link rel="stylesheet" href="./standings.css?v=card-3">
+  <link rel="stylesheet" href="./home.css?v=personal-1">
   <script>
     const reviewView = new URLSearchParams(location.search).get('view');
-    if (!location.search || reviewView === 'ladder' || reviewView === 'scorecard') {
+    const personal = ['home','journal','connections'].includes(reviewView);
+    if (personal || !location.search || reviewView === 'ladder' || reviewView === 'scorecard') {
       document.documentElement.classList.add('standings-preview');
     }
   </script>
   <script type="module">
-    if (document.documentElement.classList.contains('standings-preview')) {
-      await import('./standings.mjs?v=card-3');
+    if (personal) {
+      await import('./home.mjs?v=personal-1');
+    } else if (document.documentElement.classList.contains('standings-preview')) {
+      await import('./standings.mjs?v=personal-1');
     } else {
       await import('./studio.js?v=card-3');
     }
@@ -45,7 +49,7 @@
     </div>
   </header>
   <main class="wrap" id="content" tabindex="-1">
-    <noscript>Enable JavaScript to open and compare the six interactive scoreboards.</noscript>
+    <noscript>Enable JavaScript to open the Sleepington preview.</noscript>
   </main>
   <aside class="wrap" id="share-fallback" hidden>
     <label for="share-text">Copy this message to your group chat</label>
