@@ -446,6 +446,7 @@ function bindStandingsControls() {
   $('#standingsSearch').addEventListener('input', filterStandingsOptions);
   $('#resetStandings').addEventListener('click', () => {
     $('#standingsOptions').querySelectorAll('input').forEach(input => input.checked = DEFAULT_STANDINGS.includes(input.value));
+    pendingStandings = [...DEFAULT_STANDINGS];
     $('#standingsSearch').value = '';
     filterStandingsOptions();
     updateStandingsSelection();
@@ -454,10 +455,12 @@ function bindStandingsControls() {
     event.preventDefault();
     const selected = [...$('#standingsOptions').querySelectorAll('input:checked')].map(input => input.value);
     if (!selected.length) { $('#standingsError').textContent = 'Choose at least one metric.'; return; }
-    selectedStandings = selected;
     try { if (!isDemo) localStorage.setItem('daylightStandingsMetrics', JSON.stringify(selected)); }
     catch { $('#standingsError').textContent='Your browser could not save this selection. Please try again.'; return; }
-    setGroupRoute({boards:selected.join(',')},true);
+    // Persist the closed view in the same step as the selection. The dialog's
+    // close event can fire after a reload or a navigation has already started.
+    setGroupRoute({tab:'standings',boards:selected.join(','),dialog:null},true);
+    selectedStandings = selected;
     pendingStandings=null;
     renderStandings();
     $('#standingsDialog').close();
