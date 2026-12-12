@@ -830,43 +830,18 @@ function setAuthState(state, message = "") {
   els.authRetry.hidden = state !== "error" || Boolean(window.Clerk?.isSignedIn);
 }
 
-function waitForClerkScripts() {
-  return new Promise((resolve, reject) => {
-    const scripts = [...document.querySelectorAll("script[data-clerk-script]")];
-    const finish = (error) => {
-      clearTimeout(timer);
-      scripts.forEach((script) => {
-        script.removeEventListener("load", check);
-        script.removeEventListener("error", failed);
-      });
-      if (error) reject(error);
-      else resolve();
-    };
-    const check = () => {
-      if (window.Clerk && window.__internal_ClerkUICtor) finish();
-    };
-    const failed = () => finish(new Error("Sign-in could not load."));
-    const timer = window.setTimeout(failed, 20000);
-    scripts.forEach((script) => {
-      script.addEventListener("load", check);
-      script.addEventListener("error", failed);
-    });
-    check();
-  });
-}
 
 async function initializeClerk() {
   let observer;
   let mountTimeout;
   try {
-    await waitForClerkScripts();
-    await window.Clerk.load({
-      ui: { ClerkUI: window.__internal_ClerkUICtor },
+    await window.SiteAuth.load({
       localization: { signIn: { start: { title: "Sign in", titleCombined: "Sign in" } } },
     });
 
     if (window.Clerk.isSignedIn) {
       await unlockApp();
+      window.SiteAuth.finishOpening();
       return;
     }
 
@@ -911,7 +886,12 @@ async function initializeClerk() {
 async function unlockApp() {
   setAuthState("verifying", "Opening your workspace…");
   try {
+    const session = window.Clerk.session;
     const viewer = await convexQuery("standups:verify", {});
+    if (!session || !window.Clerk.session || window.Clerk.session.id !== session.id) {
+      location.reload();
+      return;
+    }
     revenueOwner = viewer.email || "";
     els.accessGate.setAttribute("hidden", "");
     els.app.removeAttribute("hidden");

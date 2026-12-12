@@ -2,8 +2,6 @@
   const API_URL = "https://rapid-shark-565.convex.cloud";
   const BOARD_ID = document.documentElement?.dataset.warRoomBoard || "war-room-10012026";
   const AUTH_QUERY = BOARD_ID === "war-room-10012026" ? "warRoom:verify" : "warRoom:get";
-  const PUBLISHABLE_KEY = "pk_live_Y2xlcmsuam9obi10YS5jb20k";
-  const CLERK_ORIGIN = "https://clerk.john-ta.com";
   let callbacks;
   let sessionId = null;
   let verifiedSessionId = null;
@@ -147,43 +145,31 @@
     }
   }
 
-  function loadScript(src, publishableKey) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = src;
-      script.crossOrigin = "anonymous";
-      if (publishableKey) script.dataset.clerkPublishableKey = publishableKey;
-      script.onload = resolve;
-      script.onerror = () => { script.remove(); reject(new Error("Sign-in could not load")); };
-      document.head.append(script);
-    });
-  }
-
   async function initialize() {
     document.querySelector("#authRetry").hidden = true;
-    lock("Loading secure sign-in…");
+    lock("Opening the war room…");
     if (location.hostname !== "john-ta.com" && location.hostname !== "www.john-ta.com") {
       status().textContent = "Clerk sign-in requires john-ta.com. Open the hosted war room once this version is deployed.";
+      window.SiteAuth.finishOpening();
       document.querySelector("#hostedSignIn").hidden = false;
       return;
     }
     try {
+      if (!clerkReady) await window.SiteAuth.load();
+      // Start the board check first so Clerk's immediate listener notification
+      // cannot issue a second request. Later account changes still lock at once.
+      const initial = window.Clerk.session ? handleSession(window.Clerk.session) : mountSignIn();
       if (!clerkReady) {
-        if (!window.__internal_ClerkUICtor) await loadScript(`${CLERK_ORIGIN}/npm/@clerk/ui@1/dist/ui.browser.js`);
-        if (!window.Clerk) await loadScript(`${CLERK_ORIGIN}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, PUBLISHABLE_KEY);
-        await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
         clerkReady = true;
         window.Clerk.addListener(({ session }) => {
-          if ((session?.id || null) !== sessionId) void handleSession(session);
+          if (session !== undefined && (session?.id || null) !== sessionId) void handleSession(session);
         });
       }
-      // A signed-out first load needs the widget even though sessionId is null.
-      if (!window.Clerk.session) mountSignIn();
-      else await handleSession(window.Clerk.session);
+      await initial;
     } catch {
       lock("Secure sign-in could not load. Check your connection and retry.");
       document.querySelector("#authRetry").hidden = false;
-    }
+    } finally { window.SiteAuth?.finishOpening(); }
   }
 
   async function signOut() {

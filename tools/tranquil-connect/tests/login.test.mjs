@@ -14,21 +14,24 @@ function page({ ui = true, signedIn = false, invalid = false } = {}) {
   const ClerkUI = function () {};
   let ready;
   const context = vm.createContext({
-    URLSearchParams, atob, decodeURIComponent, escape,
+    URLSearchParams, setTimeout, clearTimeout, atob, decodeURIComponent, escape,
     location: { search: invalid ? '' : '?code=' + 'x'.repeat(72), href: 'https://www.john-ta.com/tools/tranquil-connect/?code=' + 'x'.repeat(72) },
-    document: { getElementById: element },
+    document: { getElementById: element, querySelector: () => null,
+      createElement: () => ({addEventListener(type, fn) { this[type] = fn; }, removeEventListener() {}, remove() {}}),
+      head: {append(script) { script.error(); }} },
     window: {
       __internal_ClerkUICtor: ui ? ClerkUI : undefined,
       addEventListener: (_, fn) => { ready = fn; },
       Clerk: {
         user: signedIn ? {} : null,
-        session: { getToken: async () => 'test.' + btoa(JSON.stringify({ aud: 'convex' })) + '.test' },
-        load: async options => { assert.equal(options.ui.ClerkUI, ClerkUI); calls.push('load'); },
+        session: signedIn ? { getToken: async () => 'test.' + btoa(JSON.stringify({ aud: 'convex' })) + '.test' } : null,
+        load: async options => { if (ui) assert.equal(options.ui.ClerkUI, ClerkUI); else assert.equal(typeof options.ui.ClerkUI.then, 'function'); calls.push('load'); },
         mountSignIn: () => calls.push('mount'), addListener() {},
       },
     },
     fetch: async () => ({ ok: true, json: async () => ({ status: 'success', value: { connected: true } }) }),
   });
+  vm.runInContext(readFileSync(new URL('../../../assets/js/site-auth.js', import.meta.url), 'utf8'), context);
   vm.runInContext(source, context);
   return { run: () => ready(), element, calls };
 }

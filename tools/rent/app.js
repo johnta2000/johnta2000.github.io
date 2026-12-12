@@ -11,7 +11,7 @@
   let paymentTarget, configTarget, voidTarget, paymentAttempt, configAttempt, noteAttempt;
   const workspace=RentWorkspace({call,status:(text,conflict=false)=>{$('draft-sync').textContent=text;$('draft-conflict').hidden=!conflict;}});
   let capture;
-  let latestLedger={months:[],payments:[]},latestDocuments={files:[]},applyingRoute=false,routeQueued=false;
+  let latestLedger={months:[],payments:[]},applyingRoute=false,routeQueued=false;
   const sheet = RentSheet({ root: $('rent-sheet'), save: args => call('mutation', 'saveGrid', args), refreshed: () => refresh(), selectMonth: month => navigate(month), cellControls:(month,payer)=>captureControl(month,payer),workspace,requestSave:()=>capture.save(),attachmentCount:()=>capture?.count()||0,attachFiles:(files,m,p)=>capture.add(files,m,p),reviewCount:()=>records.unmatchedCount(),reviewProof:()=>records.openUnmatched(),canEdit: () => { if (dirty || busy || records.hasChanges()) { notice('Save your monthly note or finish the pending save before editing the sheet.'); return false; } return true; } });
   const records = RentRecords({root:$('rent-records'),workspace,call:(kind,name,args)=>call(kind,'rentRecords:'+name,args),fileRequest,refresh,canEdit:()=>{if(busy||dirty||sheet.hasChanges()){notice('Save your rent edits before changing documents or payment checks.');return false;}return true;}});
   capture=RentCapture({sheet,workspace,call,fileRequest,refresh,review:(m,p)=>records.openPayments(m,p),canOpen:()=>{if(busy||dirty||records.hasChanges()){notice('Save your note or finish the active edit first.');return false;}return true;}});
@@ -26,10 +26,10 @@
     try { value = await current.getToken({ template: 'convex' }); } catch {}
     return value;
   }
-  async function call(kind, name, args = {}) {
+  async function call(kind, name, args = {}, tokenRequest) {
     const generation = epoch, current = session;
     if (!current) throw Error('Sign in again.');
-    const bearer = await token(current);
+    const bearer = await (tokenRequest || token(current));
     if (generation !== epoch) throw Error('Session changed.');
     const response = await fetch(`${API}/api/${kind}`, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` }, body: JSON.stringify({ path: name.includes(':') ? name : `rent:${name}`, args, format: 'json' }) });
     const result = await response.json();
@@ -46,6 +46,7 @@
   function lock(value) { busy = value; document.querySelectorAll('#app button, dialog button[type=submit], #month').forEach(n => n.disabled = value); sheet.setLocked(value); records.setLocked(value); if(value)$('sync').textContent='Saving…'; else if($('sync').textContent==='Saving…')$('sync').textContent=''; }
   function clearPrivate() {
     workspace.clear();capture?.clear();sheet.clear(); records.clear();
+    latestLedger={months:[],payments:[]};applyingRoute=routeQueued=false;
     ++serial; data = calc = totals = null; busy = dirty = false; paymentTarget = configTarget = voidTarget = paymentAttempt = configAttempt = noteAttempt = null;
     document.querySelectorAll('dialog').forEach(d => d.close());
     document.querySelectorAll('dialog input, dialog textarea, #note').forEach(n => n.value = '');
@@ -53,14 +54,25 @@
     ['remaining','collection-copy','received','target','gross','parking','total','source-note','sync','config-preview','payment-month','config-month','payment-error','config-error','void-error'].forEach(id => $(id).textContent = '');
     $('draft-conflict').hidden=true;$('draft-sync').textContent='';$('requests').checked = false; $('note').disabled=$('requests').disabled=false; picker?.sync(); $('app').hidden = true; $('dashboard').hidden = true; notice(); lock(false);
   }
+  function readMonth(month, auth = token(session)) {
+    return Promise.all([
+      call('query', 'dashboard', { month }, auth),
+      call('query', 'ledger', {}, auth),
+      call('query', 'rentRecords:overview', {}, auth),
+    ]);
+  }
+  function showMonth(month, [result, ledger, documents]) {
+    latestLedger=ledger;capture.load(ledger,documents);data = result; dirty = false; noteAttempt = null; records.load(documents,ledger); render(); sheet.load(ledger, month); $('sync').textContent = 'Up to date';
+  }
   async function refresh(force=false) {
+    if (!session) return;
     const generation = epoch, request = ++serial, month = $('month').value;
     $('sync').textContent = 'Loading…';
     try {
-      const [result, ledger, documents] = await Promise.all([call('query', 'dashboard', { month }), call('query', 'ledger'),call('query','rentRecords:overview')]);
+      const result = await readMonth(month);
       if (generation !== epoch || request !== serial || month !== $('month').value) return;
       if (!force&&(dirty || sheet.hasChanges() || records.hasChanges())) { $('sync').textContent='Unsaved changes'; return; }
-      latestLedger=ledger;latestDocuments=documents;capture.load(ledger,documents);data = result; dirty = false; noteAttempt = null; records.load(documents,ledger); render(); sheet.load(ledger, month); $('sync').textContent = 'Up to date';
+      showMonth(month, result);
     } catch (e) { if (generation === epoch && request === serial) { $('sync').textContent = 'Couldn’t refresh'; notice('Couldn’t load this month. Check your connection and refresh.'); } }
   }
   const names = () => [...data.item.config.people.map(p => p.name), 'Affil'];
@@ -107,17 +119,33 @@
     if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return;
     RentRoute.go({month,year:month.slice(0,4),view:null,payer:null,id:null});
   }
-  async function applyRoute(){if(!session||!data)return;if(applyingRoute){routeQueued=true;return;}applyingRoute=true;try{
-    const r=RentRoute.read();records.closeView();records.syncRoute();if(/^20\d{2}-(0[1-9]|1[0-2])$/.test(r.month||''))$('month').value=r.month;
-    if(!capture.pending()&&!records.hasChanges())await refresh(true);
-    if(JSON.stringify(r)!==JSON.stringify(RentRoute.read())){routeQueued=true;return;}
-    if(r.view==='entry'){records.closeView();capture.open($('month').value,Number(r.payer||0),true);}
-    else {capture.close(false);if(r.view==='proof')records.openPayments($('month').value,Number(r.payer||0));else if(['file','bill','unmatched','upload','choose-proof','link-proof'].includes(r.view))records.restoreRoute(r);else records.closeView();}
-    for(const [view,id] of [['payment','payment-dialog'],['calculation','config-dialog'],['void','void-dialog']])if(r.view!==view)$(id).close();
-    if(r.view==='payment'&&!$('payment-dialog').open)openPayment(Number(r.payer||0));
-    if(r.view==='calculation'&&!$('config-dialog').open)openConfig(!data.item);
-    if(r.view==='void'&&r.id&&!$('void-dialog').open){voidTarget=r.id;$('void-dialog').showModal();}
-  }finally{applyingRoute=false;if(!RentRoute.read().view)window.rentRestoreFocus?.();if(routeQueued){routeQueued=false;void applyRoute();}}}
+  async function applyRoute(loadedMonth){
+    if(!session||!data)return;
+    if(applyingRoute){routeQueued=true;return;}
+    const generation=epoch;
+    applyingRoute=true;
+    try{
+      const r=RentRoute.read();records.closeView();if(/^20\d{2}-(0[1-9]|1[0-2])$/.test(r.month||''))$('month').value=r.month;
+      if(loadedMonth!==$('month').value){
+        records.syncRoute();
+        if(!capture.pending()&&!records.hasChanges())await refresh(true);
+      }
+      if(generation!==epoch)return;
+      if(JSON.stringify(r)!==JSON.stringify(RentRoute.read())){routeQueued=true;return;}
+      if(r.view==='entry'){records.closeView();capture.open($('month').value,Number(r.payer||0),true);}
+      else {capture.close(false);if(r.view==='proof')records.openPayments($('month').value,Number(r.payer||0));else if(['file','bill','unmatched','upload','choose-proof','link-proof'].includes(r.view))records.restoreRoute(r);else records.closeView();}
+      for(const [view,id] of [['payment','payment-dialog'],['calculation','config-dialog'],['void','void-dialog']])if(r.view!==view)$(id).close();
+      if(r.view==='payment'&&!$('payment-dialog').open)openPayment(Number(r.payer||0));
+      if(r.view==='calculation'&&!$('config-dialog').open)openConfig(!data.item);
+      if(r.view==='void'&&r.id&&!$('void-dialog').open){voidTarget=r.id;$('void-dialog').showModal();}
+    }finally{
+      if(generation===epoch){
+        applyingRoute=false;
+        if(!RentRoute.read().view)window.rentRestoreFocus?.();
+        if(routeQueued){routeQueued=false;void applyRoute();}
+      }
+    }
+  }
   window.addEventListener('rent-route',()=>void applyRoute());
   function offsetMonth(delta) { const d = new Date($('month').value+'-15T12:00:00'); d.setMonth(d.getMonth()+delta); navigate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }
   function openPayment(payer=0, source=null) {
@@ -193,8 +221,23 @@
     if(state.session===undefined||(state.session?.id||null)===sessionId)return;
     session=state.session;sessionId=session?.id||null;const generation=++epoch;clearPrivate();$('gate').hidden=false;$('sign-out').hidden=!session;$('retry').hidden=true;
     if(!session){$('gate-message').textContent='Sign in with an approved email to open the shared rent tracker.';$('sign-in').hidden=false;if(!mounted){window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:location.origin+location.pathname+location.search,appearance:{variables:{colorPrimary:'#2349ce'}}});mounted=true;}return;}
-    if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Checking access…';
-    try{const identity=await call('query','verify');if(generation!==epoch)return;await workspace.load(identity.email);if(generation!==epoch)return;capture.restore();sheet.restore();records.restore();$('gate').hidden=true;$('app').hidden=false;await refresh(true);await applyRoute();}catch(e){if(generation!==epoch)return;$('gate-message').textContent=/not authorized/.test(e.message)?'This account doesn’t have access to Rent. Sign out and use an approved email.':'The rent workspace couldn’t load. Try again.';$('retry').hidden=false;}
+    if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Opening Rent…';
+    try{
+      // Every read checks the Rent allowlist. Only the local draft key needs the verified email.
+      const month=$('month').value, auth=token(session);
+      const [identity,draft,result]=await Promise.all([
+        call('query','verify',{},auth),
+        call('query','rentDrafts:get',{},auth),
+        readMonth(month,auth),
+      ]);
+      if(generation!==epoch)return;
+      await workspace.load(identity.email,draft);
+      if(generation!==epoch)return;
+      capture.restore();sheet.restore();records.restore();
+      $('gate').hidden=true;$('app').hidden=false;
+      showMonth(month,result);
+      await applyRoute(month);
+    }catch(e){if(generation!==epoch)return;clearPrivate();$('gate').hidden=false;$('gate-message').textContent=/not authorized/.test(e.message)?'This account doesn’t have access to Rent. Sign out and use an approved email.':'The rent workspace couldn’t load. Try again.';$('retry').hidden=false;}
   }
   $('sign-out').onclick=async()=>{++epoch;session=null;sessionId=undefined;clearPrivate();$('gate').hidden=false;$('gate-message').textContent='Signing out…';try{await window.Clerk.signOut();await sessionChanged({session:null});}catch{$('gate-message').textContent='Sign-out failed. Try again.';}};
   $('retry').onclick=()=>location.reload();
@@ -202,6 +245,6 @@
   window.addEventListener('offline',()=>{if(session)notice('You’re offline. Keep this page open to retry unsaved changes when you reconnect.');});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
   setInterval(()=>{if(session&&data&&!dirty&&!busy&&!sheet.hasChanges()&&!records.hasChanges()&&!document.hidden&&!document.querySelector('dialog[open]'))void refresh();},30000);
-  async function start(){try{await new Promise((resolve,reject)=>{let ticks=0;const timer=setInterval(()=>{if(window.Clerk&&window.__internal_ClerkUICtor){clearInterval(timer);resolve();}else if(++ticks>200){clearInterval(timer);reject(Error('Sign-in timed out'));}},100);});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});window.Clerk.addListener(sessionChanged);await sessionChanged({session:window.Clerk.session||null});}catch{clearPrivate();$('gate-message').textContent='Sign-in couldn’t load. Use john-ta.com and check your connection.';$('retry').hidden=false;}}
+  async function start(){try{await window.SiteAuth.connect(sessionChanged);}catch{clearPrivate();$('gate-message').textContent='Sign-in couldn’t load. Use john-ta.com and check your connection.';$('retry').hidden=false;}}
   void start();
 })();

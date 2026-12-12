@@ -52,7 +52,13 @@
     for(const n of visible){const b=button('',()=>void openNote(n._id));b.className=`ticket${current?.item._id===n._id?' selected':''}`;b.dataset.id=n._id;b.setAttribute('aria-pressed',String(current?.item._id===n._id));b.append(node('strong',n.title),node('p',n.context||'Screenshot or quick note'),node('time',new Date(n.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})));$('tickets').append(b);}
     if(!visible.length)$('tickets').append(node('p',q?'No matching notes.':queue==='trash'?'Trash is empty.':queue==='resolved'?'Finished notes will live here.':queue==='waiting'?'Nothing waiting right now.':'Nothing to follow up on. Add a note whenever you need one.','empty'));
   }
-  async function refresh(){if(!session)return false;const serial=++request,generation=epoch;try{const data=await call('query','list',{includeDeleted:true});if(serial!==request||generation!==epoch)return false;notes=data;renderQueue();return true;}catch(e){if(generation===epoch)notice(errorText(e));return false;}}
+  async function refresh(){
+    if(!session)return false;
+    const serial=++request,generation=epoch;
+    const data=await call('query','list',{includeDeleted:true});
+    if(serial!==request||generation!==epoch)return false;
+    notes=data;renderQueue();return true;
+  }
   function snapshot(){const richText=RallyNoteRichText.normalizeRichText(RallyNoteEditor.fromDOM(editor.element));return {title:$('note-title').value.trim(),richText};}
   function touch(){if(isDeleted(current?.item)||moving)return;dirty=true;saveError=false;savedState('Unsaved');clearTimeout(saveTimer);if(!moving)saveTimer=setTimeout(()=>void saveNote(),900);}
   function applyItem(item){const index=notes.findIndex(n=>n._id===item._id);if(index<0)notes.unshift(item);else notes[index]=item;renderQueue();}
@@ -153,12 +159,16 @@
   document.addEventListener('paste',e=>{if(!session||$('app').hidden)return;const files=[...e.clipboardData.items].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();e.stopPropagation();void addFiles(files);}},true);
   document.addEventListener('dragover',e=>{if(session&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();$('detail').classList.add('dragging');}});document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('detail').classList.remove('dragging');});document.addEventListener('drop',e=>{if(!session||!e.dataTransfer.files.length)return;e.preventDefault();$('detail').classList.remove('dragging');void addFiles([...e.dataTransfer.files]);});
   window.addEventListener('beforeunload',e=>{if(dirty||saving||pendingFiles.length||uploading){e.preventDefault();e.returnValue='';}});
-  async function sessionChanged(state){if(state.session===undefined||(state.session?.id||null)===sessionId)return;session=state.session;sessionId=session?.id||null;const generation=++epoch;resetPrivate();$('gate').hidden=false;$('sign-out').hidden=!session;
+  async function sessionChanged(state){if(state.session===undefined||(state.session?.id||null)===sessionId)return;session=state.session;sessionId=session?.id||null;const generation=++epoch;resetPrivate();$('gate').hidden=false;$('sign-out').hidden=!session;$('retry-auth').hidden=true;
     if(!session){$('gate-message').textContent='Sign in to open your notes.';$('sign-in').hidden=false;if(!mounted){const returnUrl=location.origin+location.pathname;window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:returnUrl,appearance:{variables:{colorPrimary:'#2349ce'}}});mounted=true;}return;}
     if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Opening your notes…';
-    try{await call('query','verify');if(generation!==epoch)return;$('gate').hidden=true;$('app').hidden=false;$('new').hidden=false;await refresh();}catch(e){if(generation!==epoch)return;$('gate-message').textContent=/not authorized/.test(e.message)?'This account doesn’t have access. Use your approved email.':'Your notes couldn’t load. Try again.';$('retry-auth').hidden=false;}}
+    try{
+      // The list query runs the same Questions-only owner check as verify.
+      if(!await refresh()||generation!==epoch)return;
+      $('gate').hidden=true;$('app').hidden=false;$('new').hidden=false;
+    }catch(e){if(generation!==epoch)return;$('gate-message').textContent=/not authorized/.test(e.message)?'This account doesn’t have access. Use your approved email.':'Your notes couldn’t load. Try again.';$('retry-auth').hidden=false;}}
   $('sign-out').onclick=async()=>{++epoch;session=null;sessionId=undefined;resetPrivate();$('gate').hidden=false;$('gate-message').textContent='Signing out…';try{await window.Clerk.signOut();await sessionChanged({session:null});}catch{$('gate-message').textContent='Sign-out failed. Try again.';}};$('retry-auth').onclick=()=>location.reload();
   window.addEventListener('offline',()=>{clearTimeout(saveTimer);notice('You’re offline. Keep this page open; your unsaved note is still here.');});window.addEventListener('online',()=>{notice();if(dirty&&!saveError)void saveNote();});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-  async function start(){try{await new Promise((resolve,reject)=>{let ticks=0;const timer=setInterval(()=>{if(window.Clerk&&window.__internal_ClerkUICtor){clearInterval(timer);resolve();}else if(++ticks>200){clearInterval(timer);reject(Error('Sign-in timed out'));}},100);});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});window.Clerk.addListener(sessionChanged);await sessionChanged({session:window.Clerk.session||null});}catch{resetPrivate();$('gate-message').textContent='Sign-in couldn’t load. Check your connection and try again.';$('retry-auth').hidden=false;}}
+  async function start(){try{await window.SiteAuth.connect(sessionChanged);}catch{resetPrivate();$('gate-message').textContent='Sign-in couldn’t load. Check your connection and try again.';$('retry-auth').hidden=false;}}
   void start();
 })();

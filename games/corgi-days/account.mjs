@@ -125,8 +125,7 @@ async function legacyChoice() {
 }
 async function start() {
   try {
-    const clerk = window.Clerk;
-    await clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
+    const clerk = await window.SiteAuth.load();
     session = clerk.session;
     const id = session?.id ?? null;
     clerk.addListener(state=>{

@@ -15,3 +15,12 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
 button:hover { text-decoration-color: currentColor; }
 button:focus-visible { outline: 2px solid #242424; outline-offset: 5px; }
 @media (max-width: 450px) { #sign-in .cl-card { padding: 20px; } }
+
+/* Reserve space for the first results without displaying old account links. */
+#directory:has(#empty[hidden]) #apps:empty {
+  min-height: 136px;
+  background: repeating-linear-gradient(transparent 0 7px, currentColor 7px 18px, transparent 18px 48px) left top / 24% 100% no-repeat,
+              repeating-linear-gradient(transparent 0 7px, currentColor 7px 18px, transparent 18px 48px) right top / 68% 100% no-repeat;
+  opacity: .06;
+}
+body:has(#retry:not([hidden])) #directory #apps:empty { display: none; }

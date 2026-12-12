@@ -47,12 +47,14 @@
     }
     $('results').innerHTML=html+'</tbody></table></div>';
   }
-  async function load(){
+  async function load(opening=false){
     const generation=epoch;loaded=false;rows=[];error('');$('refresh').disabled=true;render();
-    try{let cursor=null;do{const result=await call('query','list',{paginationOpts:{numItems:100,cursor}});if(generation!==epoch)return;rows.push(...result.page);cursor=result.isDone?null:result.continueCursor;render();}while(cursor);
+    try{let cursor=null;do{const result=await call('query','list',{paginationOpts:{numItems:100,cursor}});if(generation!==epoch)return;rows.push(...result.page);cursor=result.isDone?null:result.continueCursor;render();
+      // list is owner-guarded. Show the first approved page while the rest streams in.
+      if(opening){$('gate').hidden=true;$('app').hidden=false;opening=false;}}while(cursor);
       if(generation!==epoch)return;loaded=true;const dates=rows.map(r=>r.order.date).sort();
       $('coverage').textContent=rows.length?`${rows.length} imported records · ${M.date(dates[0])}–${M.date(dates.at(-1))}. Imported records only; completeness has not been verified.`:'No history imported yet. Connect your Costco history to start your archive.';render();
-    }catch(e){if(generation===epoch){error('History could not finish loading. Refresh to try again.');$('coverage').textContent='History is incomplete because loading failed.';}}
+    }catch(e){if(opening)throw e;if(generation===epoch){error('History could not finish loading. Refresh to try again.');$('coverage').textContent='History is incomplete because loading failed.';}}
     finally{if(generation===epoch)$('refresh').disabled=false;}
   }
   async function fileRequest(query, options={}){
@@ -111,7 +113,7 @@
     if(state.session===undefined)return;const id=state.session?.id||null;if(id===sessionId)return;sessionId=id;session=state.session||null;const generation=++epoch;clearPrivate();$('gate').hidden=false;$('sign-out').hidden=!session;$('retry-auth').hidden=true;
     if(!session){$('gate-message').textContent='Sign in with your authorized John Ta account to view your Costco history.';$('sign-in').hidden=false;if(!mounted){window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:location.origin+location.pathname});mounted=true;}return;}
     if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Checking private access…';
-    try{await call('query','verify');if(generation!==epoch)return;$('gate').hidden=true;$('app').hidden=false;await load();}
+    try{await load(true);}
     catch(e){if(generation!==epoch)return;$('gate-message').textContent=/not authorized/.test(e.message)?'This account does not have access to the Costco archive.':'Your archive could not load. Try again.';$('retry-auth').hidden=false;}
   }
   const picker=window.SearchableSelect?.enhance($('channel'));
@@ -136,6 +138,6 @@
   $('sign-out').onclick=async()=>{++epoch;session=null;sessionId=undefined;clearPrivate();$('gate').hidden=false;$('gate-message').textContent='Signing out…';try{await window.Clerk.signOut();await sessionChanged({session:null});}catch{$('gate-message').textContent='Sign-out could not complete. Try again.';}};
   document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$('app').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();$('search').focus();}});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-  async function start(){try{await new Promise((resolve,reject)=>{const scripts=[...document.querySelectorAll('[data-clerk-script]')];const timer=setTimeout(()=>reject(Error('Sign-in timed out.')),20000);function check(){if(window.Clerk&&window.__internal_ClerkUICtor){clearTimeout(timer);resolve();}}scripts.forEach(s=>{s.addEventListener('load',check);s.addEventListener('error',()=>{clearTimeout(timer);reject(Error('Sign-in unavailable.'));});});check();});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});window.Clerk.addListener(state=>void sessionChanged(state));await sessionChanged({session:window.Clerk.session||null});}catch{$('gate-message').textContent='Sign-in could not load. Open this page on john-ta.com and try again.';$('retry-auth').hidden=false;}}
+  async function start(){try{await window.SiteAuth.connect(sessionChanged);}catch{$('gate-message').textContent='Sign-in could not load. Open this page on john-ta.com and try again.';$('retry-auth').hidden=false;}}
   void start();
 })();

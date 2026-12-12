@@ -377,7 +377,7 @@
   }
   function changed({session:next}) {
     if(next===undefined)return;const id=next?.id||null;if(id===sessionId)return;sessionId=id;session=next||null;++epoch;clearPrivate();void storedCapture('prune');$('gate').hidden=false;$('sign-out').hidden=!session;
-    if(session){$('gate-message').textContent='Opening your private library…';void load();return;}
+    if(session){$('gate-message').textContent='Opening your private library…';return load();}
     $('sign-in').hidden=false;$('gate-message').textContent='Sign in with your approved email address to access PDP records.';
     if(!mounted){const dest=location.href.split('#')[0];window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:dest,signUpForceRedirectUrl:dest});mounted=true;}
   }
@@ -418,6 +418,6 @@
   }
   document.addEventListener('visibilitychange',refreshCopyChecks);
   setInterval(refreshCopyChecks,10*60*1000);
-  async function start(){try{await new Promise((resolve,reject)=>{const start=Date.now();const check=()=>{if(window.Clerk&&window.__internal_ClerkUICtor)resolve();else if(Date.now()-start>20000)reject(Error('Sign-in could not load. Please retry.'));else setTimeout(check,100);};check();});await Promise.race([window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor},appearance:{variables:{colorPrimary:'#171717',colorText:'#171717',colorTextSecondary:'#666666',colorBackground:'#ffffff',colorDanger:'#333333',colorSuccess:'#333333',colorWarning:'#555555',colorNeutral:'#333333'}}}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Sign-in timed out.')),20000))]);changed({session:window.Clerk.session});window.Clerk.addListener(changed);}catch(error){$('gate-message').textContent=error.message;$('retry').hidden=false;}}
+  async function start(){try{await window.SiteAuth.connect(changed,{appearance:{variables:{colorPrimary:'#171717',colorText:'#171717',colorTextSecondary:'#666666',colorBackground:'#ffffff',colorDanger:'#333333',colorSuccess:'#333333',colorWarning:'#555555',colorNeutral:'#333333'}}});}catch(error){$('gate-message').textContent=error.message;$('retry').hidden=false;}}
   void start();
 })();

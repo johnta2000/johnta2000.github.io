@@ -8,6 +8,7 @@
   <title>Facebook group member counts</title>
   <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
   <link rel="preconnect" href="https://merry-zebra-914.convex.cloud" crossorigin>
+  <script defer src="/assets/js/site-auth.js?v=20261212-1"></script>
   <style>
     :root {
       color-scheme: light;
@@ -100,7 +101,7 @@
       <p class="meta" id="date" hidden></p>
       <div class="group-actions meta">
         <a id="sign-in" hidden href="https://accounts.john-ta.com/sign-in?redirect_url=https%3A%2F%2Fwww.john-ta.com%2Ftools%2Ffacebook-group-members%2F">Sign in to view groups</a>
-        <span id="access-status" role="status">Checking access…</span>
+        <span id="access-status" role="status">Opening tracker…</span>
         <button id="sign-out" type="button" hidden>Switch account</button>
       </div>
     </header>
@@ -128,6 +129,6 @@
       </section>
     </div>
   </main>
-  <script defer src="app.js?v=20261212-private"></script>
+  <script defer src="app.js?v=20261212-private-session"></script>
 </body>
 </html>

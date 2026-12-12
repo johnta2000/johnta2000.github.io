@@ -45,6 +45,7 @@ async function open(t, { width = 1200, signedIn = true, denied = false, pending,
         { status: "success", value: history } });
     }
     if (url.origin !== new URL(base).origin) return route.abort();
+    if (url.pathname === "/assets/js/site-auth.js") return route.fulfill({ contentType: "text/javascript", path: path.resolve(__dirname, "../../../assets/js/site-auth.js") });
     if (url.pathname.endsWith("/app.js")) return route.fulfill({ contentType: "text/javascript", body: js });
     if (url.pathname === new URL(base).pathname) return route.fulfill({ contentType: "text/html", body: html });
     return route.abort();

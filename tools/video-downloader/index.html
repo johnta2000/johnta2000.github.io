@@ -10,7 +10,8 @@
   <link rel="stylesheet" href="/assets/css/site-design.css?v=white-cobalt-2">
   <link rel="stylesheet" href="./styles.css?v=private-1">
   <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
-  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <link rel="preconnect" href="https://dashing-heron-837.convex.cloud" crossorigin>
+  <script defer fetchpriority="high" crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="./app.js?v=private-1"></script>
 </head>
 <body>
@@ -26,7 +27,7 @@
       <span id="worker" role="status" hidden></span>
     </div>
     <section id="gate" aria-label="Access">
-      <p id="access" role="status">Checking access…</p>
+      <p id="access" role="status">Opening downloads…</p>
       <a class="primary" hidden id="sign-in" href="https://accounts.john-ta.com/sign-in?redirect_url=https%3A%2F%2Fwww.john-ta.com%2Ftools%2Fvideo-downloader%2F">Sign in</a>
       <button id="retry" hidden>Try again</button>
       <noscript>Enable JavaScript to sign in.</noscript>

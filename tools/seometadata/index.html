@@ -18,7 +18,8 @@
     [hidden]{display:none!important}
   </style>
   <link rel="preconnect" href="https://merry-zebra-914.convex.cloud" crossorigin>
-  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <script defer fetchpriority="high" crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="/assets/js/private-tool.js?v=1"></script>
 </head>
 <body data-tool="metadata">
@@ -26,7 +27,7 @@
     <a href="/">John Ta</a>
     <section>
       <h1>Private tool</h1>
-      <p id="access-status" role="status">Checking sign-in…</p>
+      <p id="access-status" role="status">Opening…</p>
       <noscript>Enable JavaScript to sign in.</noscript>
       <a hidden id="sign-in">Sign in</a>
       <button hidden id="retry">Retry</button>

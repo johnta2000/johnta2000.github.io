@@ -288,7 +288,7 @@ window.WarRoomAuth.start({
     state = mergeSeedWithSaved(createFallbackState(), saved || loadState());
     render();
     populateAddControls();
-    playStickerLoader();
+    unlockWarRoom();
   },
 });
 
@@ -856,32 +856,6 @@ function unlockWarRoom() {
   document.body.classList.remove("locked");
 }
 
-function playStickerLoader() {
-  passwordGate.setAttribute("hidden", "");
-  stickerLoader.textContent = "";
-  stickerLoader.removeAttribute("hidden");
-  document.body.classList.add("locked");
-
-  const columns = 9;
-  const rows = 6;
-  const stickerCount = columns * rows;
-  for (let index = 0; index < stickerCount; index += 1) {
-    const column = index % columns;
-    const row = Math.floor(index / columns);
-    const sticker = document.createElement("img");
-    sticker.src = "../projects/war-room/war-cat-sticker.png";
-    sticker.alt = "";
-    sticker.className = "sticker-rain";
-    sticker.style.setProperty("--x", `${(column + 0.5) * (100 / columns)}vw`);
-    sticker.style.setProperty("--y", `${row * 18 + 4}vh`);
-    sticker.style.setProperty("--r", `${(column % 2 === 0 ? -1 : 1) * (8 + Math.random() * 12)}deg`);
-    sticker.style.setProperty("--s", `${0.62 + Math.random() * 0.32}`);
-    sticker.style.animationDelay = `${row * 105 + column * 22}ms`;
-    stickerLoader.append(sticker);
-  }
-
-  window.setTimeout(unlockWarRoom, 1450);
-}
 
 function openAddModal() {
   addModal.removeAttribute("hidden");

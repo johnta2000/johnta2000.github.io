@@ -203,17 +203,6 @@ function acceptsConvex(token) {
   }
 }
 
-function loadClerk() {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js";
-    script.dataset.clerkPublishableKey = "pk_live_Y2xlcmsuam9obi10YS5jb20k";
-    script.onload = () => window.Clerk ? resolve(window.Clerk) : reject(new Error("Secure sign-in is unavailable."));
-    script.onerror = () => reject(new Error("Secure sign-in is unavailable."));
-    document.head.append(script);
-  });
-}
-
 let activeSession;
 let controller;
 let suspended = false;
@@ -315,8 +304,7 @@ async function openTracker() {
     return;
   }
   try {
-    const clerk = await loadClerk();
-    await clerk.load({ runtimeEnvironment: "headless" });
+    const clerk = await window.SiteAuth.load({ runtimeEnvironment: "headless" });
     get("sign-out").addEventListener("click", async () => {
       clearTracker();
       suspended = true;

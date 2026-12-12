@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer data-start src="/assets/js/site-auth.js?v=20261212-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="referrer" content="no-referrer">
   <title>1-on-1s · Affil</title>
   <link rel="stylesheet" href="styles.css?v=20261010-editor1">
   <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
@@ -27,7 +31,7 @@
         <button id="unlockButton" class="primary-button">Unlock journal</button>
         <p class="hint">Your journal locks after one hour or when you reload.</p>
       </form>
-      <p id="authStatus" role="status">Loading secure sign-in…</p>
+      <p id="authStatus" role="status">Opening your journal…</p>
       <button id="signout" type="button" hidden>Sign out</button>
     </section>
 
@@ -139,9 +143,7 @@
       </div>
     </section>
   </main>
-  <script async crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-  <script async crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="rich-text.js?v=20261010-editor1"></script>
-  <script defer src="app.js?v=20261010-editor1"></script>
+  <script defer src="app.js?v=20261212-session-1"></script>
 </body>
 </html>

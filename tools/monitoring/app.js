@@ -699,11 +699,11 @@ function renderSnapshot(snapshot) {
 
 async function initializeClerk() {
   try {
-    if (!window.Clerk) throw new Error("Secure sign-in did not load. Check your connection and try again.");
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+    await window.SiteAuth.load();
 
     if (window.Clerk.isSignedIn) {
       await unlockDashboard();
+      window.SiteAuth.finishOpening();
       return;
     }
 
@@ -733,9 +733,14 @@ async function initializeClerk() {
 
 async function unlockDashboard() {
   els.authStatus.hidden = false;
-  els.authStatus.textContent = "Verifying your account with Convex…";
+  els.authStatus.textContent = "Opening monitoring…";
   try {
+    const session = window.Clerk.session;
     const result = await convexQuery("monitoring:overview", {});
+    if (!session || !window.Clerk.session || window.Clerk.session.id !== session.id) {
+      location.reload();
+      return;
+    }
     if (!result.snapshot) throw new Error("Secure monitor data has not been synced yet.");
     renderSnapshot(result.snapshot);
     els.gate.hidden = true;

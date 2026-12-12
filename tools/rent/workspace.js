@@ -19,7 +19,7 @@ window.RentWorkspace = function({call,status}) {
     }
   });return chain;}
   return {
-    async load(email){owner=email;const g=++generation;const [remote,cached]=await Promise.all([call('query','rentDrafts:get'),local(false,null,owner+':'+tab)]);if(g!==generation)return;
+    async load(email, draft=call('query','rentDrafts:get')){owner=email;const g=++generation;const [remote,cached]=await Promise.all([draft,local(false,null,owner+':'+tab)]);if(g!==generation)return;
       version=remote?.version||0;state=remote?JSON.parse(remote.value):{};dirty=false;attempt=null;conflict=false;
       if(cached&&!cached.dirty&&cached.version===version&&JSON.stringify(cached.state,(k,v)=>k==='blob'?undefined:v)===(remote?.value||'{}'))state=cached.state;
       if(cached?.dirty){if(cached.attempt&&cached.attempt.requestKey===remote?.requestKey){state=cached.state;dirty=JSON.stringify(state,(k,v)=>k==='blob'?undefined:v)!==remote.value;}

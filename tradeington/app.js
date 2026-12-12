@@ -988,9 +988,6 @@
   };
   (async () => {
     try {
-      for (let i = 0; i < 200 && (!window.Clerk || !window.__internal_ClerkUICtor); i++)
-        await new Promise((r) => setTimeout(r, 100));
-      if (!window.Clerk || !window.__internal_ClerkUICtor) throw Error();
       const returnUrl = location.origin + location.pathname + destination();
       // The session listener opens this view after the invitation check. A second
       // document navigation from the sign-in widget would interrupt that handoff.
@@ -1000,8 +997,7 @@
         if (signedIn && target.href === returnUrl && (currentAuthMode() || location.href === returnUrl)) return;
         return windowNavigate(to);
       };
-      await window.Clerk.load({
-        ui: { ClerkUI: window.__internal_ClerkUICtor },
+      await window.SiteAuth.load({
         signInUrl: authUrl("sign-in"),
         signUpUrl: authUrl("sign-up"),
         ...(currentAuthMode() && {

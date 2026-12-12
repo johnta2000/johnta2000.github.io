@@ -102,7 +102,7 @@ async function init() {
     history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   }
   // Start the session handshake while the local controls are being prepared.
-  const clerkReady = !isDemo && window.Clerk?.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+  const clerkReady = !isDemo && window.SiteAuth.load();
   buildRatingScale();
   els.manualDate.value = todayPacific();
   els.heroDate.textContent = formatLongDate(todayPacific());
@@ -219,10 +219,6 @@ function bindEvents() {
 
 async function initializeClerk(clerkReady) {
   try {
-    if (!window.Clerk)
-      throw new Error(
-        "Secure sign-in did not load. Check your connection and try again.",
-      );
     await clerkReady;
 
     if (isDemo) return;

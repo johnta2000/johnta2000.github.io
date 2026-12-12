@@ -109,10 +109,16 @@
     if (mounted) { window.Clerk.unmountSignIn($('sign-in')); mounted = false; }
     $('sign-in').hidden = true; message('gate-message', 'Opening your launch workspace…');
     try {
-      await call('mutation', 'initialize', {}, session);
+      let workspace = await call('query', 'workspace', {}, session);
       if (generation !== epoch) return;
-      const workspace = await call('query', 'workspace', {}, session);
-      if (generation !== epoch) return;
+      // Seed channels only on first use. The initializer also checks for
+      // existing channels atomically if two devices open a new workspace.
+      if (!workspace.channels.length) {
+        await call('mutation', 'initialize', {}, session);
+        if (generation !== epoch) return;
+        workspace = await call('query', 'workspace', {}, session);
+        if (generation !== epoch) return;
+      }
       applyWorkspace(workspace);
     } catch (error) {
       if (generation !== epoch) return;
@@ -137,20 +143,10 @@
   window.addEventListener('beforeunload', event => { if (saving || pending.size || window.LaunchApp.hasDraft()) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('online', () => { if (paused && pending.size && !conflict) { paused = false; void flush(); } });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-  function waitForClerk() {
-    return new Promise((resolve, reject) => {
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')]; const timer = setTimeout(failed, 20000);
-      function cleanup() { clearTimeout(timer); scripts.forEach(script => { script.removeEventListener('load', check); script.removeEventListener('error', failed); }); }
-      function check() { if (window.Clerk && window.__internal_ClerkUICtor) { cleanup(); resolve(); } }
-      function failed() { cleanup(); reject(Error('Sign-in scripts could not load.')); }
-      scripts.forEach(script => { script.addEventListener('load', check); script.addEventListener('error', failed); }); check();
-    });
-  }
   async function start() {
     clearPrivate();
     try {
-      await waitForClerk(); await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-      window.Clerk.addListener(state => { void sessionChanged(state); }); await sessionChanged({ session: window.Clerk.session || null });
+      await window.SiteAuth.connect(sessionChanged);
     } catch (error) {
       clearPrivate(); message('gate-message', /Production Keys are only allowed/i.test(error.message) ? 'Open Launches on john-ta.com to sign in. Production sign-in is unavailable in this local preview.' : 'Sign-in couldn’t load. Check your connection and try again.'); $('retry-auth').hidden = false;
     }

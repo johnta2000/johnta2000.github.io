@@ -7,7 +7,7 @@ test('head loads the palette before CSS, and the boot shell never brands itself 
  assert(html.indexOf('project-theme.js')<html.indexOf('styles.css'));
  assert(!html.includes('<strong id="eventName">Lost Lands'));
  assert(html.includes('.booting #rallyApp{visibility:hidden}'));
- assert(html.includes('role="status" aria-live="polite"><strong>Rally</strong><p>Loading project…'));
+ assert(html.includes('role="status" aria-live="polite"><strong>Raveington</strong><p>Loading project…'));
 });
 test('only trusted project palette IDs are remembered before first paint; a direct link never borrows another event palette',()=>{
  const dom=new JSDOM('<meta name="theme-color">',{url:'https://example.test/tools/rally/?event=midnight',runScripts:'outside-only'}),w=dom.window;

@@ -26,7 +26,7 @@ function fixture({ signedIn = false, denied = false, failure = false, deferredRe
     addEventListener(name, callback) { events[name] = callback; },
   };
   const context = {
-    window, document: { getElementById: el, querySelectorAll: () => [] },
+    window, document: { querySelector: () => null, getElementById: el, querySelectorAll: () => [] },
     location: { origin: 'https://www.john-ta.com', pathname: '/tools/packing/', reload() {} },
     setTimeout, clearTimeout, AbortSignal, atob,
     fetch: async (_, options) => {
@@ -39,6 +39,7 @@ function fixture({ signedIn = false, denied = false, failure = false, deferredRe
       return { ok: true, json: async () => ({ status: 'success', value }) };
     },
   };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../../assets/js/site-auth.js'), 'utf8'), context);
   vm.runInNewContext(source, context);
   return { el, requests, events, clerk, session, get opened() { return opened; }, get locks() { return locks; }, get mounts() { return mounts; }, change: value => listener(value), recover: () => { failure = false; } };
 }

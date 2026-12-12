@@ -4,13 +4,12 @@ const signIn=document.getElementById("clerk-sign-in");
 const status=document.getElementById("status");
 const result=document.getElementById("result");
 
-window.addEventListener("load",initialize);
+window.addEventListener("DOMContentLoaded",initialize);
 
 async function initialize(){
   if(code.length<32)return showError("This connection link is invalid. Start again from Tranquil settings.");
   try{
-    if(!window.Clerk || !window.__internal_ClerkUICtor)throw new Error("The sign-in components could not load. Check your connection and reopen Sign in from Tranquil.");
-    await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
+    await window.SiteAuth.load();
     if(window.Clerk.user)return connect();
     status.textContent="Sign in with your existing Clerk account.";
     window.Clerk.mountSignIn(signIn,{afterSignInUrl:location.href,afterSignUpUrl:location.href});

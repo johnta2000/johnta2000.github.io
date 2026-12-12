@@ -147,24 +147,10 @@
   window.addEventListener('online', () => { if (paused && queued && !$('retry-save').hidden) { paused = false; void flush(); } });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
-  function waitForClerk() {
-    return new Promise((resolve, reject) => {
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')];
-      const timer = setTimeout(failed, 20000);
-      function cleanup() { clearTimeout(timer); scripts.forEach(script => { script.removeEventListener('load', check); script.removeEventListener('error', failed); }); }
-      function check() { if (window.Clerk && window.__internal_ClerkUICtor) { cleanup(); resolve(); } }
-      function failed() { cleanup(); reject(Error('Sign-in scripts could not load.')); }
-      scripts.forEach(script => { script.addEventListener('load', check); script.addEventListener('error', failed); });
-      check();
-    });
-  }
   async function start() {
     clearPrivate();
     try {
-      await waitForClerk();
-      await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-      window.Clerk.addListener(state => { void sessionChanged(state); });
-      await sessionChanged({ session: window.Clerk.session || null });
+      await window.SiteAuth.connect(sessionChanged);
     } catch (error) {
       clearPrivate();
       message('gate-message', /Production Keys are only allowed/i.test(error.message)

@@ -287,8 +287,7 @@ async function navigateTo(url, { push = true } = {}) {
 
 async function initializeClerk() {
   try {
-    if (!window.Clerk) throw new Error("Secure sign-in did not load.");
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+    await window.SiteAuth.load();
     if (window.Clerk.isSignedIn) return unlock();
     RallyOffline.clear();
     window.RallyProjectThemes?.apply('warm');

@@ -349,7 +349,10 @@ test('older activity links open the full review after sign-in and preserve the s
      const relative=requestUrl.pathname.includes('/assets/')?path.join(root,'../../../',requestUrl.pathname.slice(requestUrl.pathname.indexOf('/assets/')+1)):path.join(root,file);
      return route.fulfill({body:await fs.readFile(relative),contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html'});
     }
-    if(requestUrl.hostname.startsWith('clerk.'))return route.fulfill({body:'',contentType:'text/javascript'});
+    if(requestUrl.hostname.startsWith('clerk.'))return route.fulfill({
+     body:requestUrl.pathname.endsWith('/ui.browser.js')?'window.__internal_ClerkUICtor = {};':'',
+     contentType:'text/javascript',
+    });
     if(requestUrl.hostname.endsWith('.convex.cloud')){
      const {path:endpoint,args}=req.postDataJSON();
      let value;

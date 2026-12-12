@@ -264,7 +264,7 @@
     $('signout').hidden = !session;
     if (session) {
       if (mounted) { window.Clerk.unmountSignIn($('signin')); mounted = false; }
-      void load();
+      return load();
     } else if (!mounted) {
       window.Clerk.mountSignIn($('signin'), { routing: 'virtual', withSignUp: false,
         forceRedirectUrl: location.href, signUpForceRedirectUrl: location.href });
@@ -288,10 +288,7 @@
 
   (async () => {
     try {
-      if (!window.Clerk || !window.__internal_ClerkUICtor) throw Error('Sign-in scripts unavailable');
-      await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-      sessionChanged({ session: window.Clerk.session });
-      window.Clerk.addListener(sessionChanged);
+      await window.SiteAuth.connect(sessionChanged);
     } catch {
       lock('Sign-in could not load. Please try again.');
       $('retry').hidden = false;

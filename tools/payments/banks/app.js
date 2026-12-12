@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const M=window.BankHistory,$=id=>document.getElementById(id),API='https://rapid-shark-565.convex.cloud',FILE='https://rapid-shark-565.convex.site/bank-archive-pdf';
-let session=null,sessionId,epoch=0,renderEpoch=0,accounts=[],data=null,mounted=false,pdfDoc=null,pdfId=null,pdfUrl=null,renderTask=null;
+let session=null,sessionId,epoch=0,renderEpoch=0,accounts=null,data=null,mounted=false,pdfDoc=null,pdfId=null,pdfUrl=null,renderTask=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state=()=>M.state(location.search);
 function href(changes,base=state()){let p=new URLSearchParams();for(const [k,v] of Object.entries({...base,...changes}))if(v)p.set(k,v);return location.pathname+(p.size?'?'+p:'');}
@@ -9,7 +9,7 @@ function go(changes,replace=false){history[replace?'replaceState':'pushState']({
 async function token(){if(!session)throw Error('Sign in required.');let t;try{t=await session.getToken({template:'convex'});}catch{}return t||await session.getToken();}
 async function call(name,args={}){const gen=epoch,t=await token();if(gen!==epoch)throw Error('Session changed.');const r=await fetch(API+'/api/query',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({path:'bankArchive:'+name,args,format:'json'}),signal:AbortSignal.timeout(20000)});let j=await r.json();if(gen!==epoch)throw Error('Session changed.');if(!r.ok||j.status!=='success')throw Error(j.errorMessage||'Request failed.');return j.value;}
 function clearPdf(){renderTask?.cancel();renderTask=null;pdfDoc?.destroy();pdfDoc=null;pdfId=null;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;}
-function clear(){renderEpoch++;clearPdf();accounts=[];data=null;$('content').replaceChildren();$('breadcrumbs').replaceChildren();$('app').hidden=true;}
+function clear(){renderEpoch++;clearPdf();accounts=null;data=null;$('content').replaceChildren();$('breadcrumbs').replaceChildren();$('app').hidden=true;}
 const resetDetails={transaction:'',statement:'',pdfPage:''};
 function crumbs(a){$('breadcrumbs').innerHTML=`<a data-nav href="${location.pathname}">Bank history</a>${a?`<span>/</span>${link(a.data.owner,{account:'',view:'',...resetDetails})}<span>/</span>${link(a.data.bank,{account:a._id,view:'transactions',...resetDetails})}<span>/</span><span>••${esc(a.data.last_four)}</span>`:''}`;}
 function summaries(a){return `<div class="account-head"><div><p class="eyebrow">${esc(a.owner)} / ${esc(a.bank)}</p><h2>${esc(a.name)}</h2><span class="muted">Card ending ${esc(a.last_four)}</span></div><div class="card-icon">•• ${esc(a.last_four)}</div></div><section class="summary"><div><span>Balance at import</span><strong>${M.money(a.current_balance_cents)}</strong></div><div><span>Statement remaining</span><strong>${M.money(a.remaining_statement_balance_cents)}</strong></div><div><span>Available credit</span><strong>${M.money(a.available_credit_cents)}</strong></div><div><span>Next closing date</span><strong>${M.date(a.next_closing_date)}</strong></div></section><p class="coverage">Snapshot from ${M.date(a.collected_on)} · ${data.transactions.length} posted transactions · ${data.statements.length} statements. New bank activity appears after the next import.</p>`;}
@@ -33,7 +33,13 @@ async function loadPdf(row,seq){if(!row.hasPdf)return;try{if(pdfId!==row._id){cl
  if(seq!==renderEpoch)return;const n=Math.min(pdfDoc.numPages,Math.max(1,Number(state().pdfPage)||1));$('pdf-controls').hidden=false;$('pdf-viewport').hidden=false;$('pdf-download').hidden=false;$('pdf-download').href=pdfUrl;$('pdf-download').download='Statement '+row.data.closing_date+'.pdf';$('pdf-prev').disabled=n===1;$('pdf-next').disabled=n===pdfDoc.numPages;$('pdf-counter').textContent=`Page ${n} of ${pdfDoc.numPages}`;$('pdf-prev').onclick=()=>go({pdfPage:String(n-1)});$('pdf-next').onclick=()=>go({pdfPage:String(n+1)});$('pdf-retry').onclick=()=>{clearPdf();void render();};
  const page=await pdfDoc.getPage(n);if(seq!==renderEpoch)return;const natural=page.getViewport({scale:1}),width=Math.max(240,$('pdf-viewport').clientWidth-8),vp=page.getViewport({scale:width/natural.width}),canvas=$('pdf-canvas'),density=Math.min(devicePixelRatio||1,2);canvas.width=Math.ceil(vp.width*density);canvas.height=Math.ceil(vp.height*density);canvas.style.width=vp.width+'px';canvas.style.height=vp.height+'px';canvas.setAttribute('aria-label','Statement page '+n);renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport:vp,transform:[density,0,0,density,0,0]});await renderTask.promise;if(seq===renderEpoch)$('pdf-status').textContent='Original bank PDF · private to your account.';
  }catch(e){if(seq===renderEpoch&&e.name!=='RenderingCancelledException'){$('pdf-status').textContent='The PDF could not load. Try reopening this statement.';}}}
-async function render(){if(!session)return;const seq=++renderEpoch,s=state();renderTask?.cancel();$('error').hidden=true;const active=document.activeElement?.id,selection=active==='search'?$('search').selectionStart:null;try{
+async function render(){if(!session||$('app').hidden)return;const seq=++renderEpoch,s=state();renderTask?.cancel();$('error').hidden=true;const active=document.activeElement?.id,selection=active==='search'?$('search').selectionStart:null;try{
+ if(!s.account&&!accounts){
+  $('content').textContent='Loading accounts…';
+  const result=await call('accounts');
+  if(seq!==renderEpoch)return;
+  accounts=result;
+ }
  if(!s.account){data=null;clearPdf();crumbs(null);$('content').innerHTML=`<p class="eyebrow">CONNECTED HISTORY</p><h2>Your accounts</h2><div class="accounts">${accounts.map(a=>`<a data-nav class="account-card" href="${esc(href({account:a._id,view:'transactions'},{}))}"><p class="eyebrow">${esc(a.data.owner)} / ${esc(a.data.bank)}</p><h3>${esc(a.data.name)}</h3><span class="muted">Ending ${esc(a.data.last_four)}</span><strong class="balance">${M.money(a.data.current_balance_cents)}</strong><p class="muted">Balance at import · ${M.date(a.data.collected_on)}</p><span>Open account →</span></a>`).join('')||'<p>No accounts have been imported yet.</p>'}</div><p class="snapshot-note">This archive stores imported bank records. It does not initiate payments or update automatically.</p>`;return;}
  if(data?.account._id!==s.account){$('content').innerHTML='<p role="status">Loading account history…</p>';let result=await call('account',{id:s.account});if(seq!==renderEpoch)return;data=result;}
  crumbs(data.account);let body;
@@ -50,10 +56,28 @@ async function render(){if(!session)return;const seq=++renderEpoch,s=state();ren
 function exportRows(){let rows=M.filter(data.transactions,state());const cell=(v,numeric=false)=>'"'+(numeric?String(v??''):String(v??'').replace(/^[\s]*[=+@-]/,"'$&")).replaceAll('"','""')+'"';const csv=[['Posted date','Transaction date','Description','Type','USD balance change','Reference'],...rows.map(({data:d})=>[d.posted_date,d.transaction_date,d.description,M.types[d.type],(d.amount_cents/100).toFixed(2),d.reference_number])].map((r,i)=>r.map((v,j)=>cell(v,i>0&&j===4)).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='bank-transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function changed(value){if(value.session===undefined)return;const id=value.session?.id||null;if(id===sessionId)return;sessionId=id;session=value.session||null;const gen=++epoch;clear();$('gate').hidden=false;$('sign-out').hidden=!session;$('retry').hidden=true;
  if(!session){$('gate-message').textContent='Sign in with your authorized account to open bank history.';$('sign-in').hidden=false;if(!mounted){window.Clerk.mountSignIn($('sign-in'),{routing:'hash',withSignUp:false,forceRedirectUrl:location.href.split('#')[0]});mounted=true;}return;}
- if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Checking access…';try{accounts=await call('accounts');if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;await render();}catch(e){if(gen===epoch){$('gate-message').textContent=/Not authorized/.test(e.message)?'This account does not have access to bank history.':'Bank history could not load. Please try again.';$('retry').hidden=false;}}}
+ if(mounted){window.Clerk.unmountSignIn($('sign-in'));mounted=false;}$('sign-in').hidden=true;$('gate-message').textContent='Opening bank history…';
+ const account=state().account;
+ try{
+  // Both reads enforce ownership. A deep link only needs its own account.
+  const result=account?await call('account',{id:account}):await call('accounts');
+  if(gen!==epoch)return;
+  if(account)data=result;else accounts=result;
+  $('gate').hidden=true;$('app').hidden=false;await render();
+ }catch(e){
+  if(gen!==epoch)return;
+  const denied=/Not authorized/i.test(e.message);
+  $('gate-message').textContent=denied?'This account does not have access to bank history.':'Bank history could not load. Please try again.';
+  if(account&&!denied){
+   const all=document.createElement('a');all.href=location.pathname;all.textContent='All accounts';
+   $('gate-message').append(' ',all);
+  }
+  $('retry').hidden=false;
+ }
+}
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-nav]');if(a&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){e.preventDefault();history.pushState({},'',a.href);void render();}});
 window.addEventListener('popstate',()=>void render());window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 $('retry').onclick=()=>{sessionId=undefined;void changed({session:window.Clerk?.session||null});};$('sign-out').onclick=async()=>{epoch++;session=null;sessionId=undefined;clear();$('gate').hidden=false;try{await window.Clerk.signOut();void changed({session:null});}catch{$('gate-message').textContent='Sign-out failed. Try again.';}};
-async function start(){try{await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Timeout')),20000);const check=()=>{if(window.Clerk&&window.__internal_ClerkUICtor){clearTimeout(t);resolve();}};document.querySelectorAll('[data-clerk-script]').forEach(s=>{s.addEventListener('load',check);s.addEventListener('error',()=>{clearTimeout(t);reject(Error('Unavailable'));});});check();});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});window.Clerk.addListener(v=>void changed(v));await changed({session:window.Clerk.session||null});}catch{$('gate-message').textContent='Sign-in could not load. Open this page on john-ta.com and reload.';$('retry').hidden=false;}}
+async function start(){try{await window.SiteAuth.connect(changed);}catch{$('gate-message').textContent='Sign-in could not load. Open this page on john-ta.com and reload.';$('retry').hidden=false;}}
 void start();
 })();

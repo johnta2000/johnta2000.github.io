@@ -427,6 +427,8 @@ let unavailableFavoriteIds=[];
 let lineupInterests = {};
 let currentRallyMember = null;
 let cloudAccount = null;
+let accountSession, accountRevision = 0;
+let accountError = "";
 let cloudSaveTimer = null;
 let anonymousHintShown = false;
 let activeView = "table";
@@ -889,6 +891,12 @@ function updateViewButtons() {
   if (!rallyManagedFavorites) {
     els.accountButton.hidden = false;
     els.accountButton.classList.toggle("is-signed-in", Boolean(cloudAccount));
+    if (accountSession === undefined || (accountSession && !cloudAccount)) {
+      els.accountButton.disabled = !(accountSession && accountError);
+      els.accountButton.textContent = accountError || "Favorites";
+      return;
+    }
+    els.accountButton.disabled = false;
     els.accountButton.textContent = cloudAccount ? `${cloudAccount.name} · Synced` : "Sign in to sync";
   }
 }
@@ -1062,7 +1070,7 @@ function toggleSetFavorite(id) {
   const shared=viewingSharedFavorites;
   if(favorites.has(id))favorites.delete(id);else favorites.add(id);
   updateCurrentMemberInterest(id);saveFavorites();render();
-  if(!rallyManagedFavorites&&!cloudAccount&&!anonymousHintShown){anonymousHintShown=true;showToast('Sign in to keep favorites across devices.');}
+  if(!rallyManagedFavorites&&accountSession===null&&!anonymousHintShown){anonymousHintShown=true;showToast('Sign in to keep favorites across devices.');}
   if(shared)showToast('Edited list saved as yours.');
 }
 
@@ -1101,29 +1109,30 @@ function showToast(message) {
 async function initializeOptionalAccount() {
   if (rallyManagedFavorites) return;
   try {
-    if (!window.Clerk) throw new Error("Clerk did not load");
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-    window.Clerk.addListener(({ user }) => {
-      if (user && !cloudAccount) void loadCloudFavorites();
-      if (!user && cloudAccount) {
-        cloudAccount = null;
-        favorites = new Set();
-        render();
-      }
+    await window.SiteAuth.connect(({ session }) => {
+      if (session === undefined || (session?.id ?? null) === accountSession) return;
+      accountSession = session?.id ?? null;
+      const revision = ++accountRevision;
+      window.clearTimeout(cloudSaveTimer);
+      accountError = "";
+      if (cloudAccount && els.accountDialog.open) els.accountDialog.close();
+      if (cloudAccount && !viewingSharedFavorites) favorites = new Set();
+      cloudAccount = null;
+      render();
+      if (session) return loadCloudFavorites(revision);
+      if (els.accountDialog.open) renderAccountDialog();
     });
-    if (window.Clerk.isSignedIn) await loadCloudFavorites();
-    else updateViewButtons();
   } catch (error) {
     console.warn("Optional lineup sign-in could not initialize", error);
-    els.accountButton.hidden = false;
-    els.accountButton.textContent = "Sign in unavailable";
-    els.accountButton.disabled = true;
+    accountError = "Sign in unavailable";
+    updateViewButtons();
   }
 }
 
-async function loadCloudFavorites() {
+async function loadCloudFavorites(revision) {
   try {
     const result = await convexQuery("lineupFavorites:getMine", { eventId: LINEUP_EVENT_ID });
+    if (revision !== accountRevision) return;
     cloudAccount = { name: result.name || "Account" };
     if (!viewingSharedFavorites) {
       favorites = new Set((result.artistIds || []).flatMap(currentFavoriteIds).filter((id) => validFavoriteIds.has(id)));
@@ -1131,6 +1140,9 @@ async function loadCloudFavorites() {
     render();
     if (els.accountDialog.open) renderAccountDialog();
   } catch (error) {
+    if (revision !== accountRevision) return;
+    accountError = "Retry sync";
+    updateViewButtons();
     console.warn("Could not load synced lineup favorites", error);
     showToast("Signed in, but favorites could not load.");
   }
@@ -1138,6 +1150,12 @@ async function loadCloudFavorites() {
 
 function openAccountDialog() {
   if (rallyManagedFavorites || els.accountButton.disabled) return;
+  if (accountSession && !cloudAccount) {
+    accountError = "";
+    updateViewButtons();
+    void loadCloudFavorites(accountRevision);
+    return;
+  }
   els.accountDialog.showModal();
   renderAccountDialog();
 }
@@ -1639,7 +1657,7 @@ render();
 const progressTimer=window.setInterval(()=>{if(!integration||integration.isActive())updateScheduleProgress();},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!integration||integration.isActive()))updateScheduleProgress();},{signal:lifetime.signal});
 if (rallyManagedFavorites) sendToRally({ type: "rally-lineup-ready" });
-else window.addEventListener("load", initializeOptionalAccount, { once: true });
+else window.addEventListener("DOMContentLoaded", initializeOptionalAccount, { once: true });
 return {
   receive: message => receive({data:message}),
   route(params) { integration.params=params; readStateFromUrl(); render(); },

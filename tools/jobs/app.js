@@ -4,24 +4,6 @@
   const endpoint = 'https://brilliant-ibex-653.convex.cloud/api/query';
   let sessionId, generation = 0, mounted = false, snapshot = null, searchStarted = false;
 
-  function waitForScripts() {
-    return new Promise((resolve, reject) => {
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')];
-      const ready = () => {
-        if (!window.Clerk || !window.__internal_ClerkUICtor) return;
-        cleanup();
-        resolve();
-      };
-      const failed = () => { cleanup(); reject(new Error('Sign-in could not load.')); };
-      const timeout = setTimeout(failed, 20000);
-      function cleanup() {
-        clearTimeout(timeout);
-        scripts.forEach(script => { script.removeEventListener('load', ready); script.removeEventListener('error', failed); });
-      }
-      scripts.forEach(script => { script.addEventListener('load', ready); script.addEventListener('error', failed); });
-      ready();
-    });
-  }
 
   async function withTimeout(promise) {
     let timer;
@@ -250,7 +232,7 @@
     $('signout').hidden = !session;
     if (session) {
       if (mounted) { window.Clerk.unmountSignIn($('signin')); mounted = false; }
-      void load();
+      return load();
     } else if (!mounted) {
       window.Clerk.mountSignIn($('signin'), { routing:'virtual', withSignUp:false, forceRedirectUrl:location.href, signUpForceRedirectUrl:location.href });
       mounted = true;
@@ -286,10 +268,7 @@
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   async function start() {
     try {
-      await waitForScripts();
-      await withTimeout(window.Clerk.load({ ui:{ ClerkUI:window.__internal_ClerkUICtor } }));
-      sessionChanged({ session:window.Clerk.session });
-      window.Clerk.addListener(sessionChanged);
+      await window.SiteAuth.connect(sessionChanged);
     } catch {
       reset('Sign-in could not load. Please try again.');
       $('retry').hidden = false;

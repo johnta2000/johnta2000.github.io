@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script defer src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="October 1 launch operations for Air France KLM, BOFA APR, IHG, and United. Preparation, approvals, partner communications, and distribution." />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -9,15 +11,16 @@
     <link rel="stylesheet" href="../assets/css/searchable-select.css" />
     <link rel="stylesheet" href="./styles.css?v=11" />
   <link rel="stylesheet" href="../assets/css/clerk-auth.css?v=20261011-otp1">
-  </head>
+    <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
+</head>
   <body>
-    <section data-auth-screen="war-room" id="accessGate" class="password-gate" aria-labelledby="accessGateTitle" role="dialog" aria-modal="true">
+    <section data-session-opening="War room" data-auth-screen="war-room" id="accessGate" class="password-gate" aria-labelledby="accessGateTitle" role="dialog" aria-modal="true">
       <div class="password-card auth-card">
         <p class="eyebrow">nextcard · Launch operations</p>
         <h1 id="accessGateTitle">Sign in to the war room</h1>
         <p class="auth-copy">Use your approved affil.ai account to continue.</p>
         <div id="clerkSignIn" data-clerk-mount></div>
-        <p id="authStatus" role="status">Loading secure sign-in…</p>
+        <p id="authStatus" role="status">Opening War room…</p>
         <button id="authRetry" type="button" hidden>Retry sign-in</button>
         <button id="authSignOut" type="button" hidden>Use another account</button>
         <a id="hostedSignIn" href="https://www.john-ta.com/war-room-10012026/" hidden>Open the secure war room ↗</a>
@@ -209,10 +212,10 @@
     </template>
 
     <script src="../assets/js/searchable-select.js"></script>
-    <script src="./auth.js?v=20261212-reference"></script>
-    <script src="./schedule.js?v=2"></script>
-    <script src="./project-notes.js?v=1"></script>
-    <script src="./project-close.js?v=1"></script>
-    <script src="./app.js?v=16"></script>
+    <script defer src="./auth.js?v=20261212-session-reference"></script>
+    <script defer src="./schedule.js?v=2"></script>
+    <script defer src="./project-notes.js?v=1"></script>
+    <script defer src="./project-close.js?v=1"></script>
+    <script defer src="./app.js?v=16"></script>
   </body>
 </html>

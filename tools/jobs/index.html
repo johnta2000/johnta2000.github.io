@@ -2,23 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://brilliant-ibex-653.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer data-start src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Recurring jobs · John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=usage-1">
   <link rel="stylesheet" href="../access/auth.css">
-  <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-  <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="usage-summary.js?v=1"></script>
-  <script defer src="app.js?v=usage-1"></script>
+  <script defer src="app.js?v=20261212-session-1"></script>
+  <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
 <body>
 <main>
   <nav><a href="../../login/">← Your apps</a><button id="signout" hidden>Sign out</button></nav>
   <h1>Recurring jobs</h1>
-  <section id="gate" data-auth-panel>
+  <section data-session-opening="Recurring jobs" id="gate" data-auth-panel>
     <h2>Owner sign-in</h2><p id="message" role="status">Checking access…</p>
     <div id="signin" data-clerk-mount></div><button id="retry" hidden>Try again</button>
   </section>

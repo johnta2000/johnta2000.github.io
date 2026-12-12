@@ -3,19 +3,22 @@
   <head>
   <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="war-room-06122026"></script>
     <meta charset="utf-8" />
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script defer src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>June 12 Business Cards War Room</title>
     <link rel="stylesheet" href="./styles.css?v=22" />
     <link rel="stylesheet" href="../assets/css/clerk-auth.css?v=20261011-otp1" />
-  </head>
+    <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
+</head>
   <body>
-    <section id="passwordGate" data-auth-screen="war-room" class="password-gate" aria-labelledby="passwordGateTitle" role="dialog" aria-modal="true">
+    <section data-session-opening="War room" id="passwordGate" data-auth-screen="war-room" class="password-gate" aria-labelledby="passwordGateTitle" role="dialog" aria-modal="true">
       <div class="password-card auth-card">
         <p class="eyebrow">War room archive</p>
         <h1 id="passwordGateTitle">Sign in to your archive</h1>
         <p class="auth-copy">Saved progress is available only to the site owner.</p>
         <div id="clerkSignIn" data-clerk-mount></div>
-        <p id="authStatus" role="status">Loading secure sign-in…</p>
+        <p id="authStatus" role="status">Opening War room…</p>
         <button id="authRetry" type="button" hidden>Retry sign-in</button>
         <button id="authSignOut" type="button" hidden>Use another account</button>
         <a id="hostedSignIn" href="https://www.john-ta.com/war-room-06122026/" hidden>Open the hosted archive ↗</a>
@@ -181,7 +184,7 @@
       </li>
     </template>
 
-    <script src="../war-room-10012026/auth.js?v=20261212-reference"></script>
-    <script src="./app.js?v=20261010-private-boards"></script>
+    <script defer src="../war-room-10012026/auth.js?v=20261212-session-reference"></script>
+    <script defer src="./app.js?v=20261212-session-1"></script>
   </body>
 </html>

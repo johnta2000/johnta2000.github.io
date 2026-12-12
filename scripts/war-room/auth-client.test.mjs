@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const source=readFileSync(new URL('../../war-room-10012026/auth.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../assets/js/site-auth.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../../war-room-10012026/auth.js',import.meta.url),'utf8');
 const token='test.'+Buffer.from(JSON.stringify({aud:'convex'})).toString('base64url')+'.test';
 function harness({reference=false,signedIn=true,hostname='www.john-ta.com',denied=false,boardId='war-room-10012026'}={}){
  const nodes=new Map();
@@ -17,7 +17,7 @@ function harness({reference=false,signedIn=true,hostname='www.john-ta.com',denie
   const body=JSON.parse(options.body);requests.push({...body,authorized:options.headers.Authorization===`Bearer ${token}`});
   return {ok:true,status:200,json:async()=>denied?{status:'error',errorData:{code:'FORBIDDEN'}}:{status:'success',value:body.path==='warRoom:verify'?{email:'john@affil.ai',subject:'john',seedBuckets:[]}:null}};
  };
- vm.runInNewContext(source,{window,document:{documentElement:{dataset:{warRoomBoard:boardId}},querySelector:node},location:{hostname,href:`https://${hostname}/${boardId}/`,assign(){}},fetch,AbortSignal,setTimeout,clearTimeout,atob:s=>Buffer.from(s,'base64').toString('binary'),console});
+ vm.runInNewContext(source,{window,document:{documentElement:{dataset:{warRoomBoard:boardId}},querySelector:id=>id.startsWith("#")||id==="[data-private-reference]"?node(id):null},location:{hostname,href:`https://${hostname}/${boardId}/`,assign(){}},fetch,AbortSignal,setTimeout,clearTimeout,atob:s=>Buffer.from(s,'base64').toString('binary'),console});
  return {auth:window.WarRoomAuth,Clerk,events,requests,node,
   start:()=>window.WarRoomAuth.start({onAuthorized:async()=>events.push('authorized'),onLocked:()=>events.push('locked')}),
   updateSession(session){Clerk.session=session;listener({session})}};

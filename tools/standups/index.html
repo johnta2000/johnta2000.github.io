@@ -3,15 +3,20 @@
   <head>
   <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="standups"></script>
     <meta charset="utf-8" />
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Daily Standups</title>
     <link rel="stylesheet" href="../../assets/css/searchable-select.css?v=20261010-1" />
     <link rel="stylesheet" href="./styles.css?v=20261119-daily-growth" />
     <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
+  <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
   <body>
-    <section data-auth-screen="standups" id="accessGate" class="access-gate" data-state="loading" aria-labelledby="accessTitle" role="dialog" aria-modal="true">
+    <section data-session-opening="Daily Standups" data-auth-screen="standups" id="accessGate" class="access-gate" data-state="loading" aria-labelledby="accessTitle" role="dialog" aria-modal="true">
       <div class="access-card">
         <header class="access-heading">
           <p class="eyebrow">Team workspace</p>
@@ -27,7 +32,7 @@
           </div>
           <div id="clerkSignIn" data-clerk-mount></div>
         </div>
-        <p id="authStatus" class="auth-status" role="status">Loading secure sign-in…</p>
+        <p id="authStatus" class="auth-status" role="status">Opening Daily Standups…</p>
         <button id="authRetry" class="auth-retry" type="button" hidden>Try again</button>
         <button id="authSignOut" class="auth-sign-out" type="button" hidden>Use a different email</button>
         <p class="access-footnote">Access is limited to approved team members.</p>
@@ -420,24 +425,9 @@
       </button>
     </template>
 
-    <script
-      async
-      data-clerk-script
-      crossorigin="anonymous"
-      src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"
-      type="text/javascript"
-    ></script>
-    <script
-      async
-      data-clerk-script
-      crossorigin="anonymous"
-      data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k"
-      src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
-      type="text/javascript"
-    ></script>
     <script defer src="../../assets/js/searchable-select.js?v=20261010-2"></script>
     <script defer src="./revenue-model.js?v=20261208-slack-format"></script>
     <script defer src="./revenue.js?v=20261119-cumulative"></script>
-    <script defer src="./app.js?v=20261119-daily-growth"></script>
+    <script defer src="./app.js?v=20261212-session-1"></script>
   </body>
 </html>

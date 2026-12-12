@@ -59,8 +59,10 @@ function clearJournal(message = "Journal locked.", preserveDraft = false) {
 }
 
 async function authenticate() {
+  const current = generation;
   try {
     const status = await call("query", "monthlyJournal:status");
+    if (generation !== current) return;
     setup = !status.configured;
     $("unlock").hidden = false; $("confirmation").hidden = !setup;
     $("confirmPassword").required = setup;
@@ -68,7 +70,7 @@ async function authenticate() {
     $("passwordLabel").textContent = setup ? "Choose your journal password" : "Journal password";
     $("unlockButton").textContent = setup ? "Set password & open journal" : "Unlock journal";
     $("authStatus").textContent = setup ? "Choose a separate password for this private journal." : "One last check before opening your notes.";
-  } catch (error) { $("unlock").hidden = true; $("authStatus").textContent = error.message; }
+  } catch (error) { if (generation !== current) return; $("unlock").hidden = true; $("authStatus").textContent = error.message; }
 }
 
 $("unlock").onsubmit = async event => {
@@ -207,22 +209,22 @@ window.addEventListener("beforeunload", event => { if (dirty || recovery) { even
 
 (async () => {
   try {
-    await new Promise((resolve, reject) => {
-      const start = Date.now(); const poll = setInterval(() => {
-        if (window.Clerk && window.__internal_ClerkUICtor) { clearInterval(poll); resolve(); }
-        else if (Date.now() - start > 20000) { clearInterval(poll); reject(new Error("Sign-in could not load. Reload to try again.")); }
-      }, 100);
+    let mounted = false;
+    await window.SiteAuth.connect(({ session }) => {
+      if (session === undefined || (session?.id ?? null) === authId) return;
+      authId = session?.id ?? null;
+      clearJournal("Opening your journal…");
+      $("unlock").hidden = true;
+      $("signout").hidden = !session;
+      $("signin").hidden = !!session;
+      if (session) {
+        if (mounted) window.Clerk.unmountSignIn($("signin"));
+        mounted = false;
+        return authenticate();
+      }
+      $("authStatus").textContent = "Sign in to continue.";
+      window.Clerk.mountSignIn($("signin"), { routing: "hash", forceRedirectUrl: location.href.split("#")[0] });
+      mounted = true;
     });
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-    window.Clerk.addListener(({ session }) => {
-      if (session?.id === authId) return;
-      authId = session?.id;
-      clearJournal("Checking access…"); $("unlock").hidden = true; $("signout").hidden = !session;
-      if (session) { $("signin").hidden = true; authenticate(); }
-      else { $("signin").hidden = false; $("authStatus").textContent = "Sign in with your private account."; }
-    });
-    if (window.Clerk.session) { authId = window.Clerk.session.id; $("signout").hidden = false; await authenticate(); }
-    else { $("authStatus").textContent = "Sign in to continue."; }
-    if (!window.Clerk.session) window.Clerk.mountSignIn($("signin"), { routing: "hash", forceRedirectUrl: location.href.split("#")[0] });
   } catch (error) { $("authStatus").textContent = error.message; }
 })();

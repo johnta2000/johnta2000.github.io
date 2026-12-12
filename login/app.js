@@ -9,6 +9,7 @@
   let activeSession;
   let revision = 0;
   let mounted = false;
+  let retryChecks = [];
 
   function status(message) {
     el.status.textContent = message;
@@ -16,6 +17,7 @@
   }
 
   function resetDirectory() {
+    retryChecks = [];
     el.directory.hidden = true;
     el.apps.replaceChildren();
     el.empty.hidden = true;
@@ -24,24 +26,6 @@
     el.retry.hidden = true;
   }
 
-  function waitForScripts() {
-    return new Promise((resolve, reject) => {
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')];
-      const ready = () => {
-        if (!window.Clerk || !window.__internal_ClerkUICtor) return;
-        cleanup();
-        resolve();
-      };
-      const failed = () => { cleanup(); reject(new Error('Sign-in could not load.')); };
-      const timeout = setTimeout(failed, 20000);
-      function cleanup() {
-        clearTimeout(timeout);
-        scripts.forEach(script => { script.removeEventListener('load', ready); script.removeEventListener('error', failed); });
-      }
-      scripts.forEach(script => { script.addEventListener('load', ready); script.addEventListener('error', failed); });
-      ready();
-    });
-  }
 
   async function withTimeout(promise) {
     let timer;
@@ -72,85 +56,104 @@
     return result.value;
   }
 
-  function addApp(name, href, description) {
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.textContent = name;
-    link.href = href;
-    const detail = document.createElement('span');
-    detail.textContent = description;
-    item.append(link, detail);
-    el.apps.append(item);
+  // Directory order is independent of the order in which services respond.
+  // Each row lists only the links covered by that server's access check.
+  const checks = [
+    [endpoints.rally, 'rally:listEvents',
+      ['Raveington', '../tools/rally/?event=', 'Trips and festivals with your crew.']],
+    [endpoints.tools, 'standups:verify',
+      ['Standups', '../tools/standups/', 'Team updates.']],
+    [endpoints.tools, 'sleep:verify',
+      ['Sleep', '../tools/sleep/', 'Your sleep dashboard.']],
+    [endpoints.tools, 'monitoring:verify',
+      ['Monitoring', '../tools/monitoring/', 'Your monitors and updates.']],
+    [endpoints.jobs, 'dining:verify',
+      ['Dining watch', '../tools/dining/', 'Dinner dates, openings, and reservation checks.']],
+    [endpoints.tools, 'cardPayments:verify',
+      ['Card payments', '../tools/payments/', 'Your monthly payment checklist.'],
+      ['Statement splits', '../tools/payments/statements/', 'Review and split charges with your parents.']],
+    [endpoints.tools, 'paymentQuestions:verify',
+      ['Payment questions', '../tools/payment/questions/', 'Notes and screenshots for charges and reimbursements.']],
+    [endpoints.tools, 'costco:verify',
+      ['Costco archive', '../tools/costco/', 'Search orders, items, and private receipt images.']],
+    [endpoints.tools, 'packing:verify',
+      ['Packing', '../tools/packing/', 'A fresh packing checklist for every trip.']],
+    [endpoints.exchange, 'exchange:verify',
+      ['Tradeington City', '../tradeington/', 'Share offers, request deals, and reply privately.']],
+    [endpoints.tools, 'andrew:verify',
+      ['Andrew Mission Control', '../tools/andrew/', 'Article progress, updates, and social account performance.']],
+    [endpoints.tools, 'nextcardLaunches:verify',
+      ['NextCard Launches', '../tools/launches/', 'Plan a launch, choose channels, and track distribution.']],
+    [endpoints.tools, 'rent:verify',
+      ['Rent', '../tools/rent/', 'Monthly rent splits and shared payment history.'],
+      ['PG&E bills', '../tools/rent/#rent-records', 'Shared utility bills and payment records.']],
+    [endpoints.tools, 'pdpApprovals:verify',
+      ['PDP approvals', '../tools/pdp-approvals/', 'Live pages, approved mockups, and approval emails in one place.']],
+    [endpoints.tools, 'accessOverview:verify',
+      ['Recurring jobs', '../tools/jobs/', 'Schedules and management links for your Codex jobs.'],
+      ['Site access', '../tools/access/', 'Owner overview of accounts, permissions, and areas to review.']],
+  ];
+
+  async function checkAccess(check, token, currentRevision) {
+    const [endpoint, path, ...apps] = check;
+    const value = await query(endpoint, path, token);
+    if (currentRevision !== revision || value === null) return;
+    let suffix = '';
+    if (path === 'rally:listEvents') {
+      if (!Array.isArray(value)) throw Error('Unexpected event list.');
+      if (!value.length) return;
+      if (!value[0]?.id) throw Error('Missing event ID.');
+      suffix = encodeURIComponent(value[0].id);
+    } else if (!value || (path === 'dining:verify' && value !== true)) return;
+
+    // Insert new rows without rebuilding a link someone may already be using.
+    const order = checks.indexOf(check);
+    const next = [...el.apps.children].find(item => Number(item.dataset.order) > order);
+    for (const [name, href, description] of apps) {
+      const item = document.createElement('li');
+      item.dataset.order = order;
+      const link = document.createElement('a');
+      link.textContent = name;
+      link.href = href + suffix;
+      const detail = document.createElement('span');
+      detail.textContent = description;
+      item.append(link, detail);
+      el.apps.insertBefore(item, next || null);
+    }
+    status('');
   }
 
-  async function showApps(session, user, currentRevision) {
-    resetDirectory();
+  async function showApps(session, user, currentRevision, pending = checks) {
     el['sign-in'].hidden = true;
     if (mounted) { window.Clerk.unmountSignIn(el['sign-in']); mounted = false; }
     el.title.textContent = 'Your apps';
     el.intro.textContent = 'Apps and tools linked to your account.';
     el.account.hidden = false;
     el.email.textContent = user?.primaryEmailAddress?.emailAddress || '';
-    status('Checking access…');
+    el.directory.hidden = false;
+    el.empty.hidden = true;
+    el.retry.hidden = true;
+    status('');
+    const loading = setTimeout(() => {
+      if (currentRevision === revision && !el.apps.children.length) status('Loading apps…');
+    }, 450);
     try {
       const token = await withTimeout(tokenFor(session));
-      if (!token) throw new Error('No session token.');
-      // Each app's existing Convex function decides access; no client-side email allowlist.
-      const checks = [
-        ['rally', endpoints.rally, 'rally:listEvents'],
-        ['exchange', endpoints.exchange, 'exchange:verify'],
-        ['dining', endpoints.jobs, 'dining:verify'],
-        ['standups', endpoints.tools, 'standups:verify'],
-        ['sleep', endpoints.tools, 'sleep:verify'],
-        ['monitoring', endpoints.tools, 'monitoring:verify'],
-        ['cardPayments', endpoints.tools, 'cardPayments:verify'],
-        ['rent', endpoints.tools, 'rent:verify'],
-        ['paymentQuestions', endpoints.tools, 'paymentQuestions:verify'],
-        ['packing', endpoints.tools, 'packing:verify'],
-        ['costco', endpoints.tools, 'costco:verify'],
-        ['nextcardLaunches', endpoints.tools, 'nextcardLaunches:verify'],
-        ['andrew', endpoints.tools, 'andrew:verify'],
-        ['accessOverview', endpoints.tools, 'accessOverview:verify'],
-        ['pdpApprovals', endpoints.tools, 'pdpApprovals:verify'],
-      ];
-      const results = await Promise.allSettled(checks.map(([, endpoint, path]) => query(endpoint, path, token)));
       if (currentRevision !== revision) return;
-      let incomplete = results.some(result => result.status === 'rejected');
-      const values = Object.fromEntries(results.map((result, index) => [checks[index][0], result.status === 'fulfilled' ? result.value : null]));
-      if (values.rally !== null && !Array.isArray(values.rally)) incomplete = true;
-      if (Array.isArray(values.rally) && values.rally.length) {
-        addApp('Raveington', '../tools/rally/?event=' + encodeURIComponent(values.rally[0].id), 'Trips and festivals with your crew.');
-      }
-      if (values.standups) addApp('Standups', '../tools/standups/', 'Team updates.');
-      if (values.sleep) addApp('Sleep', '../tools/sleep/', 'Your sleep dashboard.');
-      if (values.monitoring) addApp('Monitoring', '../tools/monitoring/', 'Your monitors and updates.');
-      if (values.dining === true) addApp('Dining watch', '../tools/dining/', 'Dinner dates, openings, and reservation checks.');
-      if (values.cardPayments) {
-        addApp('Card payments', '../tools/payments/', 'Your monthly payment checklist.');
-        // The statement library uses the same server authorization as Payments.
-        addApp('Statement splits', '../tools/payments/statements/', 'Review and split charges with your parents.');
-      }
-      if (values.paymentQuestions) addApp('Payment questions', '../tools/payment/questions/', 'Notes and screenshots for charges and reimbursements.');
-      if (values.costco) addApp('Costco archive', '../tools/costco/', 'Search orders, items, and private receipt images.');
-      if (values.packing) addApp('Packing', '../tools/packing/', 'A fresh packing checklist for every trip.');
-      if (values.exchange) addApp('Tradeington City', '../tradeington/', 'Share offers, request deals, and reply privately.');
-      if (values.andrew) addApp('Andrew Mission Control', '../tools/andrew/', 'Article progress, updates, and social account performance.');
-      if (values.nextcardLaunches) addApp('NextCard Launches', '../tools/launches/', 'Plan a launch, choose channels, and track distribution.');
-      if (values.rent) {
-        addApp('Rent', '../tools/rent/', 'Monthly rent splits and shared payment history.');
-        addApp('PG&E bills', '../tools/rent/#rent-records', 'Shared utility bills and payment records.');
-      }
-      if (values.pdpApprovals) addApp('PDP approvals', '../tools/pdp-approvals/', 'Live pages, approved mockups, and approval emails in one place.');
-      if (values.accessOverview) addApp('Recurring jobs', '../tools/jobs/', 'Schedules and management links for your Codex jobs.');
-      if (values.accessOverview) addApp('Site access', '../tools/access/', 'Owner overview of accounts, permissions, and areas to review.');
-      el.directory.hidden = false;
-      el.empty.hidden = el.apps.children.length > 0 || incomplete;
-      status(incomplete ? 'Some apps could not be checked. Try again to load the rest.' : '');
-      el.retry.hidden = !incomplete;
+      if (!token) throw new Error('No session token.');
+      const results = await Promise.allSettled(pending.map(check => checkAccess(check, token, currentRevision)));
+      if (currentRevision !== revision) return;
+      retryChecks = pending.filter((_, index) => results[index].status === 'rejected');
+      el.empty.hidden = el.apps.children.length > 0 || retryChecks.length > 0;
+      status(retryChecks.length ? 'Some apps could not be checked. Try again to load the rest.' : '');
+      el.retry.hidden = !retryChecks.length;
     } catch {
       if (currentRevision !== revision) return;
+      retryChecks = pending;
       status('We couldn’t check your apps. Check your connection and try again.');
       el.retry.hidden = false;
+    } finally {
+      clearTimeout(loading);
     }
   }
 
@@ -191,7 +194,8 @@
 
   el.retry.addEventListener('click', () => {
     if (!window.Clerk?.session) { location.reload(); return; }
-    void showApps(window.Clerk.session, window.Clerk.user, ++revision);
+    if (window.Clerk.session.id !== activeSession) { sessionChanged(window.Clerk); return; }
+    void showApps(window.Clerk.session, window.Clerk.user, ++revision, retryChecks);
   });
   el['sign-out'].addEventListener('click', async () => {
     ++revision;
@@ -205,16 +209,12 @@
 
   async function start() {
     try {
-      await waitForScripts();
-      await withTimeout(window.Clerk.load({
-        ui: { ClerkUI: window.__internal_ClerkUICtor },
+      await window.SiteAuth.connect(sessionChanged, {
         localization: { signIn: { start: {
           title: 'Continue with email', titleCombined: 'Continue with email',
           subtitle: '', subtitleCombined: '',
         } } },
-      }));
-      sessionChanged({ session: window.Clerk.session, user: window.Clerk.user });
-      window.Clerk.addListener(sessionChanged);
+      });
     } catch (error) {
       console.error('Login initialization failed:', error?.message || 'Unknown error');
       resetDirectory();

@@ -179,24 +179,13 @@
     $('gate').hidden = false;
     $('sign-out').hidden = !session;
     $('retry-auth').hidden = true;
-    if (session) { void loadOverview(); return; }
+    if (session) return loadOverview();
     $('gate-message').textContent = 'Sign in to see your private access overview.';
     if (!mounted) {
       const returnUrl = location.hash === '#job-usage' ? location.href : location.origin + location.pathname;
       window.Clerk.mountSignIn($('sign-in'), { routing: 'hash', withSignUp: false, forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl });
       mounted = true;
     }
-  }
-  function waitForScripts() {
-    return withTimeout(new Promise((resolve, reject) => {
-      if (window.Clerk && window.__internal_ClerkUICtor) { resolve(); return; }
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')];
-      const ready = () => { if (window.Clerk && window.__internal_ClerkUICtor) { cleanup(); resolve(); } };
-      const failed = () => { cleanup(); reject(Error('Sign-in unavailable')); };
-      function cleanup() { scripts.forEach(script => { script.removeEventListener('load', ready); script.removeEventListener('error', failed); }); }
-      scripts.forEach(script => { script.addEventListener('load', ready); script.addEventListener('error', failed); });
-      ready();
-    }));
   }
   $('search').addEventListener('input', renderFiltered);
   document.querySelectorAll('[data-scope]').forEach(button => button.addEventListener('click', () => {
@@ -214,10 +203,7 @@
   window.addEventListener('pageshow', event => { if (event.persisted) { ++epoch; clearPrivate(); location.reload(); } });
   async function start() {
     try {
-      await waitForScripts();
-      await withTimeout(window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } }));
-      sessionChanged({ session: window.Clerk.session });
-      window.Clerk.addListener(sessionChanged);
+      await window.SiteAuth.connect(sessionChanged);
     } catch (error) {
       clearPrivate();
       const local = /Production Keys are only allowed/i.test(error?.message || '');

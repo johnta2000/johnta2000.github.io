@@ -2,16 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer data-start src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>Packing — John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=white-cobalt-2">
-  <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-  <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   <script defer src="app.js?v=20261009-1"></script>
-  <script defer src="auth.js?v=white-cobalt-2"></script>
+  <script defer src="auth.js?v=20261212-session-1"></script>
+  <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
 <body>
   <a class="skip-link" href="#workspace">Skip to checklist</a>
@@ -21,9 +24,9 @@
       <div><p class="eyebrow">Ready when you are</p><h1>Packing<span>.</span></h1><p>A fresh checklist for every trip.</p></div>
       <button id="add-trip" class="primary" type="button" hidden><span aria-hidden="true">＋</span> Add trip</button>
     </header>
-    <section id="gate" data-auth-panel class="auth-gate" aria-labelledby="gate-title">
+    <section data-session-opening="Packing" id="gate" data-auth-panel class="auth-gate" aria-labelledby="gate-title">
       <h2 id="gate-title">Your private packing list</h2>
-      <p id="gate-message" role="status">Loading sign-in…</p>
+      <p id="gate-message" role="status">Opening Packing…</p>
       <div id="sign-in" data-clerk-mount></div>
       <button id="retry-auth" type="button" hidden>Try again</button>
     </section>

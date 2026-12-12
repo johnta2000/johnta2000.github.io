@@ -327,21 +327,16 @@ $('search').oninput=()=>{if(data){renderRows();queueView(200);}};
 $('export').onclick=()=>{const cell=(value,index)=>'"'+String(value??'').replace(index===1||index===people.length+5?/^[=+@\t\r-]/:/^[=+@\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['Date','Description','Type','Amount',...people.map(title),'Unassigned','Note',data.sourceType==='csv'?'CSV row':'PDF page','Ignored amount'],...data.rows.map(r=>[r.date,r.description,r.kind,(r.amountCents/100).toFixed(2),...people.map(p=>r.allocation&&!r.ignored?((r.allocation[p]??0)/100).toFixed(2):''),r.allocation||r.ignored?'':(r.amountCents/100).toFixed(2),r.note,r.page||'',r.ignored?(r.amountCents/100).toFixed(2):''])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='statement-split.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 async function manager(replacing=false){
  $('manager').hidden=false;
- $('status').textContent=replacing?'Sign in to open the full statement.':'Sign in to see your statement library. Shared review links open without sign-in.';
- async function script(src,attributes={}){
-  await new Promise((resolve,reject)=>{
-   const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';
-   Object.entries(attributes).forEach(([k,v])=>s.setAttribute(k,v));
-   s.onload=resolve;s.onerror=reject;document.head.append(s);
-  });
- }
+ $('status').textContent=replacing?'Opening the full statement…':'Opening your statement library…';
  try{
-  await script('https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js');
-  await script('https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':'pk_live_Y2xlcmsuam9obi10YS5jb20k'});
-  await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
+  await window.SiteAuth.load();
   let previous=null;
   const sessionToken=async session=>{
    const auth=await session.getToken();
+   try{
+    const {aud}=JSON.parse(atob(auth.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    if(aud==='convex'||(Array.isArray(aud)&&aud.includes('convex')))return auth;
+   }catch{ /* Fall back to the named token template. */ }
    try{return await session.getToken({template:'convex'})||auth;}catch{return auth;}
   };
   async function update({session}){
@@ -357,6 +352,7 @@ async function manager(replacing=false){
    window.Clerk.unmountSignIn($('sign-in'));
    try{
     const auth=await sessionToken(session);
+    if(epoch!==managerEpoch)return;
     if(replacing){
      const replacement=await call('query','replacement',{token},auth);
      if(epoch!==managerEpoch)return;

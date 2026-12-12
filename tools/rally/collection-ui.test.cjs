@@ -66,6 +66,7 @@ function harness(options = {}) {
   w.HTMLDialogElement.prototype.close = function () { this.open = false; };
   if (options.storageBlocked) { w.Storage.prototype.getItem = () => { throw Error('Storage denied'); }; w.Storage.prototype.setItem = () => { throw Error('Storage denied'); }; }
   w.eval(fs.readFileSync(__dirname + '/../../assets/js/searchable-select.js', 'utf8'));
+  w.eval(fs.readFileSync(__dirname + '/../../assets/js/site-auth.js', 'utf8'));
   w.eval(code);
   const text = () => w.document.body.textContent;
   const button = label => [...w.document.querySelectorAll('button')].find(b => b.textContent.trim() === label || b.getAttribute('aria-label') === label);

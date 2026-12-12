@@ -8,9 +8,14 @@ function setup({ signedIn = false, responses = {}, loadError = false, pending } 
   const elements = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
-      hidden: ['directory', 'empty', 'account', 'retry'].includes(id), textContent: '', children: [], listeners: {},
+      hidden: ['directory', 'empty', 'account', 'retry'].includes(id), textContent: '', children: [], listeners: {}, dataset: {},
       addEventListener(event, fn) { this.listeners[event] = fn; },
       append(...nodes) { this.children.push(...nodes); },
+      insertBefore(node, next) {
+        const index = next === null ? this.children.length : this.children.indexOf(next);
+        assert.ok(index >= 0);
+        this.children.splice(index, 0, node);
+      },
       replaceChildren(...nodes) { this.children = nodes; },
     });
     return elements.get(id);
@@ -28,7 +33,7 @@ function setup({ signedIn = false, responses = {}, loadError = false, pending } 
     async signOut() { this.session = null; this.user = null; listener({ session: null, user: null }); },
   };
   const context = vm.createContext({
-    document: { getElementById: element, querySelectorAll: () => [], createElement: () => element('node-' + elements.size) },
+    document: { querySelector: () => null, getElementById: element, querySelectorAll: () => [], createElement: () => element('node-' + elements.size) },
     window: { Clerk: clerk, __internal_ClerkUICtor: {}, addEventListener() {} },
     location: { origin: 'https://www.john-ta.com', pathname: '/login/', reload() {}, replace() {} },
     setTimeout, clearTimeout, AbortSignal, atob, encodeURIComponent,
@@ -36,16 +41,84 @@ function setup({ signedIn = false, responses = {}, loadError = false, pending } 
       const { path } = JSON.parse(opts.body);
       requests.push({ url, path, token: opts.headers.Authorization });
       if (pending) await pending;
-      const response = responses[path];
+      const response = await responses[path];
       if (response instanceof Error) throw response;
       return { ok: true, json: async () => response ?? { status: 'error', errorMessage: 'This email is not authorized.' } };
     },
   });
+  vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../../assets/js/site-auth.js'), 'utf8'), context);
   vm.runInContext(source, context);
   return { element, requests, clerk, session, user, get mounts() { return mounts; }, get options() { return options; }, change: value => listener(value) };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const success = value => ({ status: 'success', value });
+
+test('ready apps are usable during a slow check and retain their links when earlier apps arrive', async () => {
+  let release;
+  const p = setup({ signedIn: true, responses: {
+    'rally:listEvents': new Promise(resolve => { release = resolve; }),
+    'cardPayments:verify': success(true),
+  } });
+  await settle();
+  const apps = p.element('apps');
+  const payments = apps.children[0];
+  assert.equal(p.element('directory').hidden, false);
+  assert.equal(p.element('status').hidden, true);
+  assert.equal(p.element('empty').hidden, true);
+  assert.deepEqual(apps.children.map(item => item.children[0].textContent), ['Card payments', 'Statement splits']);
+  release(success([{ id: 'event' }]));
+  await settle();
+  assert.deepEqual(apps.children.map(item => item.children[0].textContent), ['Raveington', 'Card payments', 'Statement splits']);
+  assert.equal(apps.children[1], payments);
+});
+
+test('a partial failure retries only the failed check without clearing approved links', async () => {
+  const responses = { 'rally:listEvents': Error('offline'), 'sleep:verify': success(true) };
+  const p = setup({ signedIn: true, responses });
+  await settle();
+  const sleep = p.element('apps').children[0];
+  responses['rally:listEvents'] = success([{ id: 'event' }]);
+  p.element('retry').listeners.click();
+  assert.equal(p.element('apps').children[0], sleep);
+  await settle();
+  assert.deepEqual(p.requests.slice(15).map(request => request.path), ['rally:listEvents']);
+  assert.equal(p.element('apps').children[1], sleep);
+  assert.equal(p.element('retry').hidden, true);
+  assert.equal(p.element('status').hidden, true);
+});
+
+test('switching sessions discards partial results and ignores late service approvals', async () => {
+  let release;
+  const responses = {
+    'rally:listEvents': new Promise(resolve => { release = resolve; }),
+    'sleep:verify': success(true),
+  };
+  const p = setup({ signedIn: true, responses });
+  await settle();
+  assert.equal(p.element('apps').children.length, 1);
+  delete responses['rally:listEvents'];
+  delete responses['sleep:verify'];
+  p.change({ session: { ...p.session, id: 'session-two' } });
+  assert.equal(p.element('apps').children.length, 0);
+  await settle();
+  release(success([{ id: 'private' }]));
+  await settle();
+  assert.equal(p.element('apps').children.length, 0);
+  assert.equal(p.element('empty').hidden, false);
+});
+
+test('a session token arriving after sign-out never starts directory requests', async () => {
+  const p = setup();
+  await settle();
+  let release;
+  const token = new Promise(resolve => { release = resolve; });
+  p.change({ session: { id: 'slow-session', getToken: () => token }, user: p.user });
+  p.change({ session: null, user: null });
+  release(await p.session.getToken());
+  await settle();
+  assert.equal(p.requests.length, 0);
+  assert.equal(p.element('directory').hidden, true);
+});
 
 test('NextCard Launches is listed only after its own backend approves the account', async () => {
   const p = setup({ signedIn: true, responses: { 'nextcardLaunches:verify': success({ email: 'member@example.com' }) } }); await settle();

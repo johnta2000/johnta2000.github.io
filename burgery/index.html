@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://rapid-shark-565.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer src="/assets/js/site-auth.js?v=20261212-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffcb05">
   <meta name="description" content="The In-N-Out ledger for John and friends. Every trip, every burger, every patty.">
@@ -11,9 +15,7 @@
   <link rel="stylesheet" href="styles.css?v=20261011-12">
   <script defer src="/assets/js/analytics.js?v=20261019-1" data-app="burgery"></script>
   <script defer src="/assets/js/searchable-select.js?v=20261011-12"></script>
-  <script async data-clerk-script crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-  <script async data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script type="module" src="app.js?v=20261011-12"></script>
+  <script type="module" src="app.js?v=20261212-session-1"></script>
 </head>
 <body>
   <a href="#views" class="skip-link">Skip to the ledger</a>
@@ -29,7 +31,7 @@
       <div id="views" tabindex="-1">
         <section id="view-rankings" aria-labelledby="leaderboard-title"><div class="section-heading"><h2 id="leaderboard-title">Patties</h2><span class="outline-pill" id="burger-coverage" hidden></span></div><label class="search-field"><span aria-hidden="true">⌕</span><input id="people-search" type="search" placeholder="Find a friend…" aria-label="Find a friend"></label><div id="leaderboard" class="leaderboard"></div><div class="awards" id="awards" aria-label="Superlatives"></div><details class="nutrition metric-help" id="burger-help" hidden><summary>How this is counted</summary><p id="burger-help-text"></p></details><details class="nutrition customization-stats"><summary>Customization stats</summary><p id="customization-coverage"></p><div id="customization-stats"></div></details><details class="nutrition"><summary>Patty-only nutrition estimates</summary><p id="nutrition-text"></p><p class="muted">Estimates use the original ledger’s values per patty: 110 calories, 90mg sodium, 6g fat, 10g protein. Buns, cheese, toppings, sides, and drinks are excluded.</p></details></section>
         <section id="view-trips" hidden aria-labelledby="trips-title"><div class="section-heading"><div><h2 id="trips-title">Trips</h2></div><button class="secondary" id="new-trip">＋ New trip</button></div><label class="search-field"><span aria-hidden="true">⌕</span><input id="trip-search" type="search" placeholder="Search trips or places…" aria-label="Search trips or places"></label><div id="trip-list" class="trip-list"></div></section>
-        <section id="view-receipts" hidden aria-labelledby="receipts-title"><div class="section-heading"><div><h2 id="receipts-title">Receipt inbox</h2></div><button class="small-button" id="account-button" hidden>Sign out</button></div><div class="receipt-intro"><p>Upload a receipt, check the scan, then confirm the order. Photos and prices stay private; names and counts join the leaderboard. Photos are sent to OpenAI for scanning.</p></div><div id="receipt-gate" class="empty"><p id="auth-message">Sign in to submit orders and keep your receipt photos and reviews private.</p><button class="secondary" id="receipt-signin">Sign in</button><div id="signin-mount"></div></div><div id="receipt-workspace" hidden><p id="scanner-status" class="info-note"></p><p id="receipt-error" class="error" role="alert" hidden></p><div id="receipt-insights" class="awards" aria-label="Your receipt superlatives" hidden></div><div id="receipt-list" class="receipt-list"></div></div></section>
+        <section id="view-receipts" hidden aria-labelledby="receipts-title"><div class="section-heading"><div><h2 id="receipts-title">Receipt inbox</h2></div><button class="small-button" id="account-button" hidden>Sign out</button></div><div class="receipt-intro"><p>Upload a receipt, check the scan, then confirm the order. Photos and prices stay private; names and counts join the leaderboard. Photos are sent to OpenAI for scanning.</p></div><div id="receipt-gate" class="empty"><p id="auth-message">Opening receipts…</p><button class="secondary" id="receipt-signin" hidden>Sign in</button><div id="signin-mount"></div></div><div id="receipt-workspace" hidden><p id="scanner-status" class="info-note"></p><p id="receipt-error" class="error" role="alert" hidden></p><div id="receipt-insights" class="awards" aria-label="Your receipt superlatives" hidden></div><div id="receipt-list" class="receipt-list"></div></div></section>
       </div>
     </main>
     <footer><span class="wordmark">Burgery</span><a href="/">john-ta.com ↗</a></footer>

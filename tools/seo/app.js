@@ -140,10 +140,7 @@
 
   async function start() {
     try {
-      if (!window.Clerk) throw Error('Sign-in unavailable.');
-      await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
-      window.Clerk.addListener(state => { void sessionChanged(state); });
-      await sessionChanged({session:window.Clerk.session || null});
+      await window.SiteAuth.connect(sessionChanged);
     } catch {
       clearPrivate();
       $('auth-status').textContent = 'Sign-in could not load. Check your connection and try again.';

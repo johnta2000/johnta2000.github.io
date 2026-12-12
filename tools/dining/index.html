@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://clerk.john-ta.com" crossorigin>
+  <link rel="preconnect" href="https://brilliant-ibex-653.convex.cloud" crossorigin>
+  <script async fetchpriority="high" data-clerk-script crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script defer data-start src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta name="referrer" content="no-referrer">
   <script>
     if (location.protocol === 'file:') {
       const dashboard = new URL('https://www.john-ta.com/tools/dining/');
@@ -17,9 +21,8 @@
   <link rel="icon" href="/assets/img/jt-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/clerk-auth.css?v=20261011-otp1">
   <link rel="stylesheet" href="styles.css?v=white-cobalt-2">
-  <script defer crossorigin="anonymous" src="https://clerk.john-ta.com/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-  <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuam9obi10YS5jb20k" src="https://clerk.john-ta.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-  <script defer src="app.js?v=white-cobalt-1"></script>
+  <script defer src="app.js?v=20261212-session-1"></script>
+  <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
 <body>
   <header class="masthead"><nav aria-label="Account">
@@ -31,7 +34,7 @@
       <div><h1>Dining watch</h1><p id="summary" hidden></p></div>
       <button id="refresh" type="button" hidden>Refresh status</button>
     </div>
-    <section id="gate" aria-labelledby="gate-title">
+    <section data-session-opening="Dining watch" id="gate" aria-labelledby="gate-title">
       <h2 id="gate-title">Private dashboard</h2>
       <p id="message" role="status">Checking access…</p>
       <div id="signin" data-clerk-mount></div>

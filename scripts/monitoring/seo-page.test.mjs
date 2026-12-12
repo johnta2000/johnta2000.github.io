@@ -30,7 +30,10 @@ async function setup({signedIn=true,response}={}){
      if(response)return response(route,body,requests.length);
      return route.fulfill({json:{status:'success',value:{monitor}}});
    }
-   if(url.hostname!=='workspace.test')return route.fulfill({body:'',contentType:'application/javascript'});
+   if(url.hostname!=='workspace.test')return route.fulfill({
+     body:url.pathname.endsWith('/ui.browser.js')?'window.__internal_ClerkUICtor = class MockUI {};':'',
+     contentType:'application/javascript'
+   });
    const relative=decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':'');
    const file=path.join(root,relative);
    try {const body=await fs.readFile(file);return route.fulfill({body,contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'application/javascript'});}

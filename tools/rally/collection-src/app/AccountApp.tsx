@@ -98,9 +98,7 @@ function AccountApp() {
     setStatus('loading'); setError('');
     (async () => {
       try {
-        const clerk = (window as any).Clerk;
-        if (!clerk) throw new Error('Raveington sign-in did not load. Check your connection and retry.');
-        await clerk.load({ui: {ClerkUI: (window as any).__internal_ClerkUICtor}});
+        const clerk = await (window as any).SiteAuth.load();
         if (!active) return;
         const update = () => {
           if (!active) return;

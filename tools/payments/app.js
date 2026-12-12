@@ -75,10 +75,11 @@
     } catch { /* Fall through to the existing site's token template. */ }
     try { return await current.getToken({ template: 'convex' }); } catch { return token; }
   }
-  async function call(kind, path, args, current = session) {
+  async function call(kind, path, args, tokenRequest) {
+    const current = session;
     if (!current) throw Error('Sign in again.');
     let timer, token;
-    try { token = await Promise.race([tokenFor(current), new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Token timed out')), 15000); })]); }
+    try { token = await Promise.race([tokenRequest || tokenFor(current), new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Token timed out')), 15000); })]); }
     finally { clearTimeout(timer); }
     if (current !== session) throw Error('Session changed.');
     const response = await fetch(`${API}/api/${kind}`, {
@@ -309,16 +310,24 @@
   }
   desktop.addEventListener('change', render);
 
-  async function refresh({ silent = false } = {}) {
-    if (!session || !ready || busy || !validMonth(selectedMonth()) || [...pending.values()].some(p => p.month === selectedMonth())) return;
+  async function refresh({ silent = false, opening = false } = {}) {
+    if (!session || (!ready && !opening) || busy || !validMonth(selectedMonth()) || [...pending.values()].some(p => p.month === selectedMonth())) return;
     const version = ++request, generation = epoch, value = selectedMonth();
     if (!silent) message('load-state', 'Loading…');
     try {
-      const [result, savedCheckins] = await Promise.all([call('query', 'dashboard', { month: value }), call('query', 'paymentCheckins:accounts', { month: value })]);
-      if (generation !== epoch || version !== request || value !== selectedMonth()) return;
+      // Both queries enforce the Payments allowlist. Share just this batch's token request.
+      const token = tokenFor(session);
+      const [result, savedCheckins] = await Promise.all([
+        call('query', 'dashboard', { month: value }, token),
+        call('query', 'paymentCheckins:accounts', { month: value }, token),
+      ]);
+      if (generation !== epoch || version !== request) return;
+      if (value !== selectedMonth()) return opening ? refresh({ opening }) : undefined;
       data = result; checkins = savedCheckins; render(); message('load-state', '');
+      if (opening) { ready = true; $('gate').hidden = true; $('app').hidden = false; }
     } catch (error) {
       if (generation !== epoch || version !== request) return;
+      if (opening) throw error;
       if (/not authorized/i.test(error.message)) { clearPrivate(); $('gate').hidden = false; message('gate-message', 'This account doesn’t have access. Sign out and use your approved email.'); }
       else message('load-state', 'Couldn’t refresh. The displayed entries may be out of date. Try Refresh.');
     }
@@ -594,11 +603,10 @@
     if (mounted) { window.Clerk.unmountSignIn($('sign-in')); mounted = false; }
     $('sign-in').hidden = true; message('gate-message', 'Opening your checklist…');
     try {
-      await call('query', 'verify', {}, session);
-      if (generation !== epoch) return;
-      ready = true; $('gate').hidden = true; $('app').hidden = false; await refresh();
+      await refresh({ opening: true });
     } catch (error) {
       if (generation !== epoch) return;
+      clearPrivate();
       message('gate-message', /not authorized/i.test(error.message) ? 'This account doesn’t have access. Sign out and use your approved email.' : 'Your checklist couldn’t load. Check your connection and try again.');
       $('retry-auth').hidden = false;
     }
@@ -615,21 +623,10 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) void refresh({ silent: true }); });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) void refresh({ silent: true }); }, 30000);
-  function waitForClerk() {
-    return new Promise((resolve, reject) => {
-      const scripts = [...document.querySelectorAll('[data-clerk-script]')];
-      const timer = setTimeout(failed, 20000);
-      function cleanup() { clearTimeout(timer); scripts.forEach(s => { s.removeEventListener('load', check); s.removeEventListener('error', failed); }); }
-      function check() { if (window.Clerk && window.__internal_ClerkUICtor) { cleanup(); resolve(); } }
-      function failed() { cleanup(); reject(Error('Sign-in scripts could not load.')); }
-      scripts.forEach(s => { s.addEventListener('load', check); s.addEventListener('error', failed); }); check();
-    });
-  }
   async function start() {
     connection();
     try {
-      await waitForClerk(); await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-      window.Clerk.addListener(sessionChanged); await sessionChanged({ session: window.Clerk.session || null });
+      await window.SiteAuth.connect(sessionChanged);
     } catch (error) {
       clearPrivate(); message('gate-message', /Production Keys are only allowed/i.test(error.message) ? 'Sign-in is available on john-ta.com. This local preview can’t use production sign-in.' : 'Sign-in couldn’t load. Check your connection and try again.'); $('retry-auth').hidden = false;
     }
