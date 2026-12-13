@@ -68,6 +68,10 @@
   const listingNotes = (p) => [p.terms, p.details].filter(Boolean).join("\n\n");
   const soldBadge = '<span class="sold-badge">Sold</span>';
   const canMarkSold = (p) => p.managed && p.type === "offer" && p.state !== "Sold";
+  const receipts = () => data.receipts || [];
+  const currentReceipt = (postId) => receipts().find(
+    (r) => r.post === postId && (r.status === "Pending" || r.status === "Confirmed"),
+  );
   const row = (p, q, subtitle) => {
     const amounts = listingAmounts(p);
     return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle)}</small></span>${
@@ -269,7 +273,10 @@
     const sold = p.state === "Sold";
     const notes = sold ? "" : listingNotes(p);
     const actionQuery = { ...q, post: p._id };
+    const receipt = currentReceipt(p._id);
     const actions = [
+      receipt ? link("receipt/" + receipt._id, {}, "View private receipt", "button") : "",
+      sold && !receipt && p.person === data.me.id ? edit("receipt", actionQuery, "Record transaction") : "",
       mayReply ? edit("reply", actionQuery, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : "",
       canMarkSold(p) ? edit("sold", actionQuery, "Mark as sold") : "",
       p.managed ? edit("editPost", actionQuery, "Edit listing") : "",
@@ -289,6 +296,88 @@
       ${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
     );
+  }
+  function receiptStatus(r) {
+    if (r.status === "Pending") return r.buyer === data.me.id ? "Review purchase" : "Awaiting buyer";
+    return r.status === "Confirmed" ? "Confirmed by both" : r.status;
+  }
+  function receiptLog() {
+    main.innerHTML = h("My receipts", "Each receipt is shared between the buyer and seller.") +
+      (receipts().map((r) => {
+        const party = r.seller === data.me.id ? "Sold to " + r.buyerName : "Bought from " + r.sellerName;
+        return `<a class="row receipt-row" href="${esc(hash("receipt/" + r._id))}">
+          <span><strong>${esc(r.title)}</strong><small>${esc(party)} · ${date(r.date)}</small></span>
+          <span><strong>${esc(r.amount)}</strong><small>${esc(receiptStatus(r))}</small></span>
+        </a>`;
+      }).join("") || summary("After marking an offer sold, open it and choose Record transaction.")) +
+      back("board", { scope: "past" }, "Past listings");
+  }
+  function receiptDetail(id) {
+    const r = receipts().find((item) => item._id === id);
+    if (!r) return unavailable();
+    const seller = r.seller === data.me.id;
+    const timestamp = (time) => new Date(time).toLocaleString("en-US", {
+      dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles",
+    }) + " PT";
+    const decisions = seller
+      ? [["Withdrawn", "Withdraw receipt"]]
+      : [["Confirmed", "Confirm purchase"], ["Declined", "Decline"]];
+    const pending = r.status === "Pending";
+    const status = pending ? "Awaiting buyer confirmation" : receiptStatus(r);
+    main.innerHTML = back("receipts", {}, "My receipts") + h("Private receipt") +
+      `<section class="panel receipt-detail">
+        <h2>${esc(r.title)}</h2>
+        ${facts([["Seller", r.sellerName], ["Buyer", r.buyerName], ["Amount paid", r.amount], ["Sale date", date(r.date)]])}
+        ${r.note ? `<h3>Note or reference</h3><p class="detail-text">${esc(r.note)}</p>` : ""}
+        ${r.hasProof ? '<div id="receipt-image" aria-live="polite">Loading attachment…</div>' : ""}
+        <h3>${esc(status)}</h3>
+        <p>Recorded by ${esc(r.sellerName)} · ${timestamp(r._creationTime)}</p>
+        ${r.resolvedAt ? `<p>${esc(r.status)} by ${esc(r.status === "Withdrawn" ? r.sellerName : r.buyerName)} · ${timestamp(r.resolvedAt)}</p>` : ""}
+        ${pending ? `<p class="muted">${seller ? "To correct the details, withdraw this receipt and record a new one." : "Confirm only if you received the item and the details are correct. Your response is final."}</p>
+          <div class="actions">${decisions.map(([status, label]) => `<button data-decision="${status}" class="${status === "Confirmed" ? "primary" : ""}">${label}</button>`).join("")}</div>
+          <p class="error" role="alert"></p>` : ""}
+        ${seller && !currentReceipt(r.post) ? edit("receipt", { post: r.post }, "Record a new transaction") : ""}
+      </section>` + back("post/" + r.post, { scope: "past" }, "View sold listing");
+    if (r.hasProof) loadReceiptImage($("receipt-image"), id);
+    const buttons = main.querySelectorAll("[data-decision]");
+    for (const button of buttons) {
+      const key = crypto.randomUUID();
+      button.onclick = async () => {
+        const gen = serial;
+        for (const b of buttons) b.disabled = true;
+        const error = main.querySelector('[role="alert"]');
+        error.textContent = "";
+        let saved = false;
+        try {
+          await rpc(session, "mutation", "save", {
+            op: "resolveReceipt", key, data: { receipt: id, status: button.dataset.decision },
+          });
+          saved = true;
+          if (gen !== serial) return;
+          const next = await rpc(session, "query", "board", {});
+          if (gen !== serial) return;
+          data = next;
+          if (button.isConnected) draw();
+        } catch (e) {
+          error.textContent = saved ? "Response saved. Refresh to see the receipt." : e.message;
+          if (!saved) for (const b of buttons) b.disabled = false;
+        }
+      };
+    }
+  }
+  async function loadReceiptImage(container, receipt) {
+    try {
+      const image = new Image();
+      image.alt = "Transaction attachment";
+      image.src = await rpc(session, "query", "receiptImage", { receipt });
+      await image.decode();
+      container.replaceChildren(image);
+    } catch {
+      const retry = document.createElement("button");
+      retry.textContent = "Retry attachment";
+      retry.onclick = () => loadReceiptImage(container, receipt);
+      container.replaceChildren("Couldn’t load the attachment. ", retry);
+    }
   }
   function unavailable() {
     main.innerHTML =
@@ -326,15 +415,17 @@
       dialog.close();
       opened = "";
     }
+    const pending = receipts().filter((r) => r.buyer === data.me.id && r.status === "Pending").length;
     const currentNav =
       view === "board" || view === "post"
         ? q.scope === "mine"
           ? "board?scope=mine"
           : "board"
-        : [view, id].filter(Boolean).join("/");
+        : view === "receipt" ? "receipts" : [view, id].filter(Boolean).join("/");
     $("nav").innerHTML = [
       ["board", "Board"],
       ["board?scope=mine", "My posts & replies"],
+      ["receipts", pending ? `My receipts (${pending})` : "My receipts"],
       ...(data.me.admin ? [["members", "Members"]] : []),
     ]
       .map(
@@ -352,6 +443,8 @@
         else unavailable();
       }
     } else if (view === "members") directory(q);
+    else if (view === "receipts") receiptLog();
+    else if (view === "receipt") receiptDetail(id);
     else if (view === "edit") editor(id, q);
     else unavailable();
     if (notice) {
@@ -373,11 +466,39 @@
     }
   }
 
+  async function receiptPhoto(file) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 12000000)
+      throw Error("Choose a PNG, JPEG or WebP image under 12 MB.");
+    const source = new Image();
+    const url = URL.createObjectURL(file);
+    try {
+      source.src = url;
+      await source.decode();
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      for (const size of [2200, 1600, 1200, 900]) {
+        const scale = Math.min(1, size / Math.max(source.naturalWidth, source.naturalHeight));
+        canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+        const image = canvas.toDataURL("image/jpeg", 0.88);
+        if (image.length <= 800000) return image;
+      }
+    } catch {
+      throw Error("Couldn’t read the image. Try a different screenshot.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    throw Error("Choose a smaller image.");
+  }
+
   function editor(op, q) {
     const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
     const editingPost = op === "editPost";
-    const listingAction = editingPost || op === "reply" || op === "close" || op === "sold";
+    const listingAction = editingPost || ["reply", "close", "sold", "receipt"].includes(op);
     const fixed = {},
       fields = [];
     let title = "",
@@ -473,6 +594,23 @@
     } else if (op === "profile") {
       title = "Your display name";
       field("name", "Name shown to friends", "text", data.me.name);
+    } else if (op === "receipt") {
+      if (listing.person !== data.me.id || listing.type !== "offer" || listing.state !== "Sold")
+        return unavailable();
+      const existing = currentReceipt(listing._id);
+      if (existing) {
+        history.replaceState(null, "", hash("receipt/" + existing._id));
+        return draw();
+      }
+      title = "Record transaction";
+      hint = `“${listing.title}” · Only you and the selected buyer can see this receipt. The buyer can confirm it in My receipts.`;
+      cta = "Share receipt with buyer";
+      target = (id) => hash("receipt/" + id);
+      const buyers = data.people.filter((p) => p.id !== data.me.id && (!p.state || p.state === "active"));
+      field("buyer", "Buyer", "select", "", true, buyers.map((p) => [p.id, p.name]));
+      field("amount", "Amount paid (USD)", "amount");
+      field("date", "Sale date", "date", today());
+      field("note", "Note or payment reference", "textarea", "", false);
     } else if (op === "sold") {
       if (listing.managed && listing.state === "Sold") {
         history.replaceState(null, "", parent);
@@ -480,7 +618,7 @@
       }
       if (!canMarkSold(listing)) return unavailable();
       title = "Mark as sold";
-      hint = `“${listing.title}” will appear as Sold in Past listings. Members will see the title and seller. No buyer or sale price is recorded.`;
+      hint = `“${listing.title}” will appear as Sold in Past listings. Members will see the title and seller. You can add a private receipt afterward.`;
       cta = "Mark as sold";
     } else if (op === "reply" || op === "close") {
       if (
@@ -526,14 +664,14 @@
           attrs = `id="f-${name}" name="${name}" ${f.required ? "required" : ""}`;
         let input;
         if (f.type === "select")
-          input = `<select ${attrs} aria-label="${esc(f.label)}"><option value="">Choose…</option>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+          input = `<select ${attrs} aria-label="${esc(f.label)}" aria-labelledby="label-${name}"><option value="">Choose…</option>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
         else if (f.type === "textarea")
           input = `<textarea ${attrs} maxlength="${f.name === "details" ? 1200 : 1000}">${esc(value)}</textarea>`;
         else if (f.type === "amount")
-          input = `<input ${attrs} type="text" maxlength="32" placeholder="${f.name === "maxBudget" ? "$200" : "$50 or up to $50"}" value="${esc(value)}">`;
+          input = `<input ${attrs} type="text" maxlength="32" placeholder="${f.name === "amount" ? "$50.00" : f.name === "maxBudget" ? "$200" : "$50 or up to $50"}" value="${esc(value)}">`;
         else
-          input = `<input ${attrs} type="${f.type}" ${f.name === "expires" && !editingPost ? 'min="' + today() + '"' : ""} value="${esc(value)}">`;
-        return `<div><label for="f-${name}">${esc(f.label)}${f.required ? "" : " <small>(optional)</small>"}</label>${input}</div>`;
+          input = `<input ${attrs} type="${f.type}" ${f.name === "expires" && !editingPost ? 'min="' + today() + '"' : ""} ${f.name === "date" ? 'max="' + today() + '"' : ""} value="${esc(value)}">`;
+        return `<div><label id="label-${name}" for="f-${name}">${esc(f.label)}${f.required ? "" : " <small>(optional)</small>"}</label>${input}</div>`;
       })
       .join("");
     main.innerHTML =
@@ -565,9 +703,62 @@
     };
     form.addEventListener("input", keep);
     form.addEventListener("change", keep);
+    if (op === "receipt") {
+      const status = form.querySelector(".form-error");
+      status.insertAdjacentHTML("beforebegin", `
+        <label for="proof">Payment screenshot <small>(optional)</small></label>
+        <small>Hide sensitive details before sharing. A compressed copy will be saved.</small>
+        <input id="proof" type="file" accept="image/jpeg,image/png,image/webp">
+        <div id="proof-preview"></div>`);
+      const file = $("proof");
+      const submit = form.querySelector('[type="submit"]');
+      const showProof = () => {
+        const preview = $("proof-preview");
+        preview.replaceChildren();
+        if (!draft.image) return;
+        const photo = new Image();
+        photo.alt = "Screenshot to share with buyer";
+        photo.src = draft.image;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove screenshot";
+        remove.onclick = () => {
+          delete draft.image;
+          file.value = "";
+          keep();
+          showProof();
+        };
+        preview.append(photo, remove);
+      };
+      showProof();
+      file.onchange = async () => {
+        if (!file.files.length) return;
+        file.disabled = submit.disabled = true;
+        status.textContent = "";
+        try {
+          const image = await receiptPhoto(file.files[0]);
+          if (!form.isConnected) return;
+          draft.image = image;
+          keep();
+          showProof();
+        } catch (error) {
+          file.value = "";
+          status.textContent = error.message;
+        } finally {
+          file.disabled = submit.disabled = false;
+        }
+      };
+      form.addEventListener("invalid", (event) => {
+        if (event.target === $("f-buyer")) {
+          event.preventDefault();
+          status.textContent = "Choose the buyer before sharing the receipt.";
+          $("f-buyer-trigger").focus();
+        }
+      }, true);
+    }
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (form.dataset.busy) return;
+      if (form.dataset.busy || form.querySelector('button[type="submit"]').disabled) return;
       keep();
       form.dataset.busy = "yes";
       const gen = serial,
@@ -585,6 +776,7 @@
             )
           : draft.values;
         if (editingPost && listing.terms && Object.hasOwn(values, "details")) values.terms = "";
+        if (op === "receipt") values.image = draft.image || "";
         const result =
           op === "emailInvite"
             ? await rpc(s, "action", "sendInviteEmail", { person: guest.id })

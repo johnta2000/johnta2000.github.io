@@ -104,6 +104,25 @@ function listingForViewer(p, managed) {
     state: p.state,
   };
 }
+async function myReceipts(ctx, person) {
+  const [sales, purchases] = await Promise.all(
+    ["seller", "buyer"].map((role) => indexed(ctx, "receipts", role, person).collect()),
+  );
+  return [...sales, ...purchases.filter((r) => r.status !== "Withdrawn")]
+    .sort((a, b) => b._creationTime - a._creationTime);
+}
+export const receiptImage = query({
+  args: { receipt: v.id("receipts") },
+  handler: async (ctx, { receipt }) => {
+    const me = await user(ctx);
+    const entry = await ctx.db.get(receipt);
+    if (!entry || (entry.seller !== me._id && (entry.buyer !== me._id || entry.status === "Withdrawn")))
+      fail("This receipt is unavailable.");
+    const proof = await indexed(ctx, "receiptImages", "receipt", receipt).unique();
+    if (!proof) fail("This receipt has no attachment.");
+    return proof.image;
+  },
+});
 export const board = query({
   args: {},
   handler: async (ctx) => {
@@ -114,6 +133,7 @@ export const board = query({
       replies = await ctx.db.query("replies").collect();
     return {
       me: { id: me._id, name: me.name, admin: me.admin },
+      receipts: await myReceipts(ctx, me._id),
       inviteEmailReady: me.admin && Boolean(process.env.LOOPS_API_KEY),
       people: people
         .filter((p) => me.admin || p.state === "active")
@@ -182,7 +202,50 @@ function listing(d, originalDeadline = "") {
       : { maxBudget: amount(d.maxBudget, "Max budget", false) }),
   };
 }
+async function recordSale(ctx, me, d) {
+  const p = await record(ctx, "posts", d.post);
+  if (p.plan || p.type !== "offer" || p.state !== "Sold" || p.person !== me._id)
+    fail("Only the seller can record a sold offer.");
+  const buyer = await record(ctx, "people", d.buyer);
+  if (buyer.state !== "active" || buyer._id === me._id) fail("Choose another active member.");
+  const prior = await indexed(ctx, "receipts", "post", p._id).collect();
+  if (prior.some((r) => r.status === "Pending" || r.status === "Confirmed"))
+    fail("This listing already has a receipt. Open My receipts to review it.");
+  const date = day(d.date);
+  if (date > today()) fail("The sale date cannot be in the future.");
+  const price = clean(d.amount, 32);
+  if (/^up to/i.test(price)) fail("Enter the exact amount paid.");
+  const image = d.image || "";
+  if (image && (typeof image !== "string" || image.length > 800000 ||
+      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image)))
+    fail("Choose a smaller receipt image and try again.");
+  const receipt = await ctx.db.insert("receipts", {
+    post: p._id,
+    title: p.title,
+    seller: me._id,
+    sellerName: me.name,
+    buyer: buyer._id,
+    buyerName: buyer.name,
+    amount: amount(price, "amount paid", false),
+    date,
+    note: clean(d.note || "", 1000, false),
+    hasProof: Boolean(image),
+    status: "Pending",
+  });
+  if (image) await ctx.db.insert("receiptImages", { receipt, image });
+  return receipt;
+}
 async function change(ctx, me, op, d) {
+  if (op === "receipt") return recordSale(ctx, me, d);
+  if (op === "resolveReceipt") {
+    const r = await record(ctx, "receipts", d.receipt);
+    const allowed = (r.seller === me._id && d.status === "Withdrawn") ||
+      (r.buyer === me._id && ["Confirmed", "Declined"].includes(d.status));
+    if (!allowed) fail("You can’t take that action on this receipt.");
+    if (r.status !== "Pending") fail("This receipt was already updated. Refresh to review it.");
+    await ctx.db.patch(r._id, { status: d.status, resolvedAt: Date.now() });
+    return r._id;
+  }
   if (op === "invite" || op === "guest") {
     if (!me.admin) fail("Only John manages Exchange invitations.");
     const name = clean(d.name, 80),
@@ -278,10 +341,18 @@ export const save = mutation({
       .query("commands")
       .withIndex("request", (q) => q.eq("person", me._id).eq("key", key))
       .unique();
-    const fingerprint = JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)));
+    // Store proof only once, in the participant-only image table.
+    const fingerprint = op === "receipt"
+      ? JSON.stringify([data.post, data.buyer, data.date, data.amount, data.note])
+      : JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)));
     if (prior) {
       if (prior.op !== op || (prior.fingerprint && prior.fingerprint !== fingerprint))
         fail("An earlier version was saved. Reopen the item before making changes.");
+      if (op === "receipt") {
+        const proof = await indexed(ctx, "receiptImages", "receipt", prior.result).unique();
+        if ((proof?.image || "") !== (data.image || ""))
+          fail("A different attachment was already saved. Open My receipts to review it.");
+      }
       return prior.result;
     }
     const result = await change(ctx, me, op, data);

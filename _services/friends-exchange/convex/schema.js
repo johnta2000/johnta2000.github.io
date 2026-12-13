@@ -34,6 +34,24 @@ export default defineSchema({
     sample: v.optional(v.boolean()),
   }),
   replies: defineTable({ post, person, message: str }).index("post", ["post"]),
+  receipts: defineTable({
+    post,
+    title: str,
+    seller: person,
+    sellerName: str,
+    buyer: person,
+    buyerName: str,
+    amount: str,
+    date: str,
+    note: str,
+    hasProof: v.boolean(),
+    status: v.union(v.literal("Pending"), v.literal("Confirmed"), v.literal("Declined"), v.literal("Withdrawn")),
+    resolvedAt: v.optional(num),
+  })
+    .index("seller", ["seller"])
+    .index("buyer", ["buyer"])
+    .index("post", ["post"]),
+  receiptImages: defineTable({ receipt: v.id("receipts"), image: str }).index("receipt", ["receipt"]),
   plans: defineTable({
     owner: person,
     title: str,

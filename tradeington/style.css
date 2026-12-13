@@ -280,6 +280,17 @@ p {
 .sold-badge { background: #d9f4e3; color: #175237; }
 .row .sold-badge { margin-left: auto; flex: none; }
 dialog .sold-badge { margin-block: 0.65rem; }
+.receipt-row > span:last-child { text-align: right; }
+.receipt-detail { max-width: 44rem; overflow-wrap: anywhere; }
+.receipt-detail dl { gap: 0.85rem 1.75rem; }
+.receipt-detail h3 { margin-top: 1rem; }
+#receipt-image img, #proof-preview img {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.75rem;
+  border-radius: 0.4rem;
+}
+#proof { margin-top: 0.5rem; }
 .member-status[data-state="invited"] { background: #ffedc2; color: #6f4100; }
 .member-status[data-state="blocked"] { background: #ffe0e4; color: #8d2341; }
 @media (max-width: 600px) {
