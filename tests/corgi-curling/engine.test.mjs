@@ -7,6 +7,26 @@ import {
 } from '../../games/corgi-curling/engine.mjs';
 import { CLASSIC_LINEUP, HOUSE_MIX, STAGES, dragAt, shuffledLineup, stageFor, validLineup } from '../../games/corgi-curling/stages.mjs';
 const fresh = () => newMatch('test-match-01', 'duo');
+test('outfits persist without changing throws or scores, and older games remain playable', () => {
+  const baseline = fresh();
+  delete baseline.theme;
+  assert.ok(restoreMatch(baseline));
+  assert.equal(restoreMatch({ ...baseline, theme: 'unknown' }), null);
+  assert.throws(() => newMatch(baseline.id, 'duo', undefined, false, 'normal', 'closest', 'unknown'), RangeError);
+  const games = ['classic', 'isoxo', 'isoknock', 'b2b'].map(theme =>
+    newMatch(baseline.id, 'duo', CLASSIC_LINEUP, true, 'normal', 'closest', theme));
+  for (const game of games) {
+    assert.ok(beginMatch(game));
+    for (let i = 0; i < 10; i++) {
+      throwDog(game, (i % 3 - 1) * .08, .68);
+      if (!i) emergencyToot(game);
+      settle(game);
+    }
+    assert.deepEqual(game.dogs, games[0].dogs);
+    assert.deepEqual(game.ends, games[0].ends);
+    assert.equal(restoreMatch(structuredClone(game)).theme, game.theme);
+  }
+});
 test('Best Average measures individual final distances, accounts for bumps and resets each heat', () => {
   const g = newMatch('average-test', 'quartet', HOUSE_MIX, true, 'hard', 'average');
   assert.ok(beginMatch(g));

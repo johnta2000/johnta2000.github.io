@@ -1,9 +1,10 @@
 import { HOUSE_MIX, ROUNDS, STAGES, stageById, validLineup } from './stages.mjs?v=5';
-import { drawStagePreview } from './rink.mjs?v=17';
-import { heatPlan, validMode, validScoring } from './engine.mjs?v=17';
+import { drawStagePreview } from './rink.mjs?v=18';
+import { heatPlan, validMode, validScoring, validTheme } from './engine.mjs?v=18';
 
-export function setupFields({ mode, stages, slot = 0, difficulty, scoring }) {
+export function setupFields({ mode, stages, slot = 0, difficulty, scoring, theme }) {
   return { mode, stages: stages.join(','), round: slot + 1,
+    theme: theme === 'classic' ? undefined : theme,
     difficulty: difficulty === 'hard' ? 'hard' : undefined, scoring: scoring === 'average' ? 'average' : undefined };
 }
 
@@ -13,9 +14,10 @@ export function readSetup(params) {
   const slot = Number(params.get('round') ?? 1) - 1;
   const difficulty = params.get('difficulty') ?? 'normal';
   const scoring = params.get('scoring') ?? 'closest';
-  if (!validScoring(scoring) || !['normal', 'hard'].includes(difficulty) || !validMode(mode) || !validLineup(stages) ||
+  const theme = params.get('theme') ?? 'classic';
+  if (!validTheme(theme) || !validScoring(scoring) || !['normal', 'hard'].includes(difficulty) || !validMode(mode) || !validLineup(stages) ||
       !Number.isInteger(slot) || slot < 0 || slot >= ROUNDS) return null;
-  return { mode, stages, slot, difficulty, scoring };
+  return { mode, stages, slot, difficulty, scoring, theme };
 }
 
 function navCard(className) {
@@ -27,7 +29,7 @@ function navCard(className) {
 export function renderStagePicker(setup, hrefFor) {
   const { mode, stages, slot } = setup;
   document.getElementById('player-options').hidden = mode === 'solo';
-  for (const option of ['mode', 'difficulty', 'scoring']) {
+  for (const option of ['mode', 'difficulty', 'scoring', 'theme']) {
     for (const a of document.querySelectorAll('.match-options [data-' + option + ']')) {
       a.href = hrefFor({ ...setup, [option]: a.dataset[option] });
       a.setAttribute('aria-current', String(setup[option] === a.dataset[option]));
@@ -50,7 +52,6 @@ export function renderStagePicker(setup, hrefFor) {
       const tip = a.querySelector('small'); tip.id = 'tip-' + stage.id; tip.textContent = stage.tip;
       a.setAttribute('aria-describedby', tip.id);
       cards.append(a);
-      drawStagePreview(a.querySelector('canvas'), stage);
     }
   }
   for (const [i, a] of Array.from(rounds.children).entries()) {
@@ -62,12 +63,14 @@ export function renderStagePicker(setup, hrefFor) {
   }
   for (const a of cards.children) {
     const stage = stageById(a.dataset.stage);
+    if (cards.dataset.preview !== setup.theme) drawStagePreview(a.querySelector('canvas'), stage, setup.theme);
     const lineup = [...stages]; lineup[slot] = stage.id;
     a.href = hrefFor({ ...setup, stages: lineup });
     a.setAttribute('aria-label', 'Use ' + stage.name + ' for round ' + (slot + 1));
     a.setAttribute('aria-current', String(stages[slot] === stage.id));
     a.querySelector('.stage-check').textContent = '✓ Round ' + (slot + 1);
   }
+  cards.dataset.preview = setup.theme;
   cards.setAttribute('aria-label', 'Rinks for round ' + (slot + 1));
   const [first, second] = heatPlan({ mode });
   document.getElementById('setup-mode').textContent = second

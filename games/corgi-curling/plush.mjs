@@ -48,8 +48,67 @@ function oval(c, x, y, rx, ry, angle, color, outline, weight = 1.2) {
   }
 }
 
-export function drawPlush(c, name, width, happy = false) {
+export function lookFor(name, theme) {
+  if (theme !== 'b2b') return theme;
+  return name === 'pepsi' || name === 'pee' ? 'isoxo' : 'isoknock';
+}
+
+// Accessories share the toy's local coordinates so they follow its tilt and scale.
+const black = '#181620', red = '#ef303e', white = '#fffefa';
+const band = new Path2D('M-43-6 C-46-66 35-72 46-12');
+const cross = new Path2D('M-49-11 L-38 0 M-39-13 L-48 2');
+const scarf = new Path2D('M-48 8 Q-22 32 42 18 L37 26 Q19 39 9 45 Q-20 39-44 25Z');
+const xo = new Path2D('M-6 28 L2 36 M2 27 L-6 37');
+const jersey = new Path2D('M-50 3 C-39 22 2 23 15 27 Q28 26 47 12 L50 55 H-50Z');
+const piping = new Path2D('M-49 10 Q-38 23 13 31 M23 30 Q35 26 45 19 M-45 20 L-18 49 M-40 19 L-14 49');
+const patch = new Path2D('M-9 0 L-13 5 H-7 M-9 2 V8 M0 0 H-5 V8 H0 M-5 4 H-1 M2 0 L4 8 H5 L8 0 M10 8 V0 H13 Q17 2 13 4 H10 M12 4 L16 8');
+const shades = new Path2D('M-35-15 Q-5-22 16-18 Q32-23 47-19 L46-13 Q45 3 31 4 Q23 5 20-4 Q18-8 15-3 Q12 9-6 9 Q-20 9-22-6 L-34-10Z');
+const glint = new Path2D('M0-10 L2-2 L9 0 L2 2 L0 10 L-2 2 L-9 0 L-2-2Z');
+const shine = new Path2D('M-15-15 L-5-16 L-14 2 Q-18 0-18-5Z M0-16 L4-16 L-7 6 H-11Z M30-18 L36-19 L26-2 L23-7Z');
+
+function stroke(c, path, color, width) {
+  c.strokeStyle = color; c.lineWidth = width; c.stroke(path);
+}
+
+function headphones(c) {
+  stroke(c, band, black, 8);
+  stroke(c, band, red, 4);
+  // Padded ear cups and a stitched cross on the near side.
+  oval(c, 46, -12, 6, 13, -.18, red, black, 3);
+  oval(c, -39, -3, 15, 19, -.14, black);
+  oval(c, -42, -4, 12, 16, -.14, '#a81428', black, 2);
+  oval(c, -43, -6, 10, 13, -.14, red);
+  stroke(c, cross, white, 3.8);
+  c.save(); c.clip(body);
+  fill(c, scarf, '#c81128', black, 2);
+  stroke(c, xo, white, 2.6);
+  oval(c, 10, 32, 4.4, 4.2, -.2, '#c81128', white, 2.5);
+  c.restore();
+}
+
+function racingKit(c) {
+  c.save(); c.clip(body);
+  fill(c, jersey, black);
+  stroke(c, piping, white, 1.55);
+  c.translate(6, 34); c.rotate(.09); c.transform(1.1, 0, -.2, 1.1, 0, 0);
+  stroke(c, patch, white, 1.85);
+  c.restore();
+  const lens = c.createLinearGradient(0, -20, 3, 8);
+  lens.addColorStop(0, '#181830'); lens.addColorStop(.38, '#364482');
+  lens.addColorStop(.65, '#81ddff'); lens.addColorStop(.76, '#eaecff');
+  lens.addColorStop(1, '#7162be');
+  stroke(c, shades, '#f7f6ff', 5);
+  fill(c, shades, lens, black, 3);
+  fill(c, shine, '#ffffffa6');
+  oval(c, -28, -12.5, 2, 1.4, 0, white);
+  c.save(); c.translate(37, -18); c.rotate(.13);
+  fill(c, glint, white, '#292742', 1);
+  c.restore();
+}
+
+export function drawPlush(c, name, width, happy = false, theme = 'classic') {
   const coat = coats[name];
+  const look = lookFor(name, theme);
   c.save();
   c.scale(width / 106, width / 106);
   c.lineCap = 'round';
@@ -93,16 +152,18 @@ export function drawPlush(c, name, width, happy = false) {
   c.lineWidth = 1.25;
   c.strokeStyle = ink;
   c.stroke(mouth);
+  if (look === 'isoxo') headphones(c);
+  if (look === 'isoknock') racingKit(c);
   c.restore();
 }
 
-export function portrait(canvas, name, happy = false) {
+export function portrait(canvas, name, happy = false, theme = 'classic') {
   const c = canvas.getContext('2d');
   const size = Math.min(canvas.width, canvas.height);
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   c.translate(canvas.width * .51, canvas.height * .51);
-  drawPlush(c, name, size * .86, happy);
+  drawPlush(c, name, size * .86, happy, theme);
   if (happy) {
     c.translate(size * .37, -size * .35);
     c.rotate(.16);

@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=15" />
+    <link rel="stylesheet" href="./style.css?v=18" />
     <script defer src="/assets/js/analytics.js?v=20261211-2" data-app="corgi-curling"></script>
   </head>
   <body>
@@ -135,10 +135,28 @@
             <a class="quiet" data-nav data-scoring="closest" href="?view=stages">Closest Corgi <small>Your closest counts</small></a>
             <a class="quiet" data-nav data-scoring="average" href="?view=stages&amp;scoring=average">Best Average <small>Every corgi counts</small></a>
           </nav>
+          <nav class="looks" aria-label="Corgi outfits">
+            <a data-nav data-theme="classic" href="?view=stages" aria-label="Classic">
+              <canvas width="150" height="150" data-preview-coat="pepsi" aria-hidden="true"></canvas>
+              <span>Classic<small>Original plushies</small></span>
+            </a>
+            <a data-nav data-theme="isoxo" href="?view=stages&amp;theme=isoxo" aria-label="ISOxo">
+              <canvas width="150" height="150" data-preview-coat="pepsi" aria-hidden="true"></canvas>
+              <span>ISOxo<small>KIDSGONEMAD!</small></span>
+            </a>
+            <a data-nav data-theme="isoknock" href="?view=stages&amp;theme=isoknock" aria-label="ISOKNOCK">
+              <canvas width="150" height="150" data-preview-coat="pepper" aria-hidden="true"></canvas>
+              <span>ISOKNOCK<small>4EVR</small></span>
+            </a>
+            <a data-nav data-theme="b2b" href="?view=stages&amp;theme=b2b" aria-label="B2B, alternate ISOxo and ISOKNOCK">
+              <span class="duet" aria-hidden="true"><canvas width="150" height="150" data-preview-coat="pepsi"></canvas><canvas width="150" height="150" data-preview-coat="pepper"></canvas></span>
+              <span>B2B<small>Both looks</small></span>
+            </a>
+          </nav>
           </div>
           <nav class="stage-rounds" id="stage-rounds" aria-label="Rounds in your match"></nav>
           <div class="stage-grid" id="stage-cards" role="group" aria-label="Rinks"></div>
-          <p id="stage-save-note" role="status" hidden>This browser couldn’t remember your lineup. Copy this page’s link to keep it.</p>
+          <p id="stage-save-note" role="status" hidden>This browser couldn’t remember your setup. Copy this page’s link to keep it.</p>
           <footer class="stage-footer">
             <div><a data-nav href="./" class="text-link">Back to kitchen</a><span id="setup-mode"></span></div>
             <button type="button" class="button primary" id="start-match">Start practice</button>
@@ -257,6 +275,6 @@
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
     <audio id="soundtrack" src="./sunbeam-waltz.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=17"></script>
+    <script type="module" src="./app.mjs?v=18"></script>
   </body>
 </html>

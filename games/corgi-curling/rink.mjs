@@ -1,6 +1,6 @@
-import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=17';
+import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=18';
 import { PATCH_CORNER, stageFor } from './stages.mjs?v=7';
-import { drawPlush } from './plush.mjs?v=11';
+import { drawPlush, lookFor } from './plush.mjs?v=18';
 
 const TAU = Math.PI * 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -160,12 +160,12 @@ function floor(c, course, preview = false) {
   }
 }
 
-export function drawStagePreview(canvas, stage) {
+export function drawStagePreview(canvas, stage, theme) {
   const c = canvas.getContext('2d');
   c.save(); c.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
   floor(c, stage, true);
   for (const leg of stage.legs) obstacle(c, stage, leg, leg.x, leg.y, 1);
-  c.translate(79, 210); drawPlush(c, 'pepsi', 58);
+  c.translate(79, 210); drawPlush(c, 'pepsi', 58, false, theme);
   c.restore();
 }
 
@@ -235,15 +235,15 @@ export function createRink(canvas) {
       const moving = Math.hypot(motion.x, motion.y) > 28;
       c.save(); c.translate(pt.x, pt.y); c.scale(scale, scale);
       c.fillStyle = '#6543233b'; c.beginPath(); c.ellipse(0, radius * .98, radius * 1.04, 5, 0, 0, TAU); c.fill();
+      const look = lookFor(COATS[dog.team], game.theme);
       if (moving && !reduced.matches) {
         c.save(); c.rotate(Math.atan2(motion.y, motion.x)); c.lineCap = 'round';
-        line(c, -24, -5, -44, -5, '#fff6d9dd', 2.2); line(c, -26, 3, -35, 3, '#fff6d9cc', 1.7); c.restore();
-      }
-      if (moving && !reduced.matches) {
+        const trail = look === 'isoxo' ? '#df2443cc' : look === 'isoknock' ? '#5e65e6cc' : '#fff6d9dd';
+        line(c, -24, -5, -44, -5, trail, 2.2); line(c, -26, 3, -35, 3, '#fff6d9cc', 1.7); c.restore();
         const lean = Math.min(.14, Math.hypot(motion.x, motion.y) / 2400);
         c.rotate(Math.sin((dog.x + dog.y) / 24) * lean);
       }
-      drawPlush(c, COATS[dog.team], radius * 2.28);
+      drawPlush(c, COATS[dog.team], radius * 2.28, false, look);
       if (numbered) {
         circle(c, -radius * .75, radius * .72, 9.5, '#fff5de', '#354637', 1.5);
         c.font = '900 13px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -260,7 +260,7 @@ export function createRink(canvas) {
       const cameoX = pt.x < 52 * scale ? 33 : -38;
       c.save();
       c.translate(cameoX, -29 - drift);
-      drawPlush(c, 'pee', 32, true);
+      drawPlush(c, 'pee', 32, true, game.theme);
       c.restore();
       for (const [x, y, r] of [[-20,-4,12],[-32,-5,9],[-26,-16,10]]) circle(c, x - drift, y - drift, r, '#c0cf81');
       c.font = 'bold italic 17px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#fff5ca';

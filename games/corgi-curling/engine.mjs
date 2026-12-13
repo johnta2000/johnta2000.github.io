@@ -12,6 +12,7 @@ export const LOCAL_MODES = ['duo', 'trio', 'quartet'];
 export const playerCount = mode => 2 + Math.max(0, LOCAL_MODES.indexOf(mode));
 export const validMode = mode => mode === 'solo' || LOCAL_MODES.includes(mode);
 export const validScoring = scoring => scoring === 'closest' || scoring === 'average';
+export const validTheme = theme => ['classic', 'isoxo', 'isoknock', 'b2b'].includes(theme);
 export const pieceRadius = mode => ({ trio: 18, quartet: 17 })[mode] ?? RADIUS;
 export const FLICKS_PER_PLAYER = 5;
 export const COURSES = CLASSIC_LINEUP.map(stageById);
@@ -29,13 +30,14 @@ const partySpots = [22, 101, 180, 259].flatMap(x => [22, 101, 180, 259, 338].map
 export const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
-export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, difficulty = 'normal', scoring = 'closest') {
+export function newMatch(id, mode, stages = CLASSIC_LINEUP, practice = false, difficulty = 'normal', scoring = 'closest', theme = 'classic') {
+  if (!validTheme(theme)) throw new RangeError('Choose a corgi look.');
   if (!['normal', 'hard'].includes(difficulty)) throw new RangeError('Choose Normal or Hard.');
   if (!validScoring(scoring)) throw new RangeError('Choose Closest Corgi or Best Average.');
   if (!validMode(mode)) throw new RangeError('Choose a local or solo match.');
   if (!validLineup(stages)) throw new RangeError('Choose one known stage per round.');
   return { version: SAVE_VERSION, id, mode, stages: [...stages], round: 0, phase: 'aim', dogs: [], ends: [],
-    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}), difficulty, scoring };
+    toots: Array(playerCount(mode)).fill(true), ...(practice ? { practice: true } : {}), difficulty, scoring, theme };
 }
 
 export function beginMatch(game) {
@@ -302,6 +304,7 @@ export function validMatch(game) {
       !Number.isInteger(game.landingSteps) || !range(game.landingSteps, 1, LANDING_STEPS) ||
       !game.dogs.every(dog => dog && dog.vx === 0 && dog.vy === 0))) return false;
   if (game.difficulty !== undefined && !['normal', 'hard'].includes(game.difficulty)) return false;
+  if (game.theme !== undefined && !validTheme(game.theme)) return false;
   if (game.version >= 6 ? !validScoring(game.scoring) : game.scoring !== undefined && game.scoring !== 'closest') return false;
   if (game.toots.length !== players || (game.version < 4 && players !== 2)) return false;
   if (game.version >= 3 ? !validLineup(game.stages) : game.stages !== undefined) return false;

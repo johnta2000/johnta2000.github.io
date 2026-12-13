@@ -1,4 +1,4 @@
-import { newMatch, restoreMatch } from './engine.mjs?v=17';
+import { newMatch, restoreMatch, validTheme } from './engine.mjs?v=18';
 import { HOUSE_MIX, validLineup } from './stages.mjs?v=5';
 
 const PREFIX = 'corgi-curling-v1:';
@@ -14,8 +14,19 @@ export function preferredStages(mode) {
   } catch { /* Stage choices also travel in the setup link. */ }
   return HOUSE_MIX;
 }
-export function rememberStages(mode, ids) {
-  try { localStorage.setItem(PREFIX + 'stages:' + mode, JSON.stringify(ids)); return true; }
+export function preferredTheme() {
+  try {
+    const theme = localStorage.getItem(PREFIX + 'theme');
+    if (validTheme(theme)) return theme;
+  } catch { /* The setup URL and match also carry the look. */ }
+  return 'classic';
+}
+export function rememberSetup({ mode, stages, theme }) {
+  try {
+    localStorage.setItem(PREFIX + 'stages:' + mode, JSON.stringify(stages));
+    localStorage.setItem(PREFIX + 'theme', theme);
+    return true;
+  }
   catch { return false; }
 }
 
@@ -51,9 +62,9 @@ export function save(entry) {
     return true;
   } catch { return false; }
 }
-export function create(mode, previous = null, stages, practice = false, difficulty = 'normal', scoring = 'closest') {
+export function create(mode, previous = null, stages, practice = false, difficulty = 'normal', scoring = 'closest', theme = 'classic') {
   const id = crypto.randomUUID();
-  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode, stages, practice, difficulty, scoring);
+  const game = previous ? { ...structuredClone(previous), id } : newMatch(id, mode, stages, practice, difficulty, scoring, theme);
   const entry = { game, raw: null, dirty: true, conflict: false };
   cache.set(id, entry);
   save(entry);

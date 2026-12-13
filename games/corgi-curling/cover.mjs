@@ -1,4 +1,4 @@
-import { drawPlush } from './plush.mjs?v=4';
+import { drawPlush } from './plush.mjs?v=18';
 
 // A quiet kitchen seen from corgi height. The room fills the available frame;
 // the two stuffed toys keep their proportions at every screen size.
@@ -112,18 +112,19 @@ function kitchen(c) {
   oval(c, 679, 117, 47, 10, '#d7a575');
 }
 
-function toy(c, name, x, foot, width, tilt) {
+function toy(c, name, x, foot, width, tilt, theme) {
   oval(c, x - width * .035, foot + width * .011, width * .45, width * .064, '#77664c2e');
   oval(c, x, foot, width * .33, width * .035, '#7c644e33');
   c.save();
   c.translate(x, foot - width * 48 / 106);
   c.rotate(tilt);
-  drawPlush(c, name, width);
+  drawPlush(c, name, width, false, theme);
   c.restore();
 }
 
 export function mountCover(canvas) {
   const c = canvas.getContext('2d');
+  let theme = 'classic';
   function paint() {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
@@ -145,7 +146,7 @@ export function mountCover(canvas) {
     for (const [radius, color] of [[1, '#ebc078'], [.94, '#fae5b1'], [.72, '#e9c681'], [.67, '#fbebc5'], [.36, '#e6b95e']]) {
       oval(c, ringX, ringY, size * .68 * radius, size * .185 * radius, color);
     }
-    toy(c, 'pepper', width * .243, height * .61, size * .61, -.045);
+    toy(c, 'pepper', width * .243, height * .61, size * .61, -.045, theme);
     c.save();
     c.translate(x, foot);
     c.scale(size / 100, size / 100);
@@ -156,8 +157,9 @@ export function mountCover(canvas) {
     c.moveTo(-74, -6); c.quadraticCurveTo(-65, -5, -54, -7);
     c.stroke();
     c.restore();
-    toy(c, 'pepsi', x, foot, size, -.105);
+    toy(c, 'pepsi', x, foot, size, -.105, theme);
   }
   paint();
   new ResizeObserver(paint).observe(canvas.parentElement);
+  return look => { theme = look; paint(); };
 }

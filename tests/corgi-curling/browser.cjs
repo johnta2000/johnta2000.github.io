@@ -49,6 +49,13 @@ async function settle(page) {
 }
 async function chooseStages(page, context, lineup, device) {
   await visit(page, 'stages'); await layout(page);
+  const theme = { phone: 'b2b', desktop: 'isoxo', solo: 'isoknock' }[device];
+  const activeTheme = '[data-theme][aria-current="true"]';
+  assert.equal(await page.locator(activeTheme).getAttribute('data-theme'), 'classic');
+  await page.locator('[data-theme="' + theme + '"]').click();
+  assert.equal(new URL(page.url()).searchParams.get('theme'), theme);
+  await page.goBack(); assert.equal(await page.locator(activeTheme).getAttribute('data-theme'), 'classic');
+  await page.goForward(); assert.equal(await page.locator(activeTheme).getAttribute('data-theme'), theme);
   const scoring = device === 'desktop' ? 'closest' : 'average';
   const selected = '[data-scoring][aria-current="true"]';
   assert.equal(await page.locator(selected).getAttribute('data-scoring'), 'closest');
@@ -78,6 +85,7 @@ async function chooseStages(page, context, lineup, device) {
   await page.reload(); await copied(context, page, 'stages');
   const fresh = await context.browser().newContext();
   const shared = await fresh.newPage(); await shared.goto(link); await visit(shared, 'stages');
+  assert.equal(await shared.locator(activeTheme).getAttribute('data-theme'), theme);
   assert.equal(await shared.locator(selected).getAttribute('data-scoring'), 'average');
   assert.equal(await shared.locator('.stage-card[aria-current="true"]').getAttribute('data-stage'), lineup[2]);
   assert.equal(await shared.locator('#stage-rounds [aria-current="step"] span').innerText(), 'Round 3');
@@ -85,6 +93,7 @@ async function chooseStages(page, context, lineup, device) {
   const mode = new URL(link).searchParams.get('mode');
   await page.getByRole('link', { name: 'Back to kitchen', exact: true }).click();
   await page.locator('#start-' + mode).click(); await visit(page, 'stages');
+  assert.equal(await page.locator(activeTheme).getAttribute('data-theme'), theme);
   assert.deepEqual(new URL(page.url()).searchParams.get('stages').split(','), lineup);
   await page.locator('[data-scoring="' + scoring + '"]').click();
   await page.evaluate(() => scrollTo(0, 0));
@@ -93,6 +102,7 @@ async function chooseStages(page, context, lineup, device) {
   await page.locator('#skip-practice').click();
   assert.deepEqual((await state(page)).stages, lineup);
   assert.equal((await state(page)).scoring, scoring);
+  assert.equal((await state(page)).theme, theme);
 }
 async function playTogether(browser, mobile, errors) {
   const device = mobile ? 'phone' : 'desktop';
@@ -173,6 +183,7 @@ async function playTogether(browser, mobile, errors) {
   await page.goBack(); await visit(page, 'recap');
   await page.getByRole('button', { name: 'Play a rematch' }).click();
   assert.equal((await state(page)).scoring, mobile ? 'average' : 'closest');
+  assert.equal((await state(page)).theme, mobile ? 'b2b' : 'isoxo');
   assert.deepEqual((await state(page)).stages, lineup);
   assert.notEqual((await state(page)).id, id); assert.deepEqual((await state(page)).toots, [true, true]);
   await page.goBack(); await visit(page, 'recap'); assert.equal((await state(page)).id, id);

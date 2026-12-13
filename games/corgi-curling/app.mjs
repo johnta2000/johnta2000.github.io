@@ -2,18 +2,19 @@ import {
   COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, completedRounds, defaultAim, emergencyToot,
   flicksInHeat, heatIndex, heatPlan, heatScore, nextRound, pepperAim, playerCount, restoreMatch,
   roundResults, scoringDistances, throwDog, tick, totals, turn, validMode,
-} from './engine.mjs?v=17';
+} from './engine.mjs?v=18';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=17';
-import { createRink } from './rink.mjs?v=17';
-import { portrait } from './plush.mjs?v=11';
-import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=17';
-import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=17';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=18';
+import { createRink } from './rink.mjs?v=18';
+import { portrait } from './plush.mjs?v=18';
+import { mountCover } from './cover.mjs?v=18';
+import * as matches from './matches.mjs?v=18';
+import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=18';
 import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
+const paintCover = mountCover($('cover-art'));
 const sideLabels = document.querySelectorAll('.team-copy small');
 const standardRules = $('match-rules').textContent;
 const views = ['home', 'stages', 'play', 'practice-complete', 'rules', 'recap', 'missing'];
@@ -109,7 +110,9 @@ function route(focus = false) {
     $('import-status').textContent = '';
   } else if (requested === 'home') {
     show('home');
-    for (const mode of ['duo', 'solo']) $('start-' + mode).href = setupUrl({ mode, stages: matches.preferredStages(mode) });
+    const theme = matches.preferredTheme();
+    paintCover(theme);
+    for (const mode of ['duo', 'solo']) $('start-' + mode).href = setupUrl({ mode, stages: matches.preferredStages(mode), theme });
     const last = matches.read(matches.recent());
     $('resume').hidden = !last;
     if (last) {
@@ -120,10 +123,9 @@ function route(focus = false) {
     setup = readSetup(q);
     if (setup) {
       show('stages');
-      const { mode, stages } = setup;
       if (!q.has('stages')) history.replaceState({}, '', setupUrl(setup));
       renderStagePicker(setup, setupUrl);
-      $('stage-save-note').hidden = matches.rememberStages(mode, stages);
+      $('stage-save-note').hidden = matches.rememberSetup(setup);
       $('help-link').href = url('rules', { from: 'stages', ...setupFields(setup) });
     } else {
       const mode = q.get('mode');
@@ -143,6 +145,7 @@ function route(focus = false) {
         history.replaceState({}, '', matchUrl('practice'));
         $('help-link').href = matchUrl('rules', record, { from: 'practice' });
       }
+      for (const canvas of document.querySelectorAll('[data-portrait]')) portrait(canvas, canvas.dataset.portrait, false, g.theme);
       show('play'); updateTurn(); draw(); schedule();
     } else if (requested === 'heat' && Number.isInteger(round) && round >= 1 &&
         heatPlan(g).length === 2 && roundResults(g, round - 1).length) {
@@ -383,7 +386,7 @@ function renderRecap(recapRound, kind) {
   const art = $('result-art'); art.replaceChildren();
   for (const side of leaders) {
     const canvas = document.createElement('canvas'); canvas.width = 220; canvas.height = 220;
-    portrait(canvas, COATS[side], true); art.append(canvas);
+    portrait(canvas, COATS[side], true, g.theme); art.append(canvas);
   }
   $('result-kicker').textContent = finalScore ? 'Final score' : 'Round ' + recapRound + ' · ' + stageFor(g, recapRound - 1).name;
   if (average) $('result-kicker').textContent += ' · Best Average';
@@ -440,10 +443,10 @@ function renderRecap(recapRound, kind) {
   choices.append(link('Back to the kitchen', url(), 'text-link'));
 }
 
-function start({ mode, stages = CLASSIC_LINEUP, difficulty, scoring }, practice, source = 'setup') {
+function start({ mode, stages = CLASSIC_LINEUP, difficulty, scoring, theme }, practice, source = 'setup') {
   wake();
   rememberSlide();
-  const entry = matches.create(mode, null, stages, practice, difficulty, scoring);
+  const entry = matches.create(mode, null, stages, practice, difficulty, scoring, theme);
   trackPlay(practice ? 'curling_practice_started' : 'curling_match_started', entry.game, { start_type: source });
   go(activeMatchLink(entry), false);
 }
@@ -618,6 +621,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('resize', draw);
 if (window.ResizeObserver) new ResizeObserver(draw).observe($('rink'));
 window.addEventListener('load', draw);
-mountCover($('cover-art'));
-for (const canvas of document.querySelectorAll('[data-portrait]')) portrait(canvas, canvas.dataset.portrait);
+for (const canvas of document.querySelectorAll('[data-preview-coat]')) {
+  portrait(canvas, canvas.dataset.previewCoat, false, canvas.closest('[data-theme]').dataset.theme);
+}
 syncAudioButtons(); route();
