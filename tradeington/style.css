@@ -263,7 +263,8 @@ p {
 .member-list .links { flex: none; gap: 0.5rem; }
 .member-identity { min-width: 0; overflow-wrap: anywhere; }
 .member-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.member-status {
+.member-status,
+.sold-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.18rem 0.55rem;
@@ -275,7 +276,10 @@ p {
   line-height: 1.2;
   white-space: nowrap;
 }
-.member-status[data-state="active"] { background: #d9f4e3; color: #175237; }
+.member-status[data-state="active"],
+.sold-badge { background: #d9f4e3; color: #175237; }
+.row .sold-badge { margin-left: auto; flex: none; }
+dialog .sold-badge { margin-block: 0.65rem; }
 .member-status[data-state="invited"] { background: #ffedc2; color: #6f4100; }
 .member-status[data-state="blocked"] { background: #ffe0e4; color: #8d2341; }
 @media (max-width: 600px) {

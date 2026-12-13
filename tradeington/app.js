@@ -66,12 +66,16 @@
       : [["Max budget", p.maxBudget]]
     ).filter(([, value]) => value);
   const listingNotes = (p) => [p.terms, p.details].filter(Boolean).join("\n\n");
+  const soldBadge = '<span class="sold-badge">Sold</span>';
+  const canMarkSold = (p) => p.managed && p.type === "offer" && p.state !== "Sold";
   const row = (p, q, subtitle) => {
     const amounts = listingAmounts(p);
     return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle)}</small></span>${
-      amounts.length
-        ? `<span class="listing-amounts">${amounts.map(([label, value]) => `<span><small>${esc(label)}</small><span>${esc(value)}</span></span>`).join("")}</span>`
-        : ""
+      p.state === "Sold"
+        ? soldBadge
+        : amounts.length
+          ? `<span class="listing-amounts">${amounts.map(([label, value]) => `<span><small>${esc(label)}</small><span>${esc(value)}</span></span>`).join("")}</span>`
+          : ""
     }</a>`;
   };
   const back = (path, q, label) => link(path, q, label, "back");
@@ -100,7 +104,7 @@
             ? state(p) !== "Open"
             : q.closed === "1" || state(p) === "Open") &&
         words.every((w) =>
-          [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget]
+          [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, state(p)]
             .join(" ")
             .toLowerCase()
             .includes(w),
@@ -112,7 +116,7 @@
           row(
             p,
             q,
-            [
+            p.state === "Sold" ? p.seller : [
               p.seller,
               p.type === "offer" ? "Selling" : "Looking for",
               p.expires ? (p.type === "request" ? "Needed by " : "Expires ") + date(p.expires) : "",
@@ -129,7 +133,7 @@
           : mine
             ? "You haven’t posted or replied to a listing yet."
             : past
-              ? "No closed or expired listings yet."
+              ? "No past listings yet."
               : "No open listings yet.",
       );
     return { count: matches.length, html };
@@ -143,7 +147,7 @@
       (mine
         ? h("My posts & replies", "Listings you’ve posted or replied to, including past listings.")
         : past
-          ? h("Past listings", "Listings that have closed or expired.")
+          ? h("Past listings", "Sold, closed, and expired listings.")
           : q.closed === "1"
             ? h("All listings")
             : '<h1 class="board-title">Exchange board</h1>') +
@@ -262,17 +266,27 @@
   }
   function listing(p, q) {
     const mayReply = state(p) === "Open" && p.person !== data.me.id;
-    const notes = listingNotes(p);
+    const sold = p.state === "Sold";
+    const notes = sold ? "" : listingNotes(p);
+    const actionQuery = { ...q, post: p._id };
+    const actions = [
+      mayReply ? edit("reply", actionQuery, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : "",
+      canMarkSold(p) ? edit("sold", actionQuery, "Mark as sold") : "",
+      p.managed ? edit("editPost", actionQuery, "Edit listing") : "",
+      p.managed && state(p) === "Open" ? edit("close", actionQuery, "Close listing") : "",
+    ].join("");
     modal(
       p.title,
-      `<p>${esc(p.type === "offer" ? "Offered by" : "Requested by")} <strong>${esc(p.seller)}</strong>${p.sample ? " · Sample listing" : ""}</p>${facts(
+      `<p>${esc(p.type === "offer" ? "Offered by" : "Requested by")} <strong>${esc(p.seller)}</strong>${p.sample ? " · Sample listing" : ""}</p>${sold ? soldBadge : facts(
         [
           ...listingAmounts(p),
           ["Availability", state(p)],
           ["Deadline", p.expires ? date(p.expires) : "Unspecified"],
           ["Contact", p.contact],
         ],
-      )}${notes ? `<section class="listing-notes"><h3>Notes</h3><p class="detail-text">${esc(notes)}</p></section>` : ""}<div class="actions">${mayReply ? edit("reply", { ...q, post: p._id }, p.type === "offer" ? "Make an offer / reply" : "Reply to request") : ""}${p.managed ? edit("editPost", { ...q, post: p._id }, "Edit listing") : ""}${p.managed && state(p) === "Open" ? edit("close", { ...q, post: p._id }, "Close listing") : ""}</div>${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
+      )}${notes ? `<section class="listing-notes"><h3>Notes</h3><p class="detail-text">${esc(notes)}</p></section>` : ""}
+      ${actions ? `<div class="actions">${actions}</div>` : ""}
+      ${p.replies.length ? "<h3>Private replies</h3>" : ""}${p.replies.map((r) => `<p class="detail-text"><strong>${esc(r.name)}</strong> · ${esc(r.message)}</p>`).join("")}`,
       hash("board", q),
     );
   }
@@ -363,7 +377,7 @@
     const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
     const editingPost = op === "editPost";
-    const listingAction = editingPost || op === "reply" || op === "close";
+    const listingAction = editingPost || op === "reply" || op === "close" || op === "sold";
     const fixed = {},
       fields = [];
     let title = "",
@@ -459,6 +473,15 @@
     } else if (op === "profile") {
       title = "Your display name";
       field("name", "Name shown to friends", "text", data.me.name);
+    } else if (op === "sold") {
+      if (listing.managed && listing.state === "Sold") {
+        history.replaceState(null, "", parent);
+        return draw();
+      }
+      if (!canMarkSold(listing)) return unavailable();
+      title = "Mark as sold";
+      hint = `“${listing.title}” will appear as Sold in Past listings. Members will see the title and seller. No buyer or sale price is recorded.`;
+      cta = "Mark as sold";
     } else if (op === "reply" || op === "close") {
       if (
         state(listing) !== "Open" ||

@@ -93,6 +93,17 @@ export const enter = mutation({
 function stateOf(p) {
   return p.state === "Open" && p.expires && p.expires < today() ? "Expired" : p.state;
 }
+function listingForViewer(p, managed) {
+  if (p.state !== "Sold" || managed) return p;
+  return {
+    _id: p._id,
+    person: p.person,
+    creator: p.creator,
+    type: p.type,
+    title: p.title,
+    state: p.state,
+  };
+}
 export const board = query({
   args: {},
   handler: async (ctx) => {
@@ -122,7 +133,7 @@ export const board = query({
       posts: posts
         .filter((p) => !p.plan)
         .map((p) => ({
-          ...p,
+          ...listingForViewer(p, p.person === me._id || me.admin),
           state: stateOf(p),
           seller: names[p.person],
           managed: p.person === me._id || me.admin,
@@ -238,12 +249,14 @@ async function change(ctx, me, op, d) {
     await ctx.db.patch(p._id, changes);
     return p._id;
   }
-  if (op === "reply" || op === "close") {
+  if (op === "reply" || op === "close" || op === "sold") {
     const p = await record(ctx, "posts", d.post);
     if (p.plan) fail("This listing is unavailable.");
-    if (op === "close") {
-      if (p.person !== me._id && !me.admin) fail("Only the seller or organizer can close this.");
-      await ctx.db.patch(p._id, { state: "Closed" });
+    if (op !== "reply") {
+      if (p.person !== me._id && !me.admin) fail("Only the seller or organizer can change this status.");
+      if (op === "sold" && p.type !== "offer") fail("Only offers can be marked as sold.");
+      if (op === "close" && p.state === "Sold") fail("This listing has already sold.");
+      await ctx.db.patch(p._id, { state: op === "sold" ? "Sold" : "Closed" });
       return p._id;
     }
     if (stateOf(p) !== "Open" || p.person === me._id)
