@@ -12,7 +12,7 @@ export const LOCAL_MODES = ['duo', 'trio', 'quartet'];
 export const playerCount = mode => 2 + Math.max(0, LOCAL_MODES.indexOf(mode));
 export const validMode = mode => mode === 'solo' || LOCAL_MODES.includes(mode);
 export const validScoring = scoring => scoring === 'closest' || scoring === 'average';
-export const validTheme = theme => ['classic', 'isoxo', 'isoknock', 'b2b'].includes(theme);
+export const validTheme = theme => ['classic', 'isoxo', 'isoknock', 'b2b', 'huss'].includes(theme);
 export const pieceRadius = mode => ({ trio: 18, quartet: 17 })[mode] ?? RADIUS;
 export const FLICKS_PER_PLAYER = 5;
 export const COURSES = CLASSIC_LINEUP.map(stageById);

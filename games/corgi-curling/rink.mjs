@@ -1,6 +1,6 @@
-import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=18';
+import { COATS, WIDTH, HEIGHT, TILE, launchSpot, pieceRadius, playerCount, turn } from './engine.mjs?v=20';
 import { PATCH_CORNER, stageFor } from './stages.mjs?v=7';
-import { drawPlush, lookFor } from './plush.mjs?v=18';
+import { drawPlush, lookFor } from './plush.mjs?v=20';
 
 const TAU = Math.PI * 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -119,7 +119,19 @@ function obstacle(c, stage, leg, x, y, scale) {
   } else wood(c, { x: 0, y: 0, r: leg.r });
   c.restore();
 }
-function floor(c, course, preview = false) {
+function court(c, { x, y }) {
+  c.save();
+  const paint = '#fff9e7bc';
+  line(c, WIDTH / 2, 6, WIDTH / 2, HEIGHT - 6, paint, 3);
+  circle(c, WIDTH / 2, HEIGHT / 2, 49, null, paint, 3);
+  c.strokeStyle = paint; c.lineWidth = 3;
+  c.strokeRect(x - 148, y - 72, WIDTH - x + 142, 144);
+  circle(c, x - 148, y, 72, null, paint, 3);
+  c.beginPath(); c.arc(x, y, 194, Math.PI / 2, Math.PI * 1.5); c.stroke();
+  c.restore();
+}
+
+function floor(c, course, preview = false, hoops = false) {
   const { theme } = course;
   const tiles = floorColors[theme];
   const plank = theme === 'rug';
@@ -145,12 +157,21 @@ function floor(c, course, preview = false) {
   for (const offset of [0, 113]) {
     polygon(c, [[636 + offset, 0], [741 + offset, 0], [571 + offset, HEIGHT], [465 + offset, HEIGHT]], beam);
   }
+  if (hoops) court(c, course.target);
   for (const patch of course.patches ?? []) surface(c, patch, theme === 'ice');
   // Scuffed, double-painted starting line and center marks.
   line(c, 119, 8, 119, HEIGHT - 8, '#a9613a58', 2.6);
   line(c, 123, 8, 123, HEIGHT - 8, '#ffebbf84', 1.5);
   c.save(); c.setLineDash([3, 9]); line(c, 181, HEIGHT / 2, 501, HEIGHT / 2, '#9f85593c', 2); c.restore();
   sun(c, course.target);
+  if (hoops) {
+    const { x, y } = course.target;
+    line(c, x + 79, y - 59, x + 79, y + 59, '#6f3c27', 9);
+    line(c, x + 79, y - 58, x + 79, y + 58, '#fffcf1', 5);
+    line(c, x + 66, y, x + 76, y, '#bb411b', 8);
+    circle(c, x, y, 67, null, '#b53c18', 6);
+    circle(c, x, y, 67, null, '#ff803e', 3);
+  }
   c.strokeStyle = '#8b633b'; c.lineWidth = 7; c.strokeRect(0, 0, WIDTH, HEIGHT);
   c.strokeStyle = '#ffe8bb'; c.lineWidth = 1.7; c.strokeRect(4.5, 4.5, WIDTH - 9, HEIGHT - 9);
   for (let x = 27; x < WIDTH - 9; x += 34) {
@@ -163,7 +184,7 @@ function floor(c, course, preview = false) {
 export function drawStagePreview(canvas, stage, theme) {
   const c = canvas.getContext('2d');
   c.save(); c.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
-  floor(c, stage, true);
+  floor(c, stage, true, theme === 'huss');
   for (const leg of stage.legs) obstacle(c, stage, leg, leg.x, leg.y, 1);
   c.translate(79, 210); drawPlush(c, 'pepsi', 58, false, theme);
   c.restore();
@@ -207,10 +228,11 @@ export function createRink(canvas) {
     const width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const stage = stageFor(game);
-    const key = [width, height, stage.id, g.vertical].join('/');
+    const hoops = game.theme === 'huss';
+    const key = [width, height, stage.id, g.vertical, hoops].join('/');
     if (key !== roundKey) {
       roundKey = key; background.width = width; background.height = height;
-      const bc = background.getContext('2d'); bc.scale(ratio, ratio); worldTransform(bc, g); floor(bc, stage);
+      const bc = background.getContext('2d'); bc.scale(ratio, ratio); worldTransform(bc, g); floor(bc, stage, false, hoops);
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(background, 0, 0); c.scale(ratio, ratio);
     const scale = Math.min(g.sx, g.sy), pieces = [...game.dogs];

@@ -13,7 +13,7 @@ test('outfits persist without changing throws or scores, and older games remain 
   assert.ok(restoreMatch(baseline));
   assert.equal(restoreMatch({ ...baseline, theme: 'unknown' }), null);
   assert.throws(() => newMatch(baseline.id, 'duo', undefined, false, 'normal', 'closest', 'unknown'), RangeError);
-  const games = ['classic', 'isoxo', 'isoknock', 'b2b'].map(theme =>
+  const games = ['classic', 'isoxo', 'isoknock', 'b2b', 'huss'].map(theme =>
     newMatch(baseline.id, 'duo', CLASSIC_LINEUP, true, 'normal', 'closest', theme));
   for (const game of games) {
     assert.ok(beginMatch(game));

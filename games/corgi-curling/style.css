@@ -1328,7 +1328,7 @@ main {
 .looks {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
   margin-top: 13px;
 }
@@ -1367,18 +1367,19 @@ main {
 .looks [data-theme="isoxo"][aria-current="true"] { background: #9e2030; border-color: #9e2030; }
 .looks [data-theme="isoknock"][aria-current="true"] { background: #292743; border-color: #292743; }
 .looks [data-theme="b2b"][aria-current="true"] { background: linear-gradient(108deg, #9e2030, #292743); border-color: #532542; }
+.looks [data-theme="huss"][aria-current="true"] { background: #a63817; border-color: #a63817; }
 .looks small { display: block; margin-top: 3px; font-size: .71rem; font-weight: 650; }
 .looks canvas { width: 62px; height: 62px; }
 .duet { display: flex; align-items: center; height: 62px; }
 .duet canvas { width: 48px; height: 48px; }
 .duet canvas + canvas { margin-left: -14px; }
-@media (max-width: 800px) {
+@media (max-width: 940px) {
   .looks { gap: 5px; margin-top: 8px; }
-  .looks a { flex-direction: column; gap: 0; padding: 1px 0 6px; font-size: clamp(.67rem, 3.1vw, .9rem); }
+  .looks a { flex-direction: column; gap: 0; padding: 1px 0 6px; font-size: clamp(.55rem, 2.56vw, .9rem); }
   .looks small { display: none; }
   .looks canvas { width: 52px; height: 52px; }
   .duet { height: 52px; }
-  .duet canvas { width: min(11vw, 42px); height: min(11vw, 42px); }
+  .duet canvas { width: min(9.7vw, 42px); height: min(9.7vw, 42px); }
 }
 @media (max-height: 650px) and (orientation: portrait) {
   .stage-heading h1 { font-size: 1.4rem; }

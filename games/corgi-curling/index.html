@@ -11,7 +11,7 @@
     <title>Corgi Curling · Pepsi & Pepper</title>
     <link rel="icon" href="./mark.svg?v=4" type="image/svg+xml" />
     <link rel="preload" href="./young-serif.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=18" />
+    <link rel="stylesheet" href="./style.css?v=20" />
     <script defer src="/assets/js/analytics.js?v=20261211-2" data-app="corgi-curling"></script>
   </head>
   <body>
@@ -152,6 +152,10 @@
               <span class="duet" aria-hidden="true"><canvas width="150" height="150" data-preview-coat="pepsi"></canvas><canvas width="150" height="150" data-preview-coat="pepper"></canvas></span>
               <span>B2B<small>Both looks</small></span>
             </a>
+            <a data-nav data-theme="huss" href="?view=stages&amp;theme=huss" aria-label="Huss Huss Huss, basketball warmup">
+              <canvas width="150" height="150" data-preview-coat="pepsi" aria-hidden="true"></canvas>
+              <span>HUSS ×3<small>Hoops remix</small></span>
+            </a>
           </nav>
           </div>
           <nav class="stage-rounds" id="stage-rounds" aria-label="Rounds in your match"></nav>
@@ -245,7 +249,7 @@
           <p><strong>Closest Corgi</strong> rewards the single corgi nearest the center of the sunbeam. In <strong>Best Average</strong>, we measure every corgi’s final distance from the center in tiles. The lowest average wins the heat. Bumps count!</p>
           <p id="match-rules">Solo and 2 players get five flicks each per round. With 3 or 4 players, each round has two heats. Three players get three flicks each, then two. Four players get two each in both heats. The rink clears and the starting player rotates after each heat.</p>
           <p>After three rounds, the highest score wins. Tied winners share the sunny spot.</p>
-          <p><strong>Music.</strong> Classic plays Sunbeam Waltz. Pick ISOxo, ISOKNOCK or B2B for Sunbeam 4EVR, a soft piano remix with puppy barks. Tap the music note to mute it.</p>
+          <p><strong>Music.</strong> Classic plays Sunbeam Waltz. Pick ISOxo, ISOKNOCK or B2B for Sunbeam 4EVR, a soft piano remix with puppy barks. Huss Huss Huss adds headbands, a dribble on every flick and a chant before the beat drops. The sunbeam still scores. Tap the music note to mute the track.</p>
           <p class="keyboard">
             <b>Keyboard</b> Left and right adjust aim, up and down adjust power, Space throws, and T toots.
           </p>
@@ -275,7 +279,7 @@
       </main>
       <noscript><p>Turn on JavaScript to play Corgi Curling.</p></noscript>
     </div>
-    <audio id="soundtrack" src="./sunbeam-waltz.mp3" data-remix="./sunbeam-4evr.mp3" preload="none" loop></audio>
-    <script type="module" src="./app.mjs?v=19"></script>
+    <audio id="soundtrack" src="./sunbeam-waltz.mp3" data-remix="./sunbeam-4evr.mp3" data-huss="./huss-huss-huss.mp3" preload="none" loop></audio>
+    <script type="module" src="./app.mjs?v=20"></script>
   </body>
 </html>

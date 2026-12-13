@@ -1,4 +1,4 @@
-import { newMatch, restoreMatch, validTheme } from './engine.mjs?v=18';
+import { newMatch, restoreMatch, validTheme } from './engine.mjs?v=20';
 import { HOUSE_MIX, validLineup } from './stages.mjs?v=5';
 
 const PREFIX = 'corgi-curling-v1:';

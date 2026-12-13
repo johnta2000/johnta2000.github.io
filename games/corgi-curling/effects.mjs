@@ -1,5 +1,5 @@
 const TAU = Math.PI * 2;
-const lengths = { flick: .21, wall: .16, post: .14, bumper: .24, bump: .13, toot: .52, win: .45 };
+const lengths = { flick: .21, dribble: .27, wall: .16, post: .14, bumper: .24, bump: .13, toot: .52, win: .45 };
 
 function sweep(time, length, start, end) {
   return TAU * (start * time + (end - start) * time * time / (2 * length));
@@ -31,6 +31,11 @@ export function makeEffect(context, name) {
       const snap = Math.sin(sweep(t, length, 465, 145)) * .25 + brush * .35;
       const swish = brush * .30 + Math.sin(sweep(t, length, 840, 310)) * .078;
       samples[i] = snap * envelope(t, length, .002, .022) + swish * envelope(t, length, .021, .068);
+    } else if (name === 'dribble') {
+      // A hollow leather thump with a higher rubber overtone.
+      const ring = TAU * (165 * t + 1.25 * (1 - Math.exp(-68 * t)));
+      const ball = Math.sin(ring) + .46 * Math.sin(2.09 * ring) + .28 * Math.sin(3.14 * ring);
+      samples[i] = .23 * ball * envelope(t, length, .002, .055) + brush * .58 * envelope(t, length, .001, .017);
     } else if (name === 'wall' || name === 'post') {
       const wall = name === 'wall';
       const lowNote = wall ? 150 : 245;

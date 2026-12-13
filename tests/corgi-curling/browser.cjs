@@ -202,16 +202,16 @@ async function outfitMusic(browser, mobile, errors) {
       }, file, { timeout: 6000 });
     };
     await page.goto(BASE + '?view=stages&theme=isoknock');
-    for (const theme of ['isoknock', 'classic', 'isoxo', 'b2b']) {
+    for (const theme of ['isoknock', 'huss', 'classic', 'isoxo', 'b2b']) {
       await page.locator('[data-theme="' + theme + '"]').click();
       await page.locator('#start-match').click();
-      const file = theme === 'classic' ? 'sunbeam-waltz.mp3' : 'sunbeam-4evr.mp3';
+      const file = theme === 'classic' ? 'sunbeam-waltz.mp3' : theme === 'huss' ? 'huss-huss-huss.mp3' : 'sunbeam-4evr.mp3';
       await playing(file);
       const time = await track.evaluate(song => song.currentTime);
       await page.locator('#skip-practice').click();
       await playing(file);
       assert.ok(await track.evaluate((song, time) => song.currentTime >= time, time));
-      if (theme === 'isoknock') {
+      if (theme === 'isoknock' || theme === 'huss') {
         await page.locator('#music').click();
         await page.reload(); await visit(page, 'play');
         assert.ok(await track.evaluate(song => song.paused));

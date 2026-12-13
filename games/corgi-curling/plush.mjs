@@ -86,6 +86,26 @@ function headphones(c) {
   c.restore();
 }
 
+const sweatband = new Path2D('M-47-14 Q-39-28-32-35 Q-1-27 36-37 Q44-29 46-19 Q4-6-47-14Z');
+const stripe = new Path2D('M-40-24 Q-4-16 41-28');
+const kitColors = { pepsi: '#cd481f', pepper: '#2364ab', pee: '#117452', poop: '#733d9a' };
+
+function hoopsKit(c, name) {
+  const color = kitColors[name];
+  c.save(); c.clip(body);
+  fill(c, jersey, color);
+  stroke(c, piping, cream, 2.6);
+  c.restore();
+  fill(c, sweatband, color, ink, 1.5);
+  stroke(c, stripe, cream, 3.6);
+  // A tiny embroidered basketball over the stripe.
+  c.save(); c.translate(11, -23); c.rotate(-.33);
+  oval(c, 0, 0, 8.2, 8.2, 0, '#ff9944', ink, 1.5);
+  stroke(c, ballSeams, ink, 1.25);
+  c.restore();
+}
+const ballSeams = new Path2D('M-8 0H8 M0-8V8 M-6-5Q-1 0-6 5 M6-5Q1 0 6 5');
+
 function racingKit(c) {
   c.save(); c.clip(body);
   fill(c, jersey, black);
@@ -152,6 +172,7 @@ export function drawPlush(c, name, width, happy = false, theme = 'classic') {
   c.lineWidth = 1.25;
   c.strokeStyle = ink;
   c.stroke(mouth);
+  if (look === 'huss') hoopsKit(c, name);
   if (look === 'isoxo') headphones(c);
   if (look === 'isoknock') racingKit(c);
   c.restore();

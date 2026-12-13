@@ -1,4 +1,4 @@
-import { makeEffect } from './effects.mjs?v=8';
+import { makeEffect } from './effects.mjs?v=20';
 
 let context, output, resume, queued;
 const effects = new Map();
@@ -33,7 +33,7 @@ function syncMusic() {
 export function setMusicActive(active, theme = 'classic') {
   onRink = active;
   if (active && soundtrack) {
-    const track = theme === 'classic' ? waltz : soundtrack.dataset.remix;
+    const track = theme === 'classic' ? waltz : theme === 'huss' ? soundtrack.dataset.huss : soundtrack.dataset.remix;
     // Keep the music in place through practice, scorecards and returns to the rink.
     if (soundtrack.getAttribute('src') !== track) soundtrack.src = track;
   }
@@ -94,7 +94,7 @@ document.addEventListener('visibilitychange', syncEffects);
 export function playSound(name) {
   if (!audible || !output || document.hidden) return;
   if (context.state !== 'running') {
-    if (resume && (name === 'flick' || name === 'toot')) queued = { name, expires: performance.now() + 175 };
+    if (resume && (name === 'flick' || name === 'dribble' || name === 'toot')) queued = { name, expires: performance.now() + 175 };
     return;
   }
   if (name === 'slide') name = 'flick';

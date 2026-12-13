@@ -1,4 +1,4 @@
-import { drawPlush } from './plush.mjs?v=18';
+import { drawPlush } from './plush.mjs?v=20';
 
 // A quiet kitchen seen from corgi height. The room fills the available frame;
 // the two stuffed toys keep their proportions at every screen size.

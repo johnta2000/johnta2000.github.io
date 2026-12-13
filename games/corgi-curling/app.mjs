@@ -2,15 +2,15 @@ import {
   COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, completedRounds, defaultAim, emergencyToot,
   flicksInHeat, heatIndex, heatPlan, heatScore, nextRound, pepperAim, playerCount, restoreMatch,
   roundResults, scoringDistances, throwDog, tick, totals, turn, validMode,
-} from './engine.mjs?v=18';
+} from './engine.mjs?v=20';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=18';
-import { createRink } from './rink.mjs?v=18';
-import { portrait } from './plush.mjs?v=18';
-import { mountCover } from './cover.mjs?v=18';
-import * as matches from './matches.mjs?v=18';
-import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=18';
-import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=19';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=20';
+import { createRink } from './rink.mjs?v=20';
+import { portrait } from './plush.mjs?v=20';
+import { mountCover } from './cover.mjs?v=20';
+import * as matches from './matches.mjs?v=20';
+import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=20';
+import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=20';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
@@ -270,7 +270,7 @@ function launch(angle, power) {
   if (!record || record.conflict || !throwDog(record.game, angle, power)) return;
   drag = null; debt = 0; previousFrame = 0; lastSaved = performance.now();
   lastImpact = -Infinity;
-  playSound('flick'); save(); updateTurn(); draw(); schedule();
+  playSound(record.game.theme === 'huss' ? 'dribble' : 'flick'); save(); updateTurn(); draw(); schedule();
 }
 function toot() {
   if (record.conflict || !emergencyToot(record.game)) return;
