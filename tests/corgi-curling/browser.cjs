@@ -189,6 +189,47 @@ async function playTogether(browser, mobile, errors) {
   await page.goBack(); await visit(page, 'recap'); assert.equal((await state(page)).id, id);
   await context.close();
 }
+async function outfitMusic(browser, mobile, errors) {
+  const context = await browser.newContext(mobile ? { ...devices['iPhone 13'] } : {});
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    const track = page.locator('#soundtrack');
+    const playing = async file => {
+      await page.waitForFunction(file => {
+        const song = document.querySelector('#soundtrack');
+        return song.currentSrc.endsWith(file) && !song.paused && song.currentTime > .1 && song.readyState >= 2;
+      }, file, { timeout: 6000 });
+    };
+    await page.goto(BASE + '?view=stages&theme=isoknock');
+    for (const theme of ['isoknock', 'classic', 'isoxo', 'b2b']) {
+      await page.locator('[data-theme="' + theme + '"]').click();
+      await page.locator('#start-match').click();
+      const file = theme === 'classic' ? 'sunbeam-waltz.mp3' : 'sunbeam-4evr.mp3';
+      await playing(file);
+      const time = await track.evaluate(song => song.currentTime);
+      await page.locator('#skip-practice').click();
+      await playing(file);
+      assert.ok(await track.evaluate((song, time) => song.currentTime >= time, time));
+      if (theme === 'isoknock') {
+        await page.locator('#music').click();
+        await page.reload(); await visit(page, 'play');
+        assert.ok(await track.evaluate(song => song.paused));
+        await page.locator('#music').click(); await playing(file);
+        await track.evaluate(song => { song.currentTime = song.duration - .25; });
+        await page.waitForFunction(() => {
+          const song = document.querySelector('#soundtrack');
+          return song.loop && !song.paused && !song.seeking && song.currentTime > .02 && song.currentTime < 1;
+        });
+      }
+      await page.goBack(); await visit(page, 'practice-complete');
+      assert.ok(await track.evaluate(song => song.paused));
+      await page.goForward(); await visit(page, 'play'); await playing(file);
+      await page.goBack(); await page.goBack(); await visit(page, 'stages');
+      assert.ok(await track.evaluate(song => song.paused));
+    }
+  } finally { await context.close(); }
+}
 async function musicPlayback(browser, errors) {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   const page = await context.newPage();
@@ -696,6 +737,7 @@ async function recovery(browser) {
     await localGroup(browser, false, errors);
     await localGroup(browser, true, errors);
     console.log('Three- and four-player matches, practice, and saved links passed.');
+    await outfitMusic(browser, false, errors); await outfitMusic(browser, true, errors);
     await musicPlayback(browser, errors); console.log('Soundtrack playback, looping and audio preferences passed.');
     await playTogether(browser, false, errors); console.log('Desktop match, scorecards and navigation passed.');
     await playTogether(browser, true, errors); console.log('Phone touch match, scorecards and navigation passed.');

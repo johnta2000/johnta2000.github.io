@@ -10,7 +10,7 @@ import { portrait } from './plush.mjs?v=18';
 import { mountCover } from './cover.mjs?v=18';
 import * as matches from './matches.mjs?v=18';
 import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=18';
-import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
+import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=19';
 
 const $ = id => document.getElementById(id);
 const board = createRink($('rink'));
@@ -72,7 +72,7 @@ function show(which) {
   document.body.classList.toggle('playing', which === 'play');
   $('restart-match').hidden = which !== 'play' && which !== 'recap';
   syncFullscreen();
-  setMusicActive(which === 'play' && record.game.phase !== 'scored' && !record.conflict);
+  setMusicActive(which === 'play' && record.game.phase !== 'scored' && !record.conflict, record?.game.theme);
 }
 function unavailable(message, stageMode = null) {
   show('missing');

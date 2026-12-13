@@ -5,6 +5,7 @@ const effects = new Map();
 const effectsKey = 'corgi-curling-v1:sound';
 const musicKey = 'corgi-curling-v1:music';
 const soundtrack = document.getElementById('soundtrack');
+const waltz = soundtrack?.getAttribute('src');
 let onRink = false;
 export let audible = true;
 export let musicEnabled = true;
@@ -29,8 +30,13 @@ function syncMusic() {
     soundtrack.play().catch(() => { /* A fresh match link may need a tap before playback. */ });
   }
 }
-export function setMusicActive(active) {
+export function setMusicActive(active, theme = 'classic') {
   onRink = active;
+  if (active && soundtrack) {
+    const track = theme === 'classic' ? waltz : soundtrack.dataset.remix;
+    // Keep the music in place through practice, scorecards and returns to the rink.
+    if (soundtrack.getAttribute('src') !== track) soundtrack.src = track;
+  }
   syncMusic();
 }
 export function toggleMusic() {
