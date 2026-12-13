@@ -18,7 +18,7 @@ const sideLabels = document.querySelectorAll('.team-copy small');
 const standardRules = $('match-rules').textContent;
 const views = ['home', 'stages', 'play', 'practice-complete', 'rules', 'recap', 'missing'];
 const base = new URL('./', location.href);
-let view = '', record, setup, aim, drag, puff, recapRound, finalScore, handle = 0;
+let view = '', record, setup, aim, drag, puff, handle = 0;
 let previousFrame = 0, debt = 0, cpuAt = 0, lastSaved = 0, lastImpact = -Infinity, lastAimKey = '';
 
 function url(viewName = 'home', fields = {}) {
@@ -31,6 +31,9 @@ function matchUrl(name, entry = record, extra = {}) { return url(name, { match: 
 function setupUrl(options) { return url('stages', setupFields(options)); }
 function activeMatchLink(entry) {
   if (entry.game.practice) return matchUrl('practice', entry);
+  if (entry.game.phase === 'aim' && heatIndex(entry.game) === 1 && !entry.game.dogs.length) {
+    return matchUrl('heat', entry, { round: entry.game.round + 1 });
+  }
   if (entry.game.phase !== 'scored') return matchUrl('play', entry);
   if (completedRounds(entry.game) === ROUNDS) return matchUrl('result', entry);
   return matchUrl('round', entry, { round: entry.game.round + 1 });
@@ -92,8 +95,8 @@ function route(focus = false) {
     $('match-rules').textContent = record?.game.version === 4 && playerCount(record.game.mode) > 2
       ? 'This saved match uses the original rules. Everyone gets five flicks before the round scores and the rink clears.'
       : standardRules;
-    const from = ['play', 'practice', 'round', 'result'].includes(q.get('from')) ? q.get('from') : 'play';
-    $('rules-return').href = record ? matchUrl(from, record, from === 'round' ? { round: q.get('round') } : {}) : url();
+    const from = ['play', 'practice', 'heat', 'round', 'result'].includes(q.get('from')) ? q.get('from') : 'play';
+    $('rules-return').href = record ? matchUrl(from, record, { round: ['heat', 'round'].includes(from) ? q.get('round') : null }) : url();
     $('rules-return').textContent = record ? 'Back to match' : 'Back to the kitchen';
     if (q.get('from') === 'stages') {
       const picks = readSetup(q);
@@ -131,7 +134,7 @@ function route(focus = false) {
   } else {
     const g = record.game;
     const round = Number(q.get('round') || g.round + 1);
-    $('help-link').href = matchUrl('rules', record, { from: requested, round: requested === 'round' ? round : null });
+    $('help-link').href = matchUrl('rules', record, { from: requested, round: ['heat', 'round'].includes(requested) ? round : null });
     if (requested === 'practice' && !g.practice) {
       show('practice-complete');
       $('practice-return').href = activeMatchLink(record);
@@ -141,10 +144,13 @@ function route(focus = false) {
         $('help-link').href = matchUrl('rules', record, { from: 'practice' });
       }
       show('play'); updateTurn(); draw(); schedule();
+    } else if (requested === 'heat' && Number.isInteger(round) && round >= 1 &&
+        heatPlan(g).length === 2 && roundResults(g, round - 1).length) {
+      show('recap'); renderRecap(round, 'heat');
     } else if (requested === 'round' && Number.isInteger(round) && round >= 1 && round <= completedRounds(g)) {
-      show('recap'); recapRound = round; finalScore = false; renderRecap();
+      show('recap'); renderRecap(round, 'round');
     } else if (requested === 'result' && completedRounds(g) === ROUNDS) {
-      show('recap'); recapRound = ROUNDS; finalScore = true; renderRecap();
+      show('recap'); renderRecap(ROUNDS, 'result');
     } else {
       unavailable('This scorecard isn’t ready yet. Resume your match from the kitchen to keep playing.');
     }
@@ -236,7 +242,7 @@ function updateTurn() {
     }
   } else if (result) {
     $('turn-label').textContent = result.winner === null ? 'Heat tied!' : NAMES[result.winner] + ' scores a point!';
-    $('turn-hint').textContent = heat + 1 < heatCount ? 'Clearing the rink for Heat 2.' : 'Round complete.';
+    $('turn-hint').textContent = heat + 1 < heatCount ? 'Heat 1 complete.' : 'Round complete.';
   } else if (g.landingSteps) {
     $('turn-label').textContent = name + ' landed!';
     $('turn-hint').textContent = which === totalFlicks ? 'Last flick of the round.' : 'Next up: ' + NAMES[(side + 1) % players] + '.';
@@ -291,10 +297,14 @@ function frame(now) {
     }
     if (g.phase !== 'sliding') {
       save(); updateTurn(); draw();
-      if (g.ends.length > ends) trackScore(g, pieces);
-      if (g.phase === 'scored') {
-        if (g.practice) { trackPlay('curling_practice_completed', g); setMusicActive(false); return; }
-        playSound('win'); go(matchUrl('round', record, { round: g.round + 1 })); return;
+      if (g.ends.length > ends) {
+        trackScore(g, pieces);
+        playSound('win');
+        go(matchUrl(g.phase === 'scored' ? 'round' : 'heat', record, { round: g.round + 1 }));
+        return;
+      }
+      if (g.practice && g.phase === 'scored') {
+        trackPlay('curling_practice_completed', g); setMusicActive(false); return;
       }
     } else if (g.landingSteps) {
       if (!alreadyLanded) { save(); updateTurn(); trackLanding(g); }
@@ -351,13 +361,16 @@ function heatDistances(end) {
     return cell;
   });
 }
-function renderRecap() {
+function renderRecap(recapRound, kind) {
   const g = record.game;
+  const firstHeat = kind === 'heat', finalScore = kind === 'result';
   const average = g.scoring === 'average';
-  const points = totals(g, recapRound);
-  const names = NAMES.slice(0, points.length);
-  const heats = roundResults(g, recapRound - 1);
+  const names = NAMES.slice(0, playerCount(g.mode));
   const roundPoints = results => names.map((_, side) => results.filter(end => end.winner === side).length);
+  // A saved heat link must keep its original totals even after later heats score.
+  const results = roundResults(g, recapRound - 1);
+  const heats = firstHeat ? results.slice(0, 1) : results;
+  const points = firstHeat ? roundPoints(g.ends.slice(0, (recapRound - 1) * heatPlan(g).length + 1)) : totals(g, recapRound);
   const scores = finalScore ? points : roundPoints(heats);
   const top = Math.max(...scores);
   let leaders = scores.flatMap((score, side) => score === top ? [side] : []);
@@ -374,15 +387,23 @@ function renderRecap() {
   }
   $('result-kicker').textContent = finalScore ? 'Final score' : 'Round ' + recapRound + ' · ' + stageFor(g, recapRound - 1).name;
   if (average) $('result-kicker').textContent += ' · Best Average';
+  else if (!finalScore && heatPlan(g).length > 1) $('result-kicker').textContent += ' · Closest Corgi';
+  const measure = average ? 'Average distance' : 'Distance of each player’s closest corgi';
   if (finalScore) {
     $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + ' wins the match!';
     $('result-detail').textContent = winner === null ? 'The tied corgis share the sunny spot.' : 'The top score takes the sunny spot.';
+  } else if (firstHeat) {
+    $('result-heading').textContent = winner === null ? 'Heat 1 tied!' : NAMES[winner] + ' wins Heat 1!';
+    $('result-detail').textContent = measure + ' in tiles. ' +
+      (winner === null ? 'No point awarded.' : '★\u00a0=\u00a01\u00a0point');
   } else if (heats.length > 1) {
     let title = 'Both heats tied!';
     if (winner !== null) title = NAMES[winner] + (top === 2 ? ' wins both heats!' : ' wins the round!');
     else if (top) title = leaders.map(side => NAMES[side]).join(' and ') + ' split the round!';
     $('result-heading').textContent = title;
-    $('result-detail').textContent = (average ? 'Average distance' : 'Distances') + ' in tiles from the center. Each ★ earns one point.';
+    const last = heats[1].winner;
+    $('result-detail').textContent = (last === null ? 'Heat 2 tied. No point awarded.' : NAMES[last] + ' earns 1 point for Heat 2.') +
+      ' ' + measure + ' in tiles.';
   } else {
     $('result-heading').textContent = winner === null ? 'A shared sunbeam!' : NAMES[winner] + ' takes the point!';
     $('result-detail').textContent = winner === null ? 'It’s a tie. This round scores zero.'
@@ -399,13 +420,17 @@ function renderRecap() {
     choices.append(action('Play a rematch', () => start(g, false, 'rematch')));
     choices.append(link('Choose new stages', setupUrl({ ...g, stages: lineup }), 'button secondary'));
   } else {
-    const rows = heats.length > 1
+    const rows = firstHeat || heats.length > 1
       ? heats.map((end, i) => ['Heat ' + (i + 1), ...heatDistances(end)])
       : average ? [['Avg. tiles', ...heatDistances(heats[0])]]
       : [['Closest to center', ...heats[0].distances.map(d => (d / TILE).toFixed(2) + ' tiles')]];
     rows.push(['Match points', ...points]);
     resultTable(['', ...names], rows);
-    if (recapRound === ROUNDS) choices.append(link('Final score', matchUrl('result'), 'button primary'));
+    if (firstHeat) {
+      const done = results.length === 2;
+      const label = done ? 'Round score' : g.dogs.length ? 'Resume Heat 2' : 'Play Heat 2';
+      choices.append(link(label, done ? matchUrl('round', record, { round: recapRound }) : matchUrl('play'), 'button primary'));
+    } else if (recapRound === ROUNDS) choices.append(link('Final score', matchUrl('result'), 'button primary'));
     else if (g.round + 1 === recapRound && g.phase === 'scored') choices.append(action('Play round ' + (recapRound + 1), () => {
       if (record.conflict) return;
       if (nextRound(g)) { save(); go(matchUrl('play')); }

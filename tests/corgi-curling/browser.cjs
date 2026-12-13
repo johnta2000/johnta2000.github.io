@@ -429,6 +429,7 @@ async function solo(browser, errors) {
 }
 
 async function localGroup(browser, mobile, errors) {
+  const { NAMES, TILE } = await import('../../games/corgi-curling/engine.mjs');
   const count = mobile ? 4 : 3;
   const mode = mobile ? 'quartet' : 'trio';
   const scoring = mobile ? 'average' : 'closest';
@@ -485,6 +486,7 @@ async function localGroup(browser, mobile, errors) {
     const limits = mobile ? [8, 8] : [9, 6];
     const points = Array(count).fill(0);
     for (let round = 0; round < 3; round++) {
+      let firstCard, firstScores;
       for (let heat = 0; heat < 2; heat++) {
         const index = round * 2 + heat;
         assert.equal((await state(page)).dogs.length, 0);
@@ -503,7 +505,6 @@ async function localGroup(browser, mobile, errors) {
           await settle(page);
           if (mobile && index === 0 && shot === 4) {
             const { stageFor } = await import('../../games/corgi-curling/stages.mjs');
-            const { TILE } = await import('../../games/corgi-curling/engine.mjs');
             const game = await state(page), { target } = stageFor(game);
             const distances = game.dogs.filter(d => d.team === 0).map(d => Math.hypot(target.x - d.x, target.y - d.y));
             assert.equal(await page.locator('#team-0 small').innerText(), 'Avg ' + ((distances[0] + distances[1]) / (2 * TILE)).toFixed(2));
@@ -518,6 +519,34 @@ async function localGroup(browser, mobile, errors) {
         if (heat === 0) {
           assert.equal(game.phase, 'aim');
           assert.deepEqual(game.dogs, []);
+          await visit(page, 'recap'); await layout(page);
+          firstCard = page.url();
+          assert.equal(new URL(firstCard).searchParams.get('view'), 'heat');
+          assert.equal(new URL(firstCard).searchParams.get('round'), String(round + 1));
+          assert.equal(await page.locator('#result-heading').innerText(), winner === null ? 'Heat 1 tied!' : NAMES[winner] + ' wins Heat 1!');
+          firstScores = await page.locator('#result-stats tbody td').allTextContents();
+          assert.deepEqual(firstScores.slice(count + 1), ['Match points', ...points.map(String)]);
+          for (const [i, d] of game.ends[index].distances.entries()) {
+            assert.equal(firstScores[i + 1].startsWith('★ '), i === winner);
+            assert.ok(Math.abs(Number(firstScores[i + 1].replace('★ ', '')) - d / TILE) <= .0051);
+          }
+          if (!round) {
+            await page.screenshot({ path: path.join(out, mode + '-first-heat.png') });
+            await page.clock.runFor(10000);
+            await copied(context, page, 'recap');
+            await page.reload(); await visit(page, 'recap');
+            await page.locator('#help-link').click(); await page.locator('#rules-return').click();
+            assert.equal(page.url(), firstCard);
+            await page.getByRole('link', { name: 'Back to the kitchen' }).click();
+            await page.locator('#resume').click();
+            assert.equal(page.url(), firstCard);
+          }
+          await page.getByRole('link', { name: 'Play Heat 2' }).click();
+          if (!round) {
+            await page.goBack(); await visit(page, 'recap');
+            assert.equal(page.url(), firstCard);
+            await page.goForward(); await visit(page, 'play');
+          }
           assert.deepEqual(await page.locator('.team:visible .points').allTextContents(), points.map(String));
           if (!round) {
             await copied(context, page, 'play');
@@ -527,6 +556,12 @@ async function localGroup(browser, mobile, errors) {
         }
       }
       await copied(context, page, 'recap'); await layout(page);
+      assert.match(await page.locator('#result-detail').innerText(), /Heat 2/);
+      const roundCard = page.url();
+      await page.goto(firstCard); await visit(page, 'recap');
+      assert.deepEqual(await page.locator('#result-stats tbody td').allTextContents(), firstScores);
+      await page.getByRole('link', { name: 'Round score', exact: true }).click();
+      assert.equal(page.url(), roundCard);
       assert.equal(await page.locator('#result-stats thead th').count(), count + 1);
       if (mobile) assert.match(await page.locator('#result-detail').innerText(), /Average distance/);
       assert.deepEqual(await page.locator('#result-stats tbody tr td:first-child').allTextContents(), ['Heat 1', 'Heat 2', 'Match points']);
