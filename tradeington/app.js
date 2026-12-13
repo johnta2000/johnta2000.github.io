@@ -72,15 +72,21 @@
   const currentReceipt = (postId) => receipts().find(
     (r) => r.post === postId && (r.status === "Pending" || r.status === "Confirmed"),
   );
-  const row = (p, q, subtitle) => {
-    const amounts = listingAmounts(p);
-    return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle)}</small></span>${
-      p.state === "Sold"
-        ? soldBadge
-        : amounts.length
-          ? `<span class="listing-amounts">${amounts.map(([label, value]) => `<span><small>${esc(label)}</small><span>${esc(value)}</span></span>`).join("")}</span>`
-          : ""
-    }</a>`;
+  const row = (p, q) => {
+    const status = state(p);
+    const request = p.type === "request";
+    const subtitle = [p.seller];
+    let detail = "";
+    if (status === "Open") {
+      subtitle.push(request ? "Looking for" : "Selling");
+      if (p.expires) subtitle.push((request ? "Needed by " : "Expires ") + date(p.expires));
+      const amounts = listingAmounts(p);
+      if (amounts.length)
+        detail = `<span class="listing-amounts">${amounts.map(([label, value]) => `<span><small>${esc(label)}</small><span>${esc(value)}</span></span>`).join("")}</span>`;
+    } else {
+      detail = status === "Sold" ? soldBadge : `<span class="past-badge">${esc(status)}</span>`;
+    }
+    return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle.join(" · "))}</small></span>${detail}</a>`;
   };
   const back = (path, q, label) => link(path, q, label, "back");
   const person = (id) => data.people.find((p) => p.id === id);
@@ -102,11 +108,9 @@
     const matches = data.posts.filter(
       (p) =>
         (!q.type || p.type === q.type) &&
-        (mine
-          ? isMyListing(p)
-          : past
-            ? state(p) !== "Open"
-            : q.closed === "1" || state(p) === "Open") &&
+        (!mine || isMyListing(p)) &&
+        (!past || state(p) !== "Open") &&
+        (q.scope !== "open" || state(p) === "Open") &&
         words.every((w) =>
           [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, state(p)]
             .join(" ")
@@ -116,20 +120,7 @@
     );
     const html =
       matches
-        .map((p) =>
-          row(
-            p,
-            q,
-            p.state === "Sold" ? p.seller : [
-              p.seller,
-              p.type === "offer" ? "Selling" : "Looking for",
-              p.expires ? (p.type === "request" ? "Needed by " : "Expires ") + date(p.expires) : "",
-              state(p) === "Open" ? "" : state(p),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        )
+        .map((p) => row(p, q))
         .join("") ||
       summary(
         words.length || q.type
@@ -138,23 +129,26 @@
             ? "You haven’t posted or replied to a listing yet."
             : past
               ? "No past listings yet."
-              : "No open listings yet.",
+              : q.scope === "open" ? "No open listings yet." : "No listings yet.",
       );
-    return { count: matches.length, html };
+    const count = matches.length;
+    const label = `${count} ${q.scope === "open" ? "open " : ""}${count === 1 ? "listing" : "listings"}`;
+    return { label, html };
   }
   function board(q) {
     const mine = q.scope === "mine",
       past = q.scope === "past";
     const clear = { ...q, q: "", type: "" };
     const results = boardRows(q);
+    const openOnly = q.scope === "open";
+    const scopeUrl = (filters) =>
+      hash("board", { ...filters, closed: "", scope: openOnly ? "" : "open" });
     main.innerHTML =
       (mine
         ? h("My posts & replies", "Listings you’ve posted or replied to, including past listings.")
         : past
           ? h("Past listings", "Sold, closed, and expired listings.")
-          : q.closed === "1"
-            ? h("All listings")
-            : '<h1 class="board-title">Exchange board</h1>') +
+          : '<h1 class="board-title">Exchange board</h1>') +
       `<section class="board-results" aria-label="Listings"><div class="toolbar board-filters" role="search" aria-label="Filter listings">
         <div><label for="search">Search</label><input id="search" type="search" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div>
         <div><label for="listing-type" id="listing-type-label">Listing type</label><select id="listing-type" aria-labelledby="listing-type-label">
@@ -170,13 +164,14 @@
             .join("")}
         </select></div>
       </div><div class="board-tools">
-        <div><span id="listing-count" role="status">${results.count} ${results.count === 1 ? "listing" : "listings"}</span>
+        <div><span id="listing-count" role="status">${results.label}</span>
+          ${!mine && !past ? `<a id="listing-scope" href="${esc(scopeUrl(q))}">${openOnly ? "Show all" : "Open only"}</a>` : ""}
           <a id="clear-listings" href="${esc(hash("board", clear))}"${q.q || q.type ? "" : " hidden"}>Clear filters</a></div>
         ${!mine && !past ? link("edit/post", {}, "New listing", "new-listing") : ""}
       </div><div id="list">${results.html}</div></section>` +
       (mine
         ? ""
-        : `<div class="board-footer">${past || q.closed === "1" ? link("board", {}, "Back to open listings", "back") : link("board", { scope: "past" }, "Past listings", "back")}</div>`);
+        : `<div class="board-footer">${past ? link("board", {}, "Back to all listings", "back") : link("board", { scope: "past" }, "Past listings", "back")}</div>`);
     const type = $("listing-type");
     boardPicker = SearchableSelect.enhance(type);
     let searching = false;
@@ -188,8 +183,8 @@
       }
       const results = boardRows(next);
       $("list").innerHTML = results.html;
-      $("listing-count").textContent =
-        results.count + (results.count === 1 ? " listing" : " listings");
+      $("listing-count").textContent = results.label;
+      if ($("listing-scope")) $("listing-scope").href = scopeUrl(next);
       $("clear-listings").hidden = !next.q && !next.type;
     }
     $("search").oninput = () => {
@@ -618,7 +613,7 @@
       }
       if (!canMarkSold(listing)) return unavailable();
       title = "Mark as sold";
-      hint = `“${listing.title}” will appear as Sold in Past listings. Members will see the title and seller. You can add a private receipt afterward.`;
+      hint = `“${listing.title}” will appear as Sold on the board. Members will see the title and seller. You can add a private receipt afterward.`;
       cta = "Mark as sold";
     } else if (op === "reply" || op === "close") {
       if (

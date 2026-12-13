@@ -213,7 +213,9 @@ p {
   font-size: .84rem;
 }
 .board-tools { justify-content: space-between; color: var(--muted); }
-.board-tools .new-listing { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.board-tools a { display: inline-flex; align-items: center; min-height: 44px; }
+.board-tools a[hidden] { display: none; }
+.board-tools .new-listing { margin-left: auto; text-decoration: none; }
 .board-tools .new-listing:hover { text-decoration: underline; }
 .board-results .row { padding-inline: 0; }
 .board-results .row:after { content: "›"; color: var(--muted); }
@@ -264,6 +266,7 @@ p {
 .member-identity { min-width: 0; overflow-wrap: anywhere; }
 .member-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .member-status,
+.past-badge,
 .sold-badge {
   display: inline-flex;
   align-items: center;
@@ -278,7 +281,7 @@ p {
 }
 .member-status[data-state="active"],
 .sold-badge { background: #d9f4e3; color: #175237; }
-.row .sold-badge { margin-left: auto; flex: none; }
+.row .sold-badge, .row .past-badge { margin-left: auto; flex: none; }
 dialog .sold-badge { margin-block: 0.65rem; }
 .receipt-row > span:last-child { text-align: right; }
 .receipt-detail { max-width: 44rem; overflow-wrap: anywhere; }
