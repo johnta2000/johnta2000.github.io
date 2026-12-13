@@ -108,7 +108,11 @@ test('six heats rotate openers, clear automatically and restore at the last land
         for (let i = 0; i < limits[heat]; i++) {
           assert.equal(turn(game), (index + i) % players);
           assert.ok(throwDog(game, (i - 3) * .08, .6));
-          if (!index && !i) assert.ok(emergencyToot(game));
+          if (i < players) {
+            const team = game.dogs.at(-1).team;
+            // Half the players save their toot for Heat 2, the others try to use it twice.
+            if (heat === 1 || team % 2 === 0) assert.equal(emergencyToot(game), team % 2 === heat);
+          }
           if (i + 1 < limits[heat]) settle(game);
         }
         while (!game.landingSteps) tick(game);
@@ -121,7 +125,7 @@ test('six heats rotate openers, clear automatically and restore at the last land
         assert.equal(game.ends.length, index + 1);
         assert.deepEqual(game.ends.at(-1), score);
         assert.deepEqual(totals(game), expected);
-        assert.equal(game.toots[0], false);
+        assert.deepEqual(game.toots, Array.from({ length: players }, (_, i) => heat === 0 && i % 2 === 1));
         assert.equal(game.phase, heat === 0 ? 'aim' : 'scored');
         assert.equal(game.dogs.length, heat === 0 ? 0 : limits[heat]);
         assert.equal(completedRounds(game), round + heat);
@@ -205,7 +209,7 @@ test('three rounds alternate the opener and score once after both sides have fli
   }
   assert.equal(totals(g).reduce((a,b) => a+b, 0), 3);
 });
-test('one mid-slide toot per side survives rounds and serialization', () => {
+test('spent toots survive reloads and refill once per player at the start of the next round', () => {
   const g = fresh();
   assert.equal(emergencyToot(g), false);
   throwDog(g, .32, .73);
@@ -218,7 +222,11 @@ test('one mid-slide toot per side survives rounds and serialization', () => {
   settle(g); settle(restored); assert.deepEqual(g, restored);
   throwDog(g, -.25, .5); assert.ok(emergencyToot(g)); settle(g);
   while (g.dogs.length < 10) { assert.ok(throwDog(g, 0, .75)); assert.equal(emergencyToot(g), false); settle(g); }
-  assert.ok(nextRound(g)); assert.deepEqual(g.toots, [false, false]);
+  assert.ok(nextRound(g)); assert.deepEqual(g.toots, [true, true]);
+  throwDog(g, 0, .7);
+  assert.ok(emergencyToot(g));
+  assert.equal(nextRound(g), false);
+  assert.deepEqual(g.toots, [true, false]);
 });
 test('the tenth corgi has a clear starting spot even when the normal lanes are full', () => {
   const g = fresh();
@@ -257,7 +265,8 @@ test('old unfinished rounds gain six flicks, while previously scored rounds keep
   assert.equal(flicksInRound(scored), 4);
   assert.equal(restoreMatch({ ...old, version: 2 }), null);
   assert.ok(nextRound(scored));
-  assert.equal(flicksInRound(scored), 10); assert.deepEqual(scored.ends, old.ends); assert.deepEqual(scored.toots, old.toots);
+  assert.equal(flicksInRound(scored), 10); assert.deepEqual(scored.ends, old.ends);
+  assert.deepEqual(scored.toots, [true, true]);
   assert.equal(restoreMatch({ ...resumed, phase: 'aim', ends: [] }), null);
 });
 test('legs, rails, and stationary corgis change a slide on impact', () => {

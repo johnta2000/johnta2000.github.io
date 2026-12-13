@@ -1,4 +1,4 @@
-import { TILE, heatIndex, heatPlan, playerCount, totals } from './engine.mjs?v=15';
+import { TILE, heatIndex, heatPlan, playerCount, totals } from './engine.mjs?v=17';
 import { ROUNDS, stageFor } from './stages.mjs?v=7';
 
 // Report actual gameplay transitions, never renders, restored scorecards or Pepper's simulations.

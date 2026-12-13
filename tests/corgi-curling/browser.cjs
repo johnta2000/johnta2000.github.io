@@ -496,7 +496,11 @@ async function localGroup(browser, mobile, errors) {
           assert.equal(await page.locator('#throw-label').innerText(), 'Flick ' + (shot + 1) + ' / ' + limits[heat]);
           await swipe(page, mobile);
           assert.equal((await state(page)).dogs.at(-1).team, (index + shot) % count);
-          if (!index && !shot) await page.locator('#toot-action').click();
+          if ((index + shot) % count === 0 && shot < count) {
+            const toot = page.locator('#toot-action');
+            if (heat === 0) await toot.click();
+            assert.ok(await toot.isDisabled());
+          }
           if (!index && shot + 1 === limits[heat]) {
             for (let n = 0; n < 90 && !(await state(page)).landingSteps; n++) await page.clock.runFor(80);
             assert.match(await page.locator('#turn-label').innerText(), /scores a point|Heat tied/);
@@ -585,7 +589,7 @@ async function localGroup(browser, mobile, errors) {
     assert.equal(captured('curling_practice_completed').length, 1);
     assert.equal(captured('curling_match_started').length, 1);
     assert.equal(captured('curling_match_started')[0].start_type, 'practice_complete');
-    assert.equal(captured('curling_toot_used').length, 2);
+    assert.deepEqual(captured('curling_toot_used').map(e => e.round_number), [0, 1, 2, 3]);
     assert.equal(captured('curling_flick_landed').filter(e => !e.practice).length, 3 * (limits[0] + limits[1]));
     assert.deepEqual(captured('curling_heat_completed').map(e => e.heat_flicks), [...limits, ...limits, ...limits]);
     assert.deepEqual(captured('curling_heat_completed').map(e => e.last_player), Array.from({ length: 6 }, (_, i) => (i + count - 1) % count + 1));

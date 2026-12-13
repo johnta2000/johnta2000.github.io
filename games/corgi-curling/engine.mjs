@@ -259,6 +259,7 @@ export function nextRound(game) {
   if (game.version === 1) game.version = 2;
   game.round++;
   game.dogs = [];
+  game.toots.fill(true);
   game.phase = 'aim';
   return true;
 }

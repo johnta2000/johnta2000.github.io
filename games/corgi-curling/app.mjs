@@ -2,14 +2,14 @@ import {
   COATS, NAMES, STEP, TILE, beginMatch, canToot, clamp, completedRounds, defaultAim, emergencyToot,
   flicksInHeat, heatIndex, heatPlan, heatScore, nextRound, pepperAim, playerCount, restoreMatch,
   roundResults, scoringDistances, throwDog, tick, totals, turn, validMode,
-} from './engine.mjs?v=15';
+} from './engine.mjs?v=17';
 import { CLASSIC_LINEUP, HOUSE_MIX, ROUNDS, shuffledLineup, stageFor } from './stages.mjs?v=7';
-import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=15';
-import { createRink } from './rink.mjs?v=15';
+import { readSetup, renderStagePicker, setupFields } from './stage-picker.mjs?v=17';
+import { createRink } from './rink.mjs?v=17';
 import { portrait } from './plush.mjs?v=11';
 import { mountCover } from './cover.mjs?v=4';
-import * as matches from './matches.mjs?v=15';
-import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=15';
+import * as matches from './matches.mjs?v=17';
+import { trackLanding, trackPlay, trackScore } from './game-events.mjs?v=17';
 import { audible, musicEnabled, playSound, refreshAudioPreference, setMusicActive, toggle as toggleEffects, toggleMusic, wake } from './audio.mjs?v=8';
 
 const $ = id => document.getElementById(id);
@@ -248,7 +248,7 @@ function updateTurn() {
     $('turn-hint').textContent = which === totalFlicks ? 'Last flick of the round.' : 'Next up: ' + NAMES[(side + 1) % players] + '.';
   } else if (sliding) {
     $('turn-label').textContent = name + ' is sliding!';
-    $('turn-hint').textContent = computer ? 'Let’s see where he lands.' : g.toots[side] ? 'Call Pee for a puff toward the sunbeam.' : 'Pee has used this side’s toot.';
+    $('turn-hint').textContent = computer ? 'Let’s see where he lands.' : g.toots[side] ? 'Call Pee for a puff toward the sunbeam.' : name + ' used this round’s toot.';
     if (!computer && g.toots[side] && tootButton.disabled) $('turn-hint').textContent = 'Waiting for the other corgis to settle.';
   } else {
     $('turn-label').textContent = g.practice ? 'Practice complete' : 'Round complete';
