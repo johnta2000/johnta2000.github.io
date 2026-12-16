@@ -14,6 +14,13 @@ including Bilt revenue, and are excluded from totals. Monthly targets are shared
 across snapshots for that month. New dates can begin with the latest earlier
 snapshot in the same month; a new month starts blank.
 
+The dashed month-end projection uses the change in variable revenue between
+the month's first update and the latest update through the chosen date, divided
+by elapsed calendar days. Compliance and BOFA monthly payments count once at
+their latest recorded amounts. The projection cannot fall below those amounts.
+It needs two distinct report dates and disappears at month end. It is display
+only and never included in saved totals, daily changes or Slack exports.
+
 The update form autosaves private recoverable drafts to Convex. Save update
 publishes a versioned shared snapshot. Conflicting writes cannot silently replace
 another snapshot or draft. A temporary browser recovery copy covers failed saves;

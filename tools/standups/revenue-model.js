@@ -26,6 +26,25 @@
  const total=v=>amounts.reduce((sum,key)=>sum+(v[key]??0),0);
  const bofa=v=>(v.bofa??0)+(v.bofaMonthly??0);
  const acquisitions=v=>(v.chase??0)+bofa(v)+(v.bilt??0);
+ const daysInMonth=date=>new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7)),0)).getUTCDate();
+ function monthEndForecast(rows,record,target){
+  // Snapshots are cumulative. Only the change in variable revenue sets the pace.
+  const month=record.date.slice(0,7);
+  const first=rows.find(row=>row.date.startsWith(month)&&row.date<record.date);
+  const day=Number(record.date.slice(8)),lastDay=daysInMonth(record.date);
+  const remaining=lastDay-day;
+  if(!first||remaining<=0)return null;
+  const elapsed=day-Number(first.date.slice(8));
+  const fixed=row=>(row.values.compliance??0)+(row.values.bofaMonthly??0);
+  const variable=row=>row.totalCents-fixed(row);
+  const pace=(variable(record)-variable(first))/elapsed;
+  const projectedCents=Math.max(fixed(record),Math.round(record.totalCents+pace*remaining));
+  return {
+   date:month+'-'+lastDay, start:first.date, projectedCents,
+   dailyCents:Math.round(pace),
+   neededCents:target>record.totalCents?Math.ceil((target-record.totalCents)/remaining):null
+  };
+ }
  const dateLabel=date=>new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
  const reportCount=value=>value===null?'Not entered':comma(value);
  function slackItems(v){return [
@@ -51,5 +70,5 @@
   return '<p><strong>'+escape(reportDate(date))+':</strong></p>'+
    '<p><strong>Revenue: '+escape(money(total(v)))+' MTD</strong>'+(target!==null?' (target: '+escape(money(target))+')':'')+'</p>'+list(slackItems(v));
  }
- return {amounts,counts,fields,empty,comma,money,exactMoney,parse,total,bofa,acquisitions,dateLabel,slack,slackHtml};
+ return {amounts,counts,fields,empty,comma,money,exactMoney,parse,total,bofa,acquisitions,daysInMonth,monthEndForecast,dateLabel,slack,slackHtml};
 });

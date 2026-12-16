@@ -7,6 +7,56 @@ const seeded=date=>({snapshots:new Map([[date,{date,values:{...values},totalCent
 const launch=()=> (process.env.STANDUPS_BROWSER==='webkit'?webkit:chromium).launch();
 const ready=page=>page.waitForFunction(()=>!document.querySelector('#standupRevenue').getAttribute('aria-busy')||document.querySelector('#standupRevenue').getAttribute('aria-busy')==='false');
 
+function report(date,amounts){
+ const values={...M.empty(),...amounts};
+ return {date,values,totalCents:M.total(values),version:1,updatedAt:Date.now()};
+}
+
+test('month-end pace uses elapsed days, excludes new fixed fees and respects leap years',()=>{
+ const first=report('2028-02-03',{compliance:50000,chase:30000});
+ const last=report('2028-02-13',{compliance:60000,bofaMonthly:100000,chase:40004});
+ const rows=[first,report('2028-02-05',{chase:35000}),last];
+ assert.deepEqual(M.monthEndForecast(rows,last,300000),{
+  date:'2028-02-29',start:first.date,projectedCents:216010,dailyCents:1000,neededCents:6250
+ });
+ assert.equal(M.monthEndForecast(rows,first,null),null);
+ assert.equal(M.monthEndForecast(rows,report('2028-02-29',{chase:1000}),null),null);
+ assert.equal(M.monthEndForecast(rows,report('2028-03-03',{chase:1000}),null),null);
+ const dip=report('2028-02-04',{compliance:50000,chase:10000});
+ assert.equal(M.monthEndForecast([first,dip],dip,null).projectedCents,50000);
+ assert.equal(M.monthEndForecast(rows,last,100000).neededCents,null);
+});
+
+test('forecast is as of the latest saved report through the date, separate from actuals and Slack',async()=>{
+ const browser=await launch();
+ try {
+  const rows=[report('2026-04-02',{chase:100000}),report('2026-04-12',{chase:300000,bofaMonthly:200000}),
+   report('2026-04-25',{chase:9000000})];
+  const store={snapshots:new Map(rows.map(row=>[row.date,row])),targets:new Map([['2026-04',{targetCents:800000,version:1}]]),drafts:new Map()};
+  for(const width of [320,1440]){
+   const url='http://localhost/?view=general&date=2026-04-15';
+   const {page,errors}=await openStandups(browser,width,900,{url,revenueStore:store});
+   const forecast=page.locator('#rf-forecast');
+   await forecast.waitFor();
+   assert.equal(await page.locator('#rf-total').textContent(),'$5k');
+   assert.equal(await page.locator('#rf-forecast-total').textContent(),'$8.6k');
+   assert.equal(await page.locator('#rf-forecast-gap').textContent(),'$600 above target');
+   assert.equal(await page.locator('#revenueChart circle title').count(),2);
+   assert.equal(await page.locator('.rf-projection').count(),1);
+   assert.equal(await page.locator('#rf-summary').inputValue(),M.slack(rows[1].date,rows[1].values,800000));
+   await assertNoOverflow(page);
+   await page.locator('.rf-growth-day').last().click();
+   await page.waitForFunction(()=>document.querySelector('#rf-forecast-total').textContent!=='$8.6k');
+   await page.goBack();
+   await page.waitForFunction(()=>document.querySelector('#rf-forecast-total').textContent==='$8.6k');
+   await page.reload();await forecast.waitFor();
+   assert.equal(await page.locator('#rf-forecast-total').textContent(),'$8.6k');
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
+ } finally {await browser.close();}
+});
+
 test('money rounds displayed thousands while retaining exact editable cents, BOFA is counted once, and subscriptions appear in Slack',()=>{
  assert.equal(M.parse('27,000.50'),2700050);assert.equal(M.parse('0'),0);assert.equal(M.parse(''),null);assert.throws(()=>M.parse('not a number'));assert.throws(()=>M.parse('-5'));assert.throws(()=>M.parse('1.5',true));
  for(const [cents,formatted] of [[500000,'$5k'],[2220000,'$22.2k'],[125050,'$1.2505k'],[100001,'$1.00001k'],[99999,'$999.99'],[100000,'$1k'],[2345000,'$23.45k'],[0,'$0']]){assert.equal(M.exactMoney(cents),formatted);assert.equal(M.parse(formatted),cents);}

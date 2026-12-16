@@ -2373,6 +2373,42 @@ body:not(.is-spotlight) .spotlight-comments-toggle { visibility: visible; }
 #standupRevenue:has(#rf-form:not([hidden])) {max-width:688px;}
 #standupRevenue .rf-form {margin-top:16px;}
 #standupRevenue .revenue-chart {width:100%;height:auto;display:block;margin:8px 0 14px;}
+#standupRevenue .rf-chart-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px 16px;
+}
+#standupRevenue #rf-forecast, #standupRevenue #rf-pace {
+  color:var(--rf-sub);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+#standupRevenue .rf-growth:has(#rf-forecast) {
+  --forecast-color:#6945bd;
+  container-type:inline-size;
+}
+#standupRevenue .rf-estimate {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  font-weight:500;
+  color:var(--forecast-color);
+}
+#standupRevenue .rf-estimate::before {
+  content:"";
+  width:20px;
+  border-top:2px dashed;
+}
+#standupRevenue #rf-forecast-total {font-size:20px;line-height:1.25;letter-spacing:-.03em}
+#standupRevenue #rf-pace {display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px}
+#standupRevenue #rf-pace strong {color:var(--rf-ink);font-weight:600}
+#standupRevenue #rf-forecast[hidden], #standupRevenue #rf-pace[hidden] {display:none}
+@container (min-width:410px) {
+  #standupRevenue #rf-forecast-gap {text-align:right}
+}
 #standupRevenue .rf-history-row a {color:var(--rf-blue);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;}
 #standupRevenue .rf-history-row {align-items:center;}
 #standupRevenue .rf-status {font-size:12px;margin-top:10px;}

@@ -111,7 +111,32 @@ window.StandupRevenue={create(root,api){
  }
  function history(){const rows=state.data?.history||[];rf('history-count').textContent=rows.length+' update'+(rows.length===1?'':'s');const container=root.querySelector('.rf-history');container.open=state.mode==='history';rf('history-rows').replaceChildren(...rows.map((record,i)=>{const row=document.createElement('div');row.className='rf-history-row';const link=document.createElement('a');link.href=api.dateUrl(record.date);link.textContent=M.dateLabel(record.date);if(record.date===state.date)link.setAttribute('aria-current','date');link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();api.navigateDate(record.date);});row.append(link);const prior=rows[i-1],change=prior?record.totalCents-prior.totalCents:null;for(const text of [M.money(record.totalCents),change===null?'First update':(change>=0?'+':'−')+M.money(Math.abs(change))]){const span=document.createElement('span');span.textContent=text;row.append(span);}return row;}));
  }
- function cumulativeRevenue(rows, record) {
+ function showForecast(forecast,target) {
+  const pace=rf('pace');
+  rf('forecast').hidden=pace.hidden=!forecast;
+  pace.replaceChildren();
+  if(!forecast)return;
+  const {date,start,projectedCents,dailyCents,neededCents}=forecast;
+  rf('forecast-date').textContent='Projected '+M.dateLabel(date);
+  rf('forecast-total').textContent=M.money(projectedCents);
+  rf('forecast-total').title='$'+M.comma(projectedCents/100);
+  const gap=projectedCents-target;
+  rf('forecast-gap').textContent=!target?'':gap===0?'On target':
+    M.money(Math.abs(gap))+(gap>0?' above target':' below target');
+  function rate(cents,label){
+   const part=document.createElement('span'),amount=document.createElement('strong');
+   amount.textContent=M.money(cents)+'/day';
+   part.append(amount,' '+label);
+   pace.append(part);
+  }
+  rate(dailyCents,'since '+M.dateLabel(start)+', excluding fixed payments');
+  if(neededCents!==null)rate(neededCents,'needed to hit target');
+ }
+ function cumulativeRevenue(history, record) {
+  const rows=history.filter(row=>row.date<=record.date);
+  const target=state.data.target?.targetCents;
+  const forecast=M.monthEndForecast(rows,record,target);
+  showForecast(forecast,target);
   const chart = $('revenueChart');
   const detail = rf('cumulative-detail');
   const description = row => '$' + M.comma(row.totalCents / 100) + ' through ' + M.dateLabel(row.date);
@@ -123,17 +148,29 @@ window.StandupRevenue={create(root,api){
   svg.classList.add('revenue-chart');
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Month-to-date revenue by report date. ' + description(record));
+  svg.setAttribute('aria-label', 'Month-to-date revenue by report date. ' + description(record)
+   +(forecast?'. Projected '+M.money(forecast.projectedCents)+' by '+M.dateLabel(forecast.date):''));
   const left = 54, right = 20, top = 20, bottom = 30;
-  const days = new Date(Number(record.date.slice(0,4)), Number(record.date.slice(5,7)), 0).getDate();
-  const target = state.data.target?.targetCents;
-  const max = Math.max(1, ...rows.map(row => row.totalCents), target || 0) * 1.2;
+  const days = M.daysInMonth(record.date);
+  const max = Math.max(1, ...rows.map(row => row.totalCents), target || 0, forecast?.projectedCents || 0) * 1.2;
   const x = day => left + (day - 1) / (days - 1) * (width - left - right);
   const y = value => height - bottom - value / max * (height - top - bottom);
   const node=(name,attrs,text)=>{const el=document.createElementNS(svgNS,name);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;svg.append(el);return el;};
   const sub='var(--rf-sub)',line='var(--rf-line)';for(const value of [0,max/2,max]){node('line',{x1:left,x2:width-right,y1:y(value),y2:y(value),stroke:line});node('text',{x:left-8,y:y(value)+4,'text-anchor':'end',fill:sub,'font-size':11},M.money(Math.round(value)));}
   for(const day of [1,15,days])node('text',{x:x(day),y:height-12,'text-anchor':'middle',fill:sub,'font-size':12},state.date.slice(5,7)+'/'+day);
-  if(target){node('line',{x1:left,x2:width-right,y1:y(target),y2:y(target),stroke:sub,'stroke-dasharray':'4 4'});node('text',{x:width-right,y:y(target)-5,'text-anchor':'end',fill:sub,'font-size':11},'Target '+M.money(target));}
+  if(target){
+   node('line',{x1:left,x2:width-right,y1:y(target),y2:y(target),stroke:sub,'stroke-dasharray':'4 4'});
+   const nearEnd=forecast&&Math.abs(y(forecast.projectedCents)-y(target))<18;
+   node('text',{x:width-right-(nearEnd?10:0),y:y(target)-6,'text-anchor':'end',fill:sub,'font-size':11,
+    stroke:'#f7f9fc','stroke-width':3,'paint-order':'stroke'},'Target '+M.money(target));
+  }
+  if(forecast){
+   const color='var(--forecast-color)';
+   const endX=x(days),endY=y(forecast.projectedCents);
+   node('line',{class:'rf-projection',x1:x(Number(record.date.slice(8))),y1:y(record.totalCents),
+    x2:endX,y2:endY,stroke:color,'stroke-width':2.5,'stroke-dasharray':'6 5'});
+   node('circle',{cx:endX,cy:endY,r:4.5,fill:'white',stroke:color,'stroke-width':2.5});
+  }
   node('polyline',{points:rows.map(row=>x(Number(row.date.slice(8)))+','+y(row.totalCents)).join(' '),fill:'none',stroke:'var(--rf-blue)','stroke-width':2.5});for(const row of rows){const dot=node('circle',{cx:x(Number(row.date.slice(8))),cy:y(row.totalCents),r:row.date===record.date?5:3.5,fill:'var(--rf-blue)'});const title=document.createElementNS(svgNS,'title');title.textContent=description(row);dot.append(title);}chart.append(svg);
  }
  async function load(date,{force=false,preserve=false}={}){
