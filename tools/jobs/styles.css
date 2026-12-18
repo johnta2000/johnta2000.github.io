@@ -72,3 +72,37 @@ tbody tr.inactive-job:hover,tbody tr.inactive-job:focus-within { background:#e2e
   .status-filters { grid-column:1/-1; justify-self:start }
   .toolbar input { width:100% }
 }
+#planner{background:white;border:1px solid #c6d5ca;border-radius:10px;padding:14px 18px;margin-bottom:18px;font-size:.88rem}
+.strip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+#projection{margin-right:auto;color:#226444;font-variant-numeric:tabular-nums}
+#planner p{margin:6px 0;color:#485f52}
+#planner p:empty{display:none}
+#planner summary{cursor:pointer;color:#186444}
+#planner button{border-radius:7px;border:1px solid #c2d4c9;padding:6px 12px;min-height:44px}
+#planner button[aria-pressed=true],#apply-plan{background:#185d40;color:white;border-color:#185d40}
+#planner button:disabled{opacity:.55;cursor:default}
+#chosen{font-weight:600;overflow-wrap:anywhere}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:12px;margin:16px 0}
+#choices fieldset{padding:0;border:0;min-width:0;margin:0}
+#choices legend{padding:0;margin-bottom:6px;font-weight:600}
+#choices button{margin:0 5px 5px 0}
+#budget{width:126px;min-height:44px}
+#planner #difference,#planner #result{font-size:1rem;font-weight:600;color:#185d40;margin:12px 0}
+#editor{border-block:1px solid #dce5df;padding:12px 0;margin:12px 0}
+table{min-width:1390px;table-layout:auto}
+.pick{width:50px;text-align:center;padding:0}
+.pick input{width:19px;height:19px;margin:12px;cursor:pointer;accent-color:#185d40}
+.cost,.alert{min-width:124px;font-variant-numeric:tabular-nums}
+.status small{display:block;color:#75521a;white-space:normal;margin-top:4px}
+tr:has(.pick input:checked)>*{background:#e2f3e8}
+.job-name,.name-heading{min-width:185px}
+@media(max-width:760px){#planner{padding:12px}.job-name,.name-heading{min-width:142px;max-width:160px}.strip strong{width:100%}.pick{position:sticky;left:0;z-index:2;background:inherit}.job-name,.name-heading{left:46px}thead .pick{background:#e2eae4;z-index:4}}
+@media(min-width:1160px){
+ table{min-width:0;table-layout:fixed}
+ th,td,thead a{padding-inline:7px}
+ .pick{width:4%}.name-heading{width:17%}.status-heading{width:8%}.credits-heading{width:8%}.runs-heading{width:5%}
+ .cost,.alert{width:10%;min-width:0}.model-heading,.frequency-heading,.time-heading{width:10%}.actions-heading{width:8%}
+ .status span{white-space:normal}
+}
+.cost summary{cursor:pointer;color:#186444;font-size:.8rem;padding:4px 0}
+.cost small{display:block;font-variant-numeric:tabular-nums}

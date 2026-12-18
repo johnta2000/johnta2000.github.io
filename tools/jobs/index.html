@@ -11,10 +11,11 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Recurring jobs · John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=usage-1">
+  <link rel="stylesheet" href="styles.css?v=controls-3">
   <link rel="stylesheet" href="../access/auth.css">
   <script defer src="usage-summary.js?v=1"></script>
-  <script defer src="app.js?v=20261212-session-1"></script>
+  <script defer src="planner.js?v=controls-3"></script>
+  <script defer src="app.js?v=controls-3"></script>
   <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
 <body>
@@ -33,6 +34,23 @@
         <div><strong id="usage-runs"></strong><span>Recorded runs</span></div>
       </div>
     </section>
+    <section id="planner" aria-label="Weekly budget simulator">
+      <div class="strip"><strong>Weekly simulator</strong><span id="projection"></span>
+        <button id="all-visible">Select visible</button><button id="clear-plan">Clear</button></div>
+      <p id="hint">Select jobs to compare settings and manage them together.</p>
+      <div id="editor" hidden>
+        <div id="chosen"></div>
+        <div id="choices"></div>
+        <label>Weekly target in estimated credits <input id="budget" type="number" min="0" step="1" placeholder="Optional"></label>
+        <p id="difference" aria-live="polite"></p>
+        <p id="review"></p>
+        <button id="apply-plan" disabled>Apply to selected jobs</button>
+      </div>
+      <p id="result" role="status"></p>
+      <details><summary>How estimates work</summary>
+      <p>Shares cover priced scheduled jobs this cycle. Uncached input is processed fresh. Cached input reuses prior computation. Output includes reasoning. These estimates use Standard rates, not your account allowance percentage.</p>
+      <p>Weekly estimates use observed tokens per run and the current schedule, or the cycle pace for custom schedules. Model previews reprice the same tokens. Effort, changes in context and future alerts can change actual usage. Jobs without complete records are excluded. Alerts count explicit notification decisions this cycle.</p></details>
+    </section>
     <div class="toolbar">
       <div class="status-filters" role="group" aria-label="Filter by status">
         <a data-status="" href="./">All jobs</a>
@@ -45,10 +63,13 @@
     <div class="sheet" role="region" aria-label="Recurring jobs spreadsheet" tabindex="0">
       <table aria-label="Recurring jobs">
         <thead><tr>
+          <th scope="col" class="pick">Edit</th>
           <th scope="col" class="name-heading"><a data-sort="name" href="?sort=name-asc">Job name <span aria-hidden="true"></span></a></th>
           <th scope="col" class="status-heading"><a data-sort="status" href="?sort=status-desc">Status <span aria-hidden="true"></span></a></th>
           <th scope="col" class="credits-heading"><a data-sort="credits" href="?sort=credits-desc">Est. credits <span aria-hidden="true"></span></a></th>
           <th scope="col" class="runs-heading"><a data-sort="runs" href="?sort=runs-desc">Runs <span aria-hidden="true"></span></a></th>
+          <th scope="col" class="cost">Per run · Share</th>
+          <th scope="col" class="alert">Last alert · PT</th>
           <th scope="col" class="model-heading"><a data-sort="model" href="?sort=model-asc">Model <span aria-hidden="true"></span></a></th>
           <th scope="col" class="frequency-heading"><a data-sort="frequency" href="?sort=frequency-asc">Frequency <span aria-hidden="true"></span></a></th>
           <th scope="col" class="time-heading"><a data-sort="time" href="?sort=time-asc">Pacific time <span aria-hidden="true"></span></a></th>
@@ -58,7 +79,7 @@
       </table>
     </div>
     <p id="empty" role="status" hidden></p>
-    <p class="model-note" id="usage-note" hidden>Estimates use <a href="https://help.openai.com/en/articles/11481834-chatgpt-rate-card-business-enterpriseedu-credit-based-pricing">OpenAI’s Standard credit rates</a> and local Codex logs. Past jobs appear under All jobs.</p>
+    <p class="model-note" id="usage-note" hidden>Estimates use <a href="https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business">OpenAI’s Standard credit rates</a> and local Codex logs. Past jobs appear under All jobs.</p>
     <p class="model-note">Jobs tied to a chat show its last recorded model and effort when the job has no setting of its own.</p>
     <footer class="meta"><p id="updated"></p><button id="refresh">Refresh</button></footer>
   </section>

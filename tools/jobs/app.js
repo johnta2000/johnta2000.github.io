@@ -24,6 +24,7 @@
   function reset(message) {
     ++generation;
     snapshot = null;
+    planner.reset();
     $('inventory').hidden = true;
     $('rows').replaceChildren();
     $('count').textContent = '';
@@ -49,6 +50,7 @@
     if (status) url.searchParams.set('status', status);
     if (column !== 'status' || direction !== 'asc') url.searchParams.set('sort', column + '-' + direction);
     if (search) url.hash = new URLSearchParams({ q: search }).toString();
+    planner.carry(url);
     return url;
   }
   function element(tag, value, className) {
@@ -124,7 +126,8 @@
       actions.append(chat);
     }
     links.append(actions);
-    row.append(name, status, credits, runs, model, frequency, time, links);
+    const {pick,cost,alert} = planner.cells(job,status);
+    row.append(pick,name, status, credits, runs,cost,alert, model, frequency, time, links);
     return row;
   }
   function inventoryJobs(jobs, usage) {
@@ -133,7 +136,7 @@
     const result = jobs.map(job => {
       const entry = byId.get(job.id);
       byId.delete(job.id);
-      return { ...job, runCount:entry?.runCount ?? 0, creditCents:entry?.creditCents ?? 0 };
+      return { ...entry, ...job, runCount:entry?.runCount ?? 0, creditCents:entry?.creditCents ?? 0 };
     });
     for (const entry of byId.values()) {
       result.push({ ...entry, historical:true, status:entry.id === '_unattributed' ? 'UNKNOWN' : 'PAST' });
@@ -185,6 +188,7 @@
         .join(' ').toLowerCase().includes(query);
     });
     matches.sort((a, b) => compareJobs(a, b, state));
+    planner.render(snapshot,jobs,matches);
     $('rows').replaceChildren(...matches.map(jobRow));
     const total = jobs.length;
     $('count').textContent = (status || query ? matches.length + ' of ' + total : total) + (total === 1 ? ' job' : ' jobs');
@@ -196,6 +200,18 @@
     $('inventory').hidden = false;
   }
 
+  const planner = JobsPlanner(render, async args => {
+    const session=window.Clerk.session;
+    if (!session || session.id!==sessionId) throw Error('Sign in again.');
+    const token=await withTimeout(tokenFor(session));
+    if (!token || window.Clerk.session?.id!==session.id) throw Error('Sign in again.');
+    const response=await fetch(endpoint.replace('/query','/mutation'),{method:'POST',cache:'no-store',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({path:'jobs:change',args,format:'json'}),signal:AbortSignal.timeout(20000)});
+    const result=await response.json();
+    if (!response.ok || result.status!=='success') throw Error(typeof result.errorData==='string'?result.errorData:'Could not verify the save. Refresh before retrying.');
+    return result.value;
+  });
   async function load() {
     const session = window.Clerk.session;
     if (!session || session.id !== sessionId) return;

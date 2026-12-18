@@ -5,6 +5,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 
 state = Path.home() / "Library/Application Support/John Ta Jobs"
 label = "com.johnta.recurring-jobs"
@@ -12,8 +13,9 @@ plist = Path.home() / "Library/LaunchAgents" / (label + ".plist")
 if not (state / "upload-key").is_file():
     sys.exit("Configure the private upload key first.")
 state.chmod(0o700)
-for script in ("usage.py", "sync.py", "dining_report.py", "dining_schedule.py"):
+for script in ("usage.py", "control.py", "sync.py", "dining_report.py", "dining_schedule.py"):
     shutil.copyfile(Path(__file__).with_name(script), state / script)
+(state / "controls-enabled-at").write_text(str(int(time.time()*1000)))
 config = {
     "Label": label, "ProgramArguments": [sys.executable, str(state / "sync.py")],
     "EnvironmentVariables": {"CODEX_HOME": str(Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve())},

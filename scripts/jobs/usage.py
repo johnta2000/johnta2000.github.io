@@ -10,16 +10,17 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 WEEK = 7 * 86_400_000
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 # Published Work and Codex Standard credit rates per million tokens, Dec 2026.
-# https://help.openai.com/en/articles/11481834-chatgpt-rate-card-business-enterpriseedu-credit-based-pricing
+# https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business
 RATES = {
+    "gpt-6.3-astra": (200, 10, 1000),
     "gpt-6.2-astra": (200, 10, 1000), "gpt-6.2-astra-law": (200, 10, 1000),
     "gpt-6.2-sol": (50, 2.5, 250), "gpt-6.1-sol": (50, 2.5, 250),
     "gpt-6.1-terra": (25, 1.25, 125), "gpt-6-astra": (250, 25, 1250),
     "gpt-6-astra-law": (250, 25, 1250), "gpt-6-sol": (50, 5, 250),
     "gpt-6-luna": (2.5, .25, 12.5), "gpt-5.6-sol": (125, 12.5, 750),
-    "gpt-5.6-terra": (50, 5, 300), "gpt-5.6-luna": (5, .5, 25),
+    "gpt-5.6-terra": (50, 5, 300), "gpt-5.6-luna": (5, .5, 30),
     "gpt-6-rosalind-research": (250, 25, 1250), "gpt-5.5-rosalind-research": (125, 12.5, 750),
     "gpt-5.5-rosalind-discovery": (125, 12.5, 750), "gpt-6-cyber": (500, 50, 2500),
     "gpt-5.5-cyber": (312.5, 31.25, 1562.5), "gpt-5.3-codex": (43.75, 4.375, 350),
@@ -30,7 +31,7 @@ JOB_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,255}")
 HEARTBEAT_ID = re.compile(r"<automation_id>\s*([a-zA-Z0-9_-]{1,256})\s*</automation_id>")
 MARKERS = (
     b'"type":"task_started"', b'"type":"turn_context"', b'"type":"thread_settings_applied"',
-    b'"type":"token_usage_record"', b'"type":"token_count"', b'<automation_id>',
+    b'"type":"token_usage_record"', b'"type":"token_count"', b'<automation_id>', b'<decision>',
 )
 
 
@@ -65,7 +66,8 @@ def read_cache(path):
 
 
 def heartbeat_id(event):
-    if event.get("type") == "function_call_output" and event.get("name") == "automation_update" and event.get("namespace") == "codex_app":
+    if event.get("type") == "function_call_output" and (event.get("namespace"), event.get("name")) in {
+            ("codex_app", "automation_update"), ("agent", "automation_run")}:
         contents = [event.get("output")]
     elif event.get("type") == "message" and event.get("role") == "user":
         contents = [part.get("text") for part in event.get("content", [])]
@@ -102,6 +104,10 @@ def scan_event(entry, record, cutoff):
             job_id = attr.get("automation_id") or ""
             entry["scheduled"][turn] = [stamp, job_id if isinstance(job_id, str) and JOB_ID.fullmatch(job_id) else None]
     elif kind == "response_item":
+        if (data.get("role") == "assistant" and entry["turn"] in entry["scheduled"] and
+                any(re.search(r"<decision>\s*NOTIFY\s*</decision>", part.get("text") or "")
+                    for part in data.get("content", []))):
+            entry.setdefault("alerts", {})[entry["turn"]] = stamp
         if (scheduled := entry["scheduled"].get(entry["turn"])) and not scheduled[1]:
             scheduled[1] = heartbeat_id(data)
     elif stamp >= cutoff and kind == "event_msg" and typ == "token_count":
@@ -156,6 +162,14 @@ def estimate(files, thread_jobs, names, now):
     starts_at = ends_at - WEEK
     scheduled = {turn: (thread, job_id) for thread, entry in files.items()
                  for turn, (_, job_id) in entry["scheduled"].items()}
+    alerts = {}
+    for thread, entry in files.items():
+        for turn, stamp in entry.get("alerts", {}).items():
+            if turn in scheduled and starts_at <= stamp <= now:
+                job_id = scheduled[turn][1]
+                choices = thread_jobs.get(thread, [])
+                key = job_id or (choices[0] if len(choices) == 1 else UNATTRIBUTED)
+                alerts[key] = max(alerts.get(key, 0), stamp)
     results = defaultdict(lambda: {"runs": set(), "credits": 0})
     seen = set()
     unpriced = 0
@@ -173,15 +187,23 @@ def estimate(files, thread_jobs, names, now):
                 job_id = candidates[0] if len(candidates) == 1 else UNATTRIBUTED
             result = results[job_id]
             result["runs"].add(scheduled_turn)
+            for key, count in zip(("fresh","cached","output"), counts):
+                result[key] = result.get(key,0) + count
             rates = RATES.get(model)
             if rates is None:
+                result["missing"] = True
                 unpriced += 1
             else:
                 result["credits"] += sum(count * rate for count, rate in zip(counts, rates)) / 1_000_000
     rows = []
     for job_id, result in sorted(results.items()):
         fallback = "Unattributed scheduled runs" if job_id == UNATTRIBUTED else job_id.replace("-", " ").replace("_", " ").capitalize()
-        rows.append({"id": job_id, "name": names.get(job_id) or fallback,
+        extra = {key:result[key] for key in ("fresh","cached","output")}
+        if job_id in alerts:
+            extra["lastAlert"] = alerts[job_id]
+        if result.get("missing"):
+            extra["incomplete"] = True
+        rows.append({**extra, "id": job_id, "name": names.get(job_id) or fallback,
                      "runCount": len(result["runs"]), "creditCents": round(result["credits"] * 100)})
     return {"startsAt": starts_at, "endsAt": ends_at, "rows": rows, "unpricedCalls": unpriced}
 
@@ -214,6 +236,8 @@ def collect_usage(codex_home, state_dir, jobs, now):
         entry = scan(path, cache["files"].get(thread), cutoff)
         entry["responses"] = {response: details for response, details in entry["responses"].items() if details[0] >= cutoff}
         entry["scheduled"] = {turn: details for turn, details in entry["scheduled"].items() if details[0] >= cutoff}
+        if "alerts" in entry:
+            entry["alerts"] = {t: s for t, s in entry["alerts"].items() if s >= cutoff}
         files[thread] = entry
     updated = {**cache, "files": files}
     write_json(cache_path, updated)

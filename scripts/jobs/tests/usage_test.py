@@ -82,26 +82,42 @@ class UsageTest(unittest.TestCase):
         self.stream("reviewer", astra, receipt("review","child",root="first"), source='{"subagent":{"other":"guardian"}}')
         jobs = [{"id":"job-a","name":"Task A","thread":"shared"}, {"id":"job-b","name":"Task B","thread":"shared"}]
         report = self.report(jobs)
-        self.assertEqual(report["rows"], [
+        self.assertEqual([{k:v for k,v in r.items() if k not in ("fresh","cached","output")} for r in report["rows"]], [
             {"id":"job-a","name":"Task A","runCount":1,"creditCents":102},
             {"id":"job-b","name":"Task B","runCount":1,"creditCents":205},
         ])
         self.assertEqual(report, self.report(jobs))
         append(main, started("third"), heartbeat("job-a"), sol, receipt("a3", "third"))
         current = self.report(jobs[:1])
-        self.assertEqual(current["rows"], [
+        self.assertEqual([{k:v for k,v in r.items() if k not in ("fresh","cached","output")} for r in current["rows"]], [
             {"id":"job-a","name":"Task A","runCount":2,"creditCents":154},
             {"id":"job-b","name":"Task B","runCount":1,"creditCents":205},
         ])
         append(main, meter(RESET + usage.WEEK, RESET + 1000))
         self.assertEqual(self.report(jobs[:1], RESET + 2000)["rows"], [])
 
+    def test_shared_agent_heartbeat(self):
+        signal = heartbeat("job-b")
+        signal["payload"].update(name="automation_run", namespace="agent")
+        self.stream("both",started("first"),signal,event("turn_context",NOW-4000,model="gpt-6.3-astra"),receipt("one","first"),meter())
+        jobs=[{"id":i,"name":i,"thread":"both"} for i in ("job-a","job-b")]
+        self.assertEqual(self.report(jobs)["rows"][0]["id"],"job-b")
+
+    def test_astra_and_notification(self):
+        self.stream("chat", started("first"), heartbeat("job"), event("turn_context",NOW-4000,model="gpt-6.3-astra"),
+                    receipt("response","first"),meter(),
+                    event("response_item",NOW-10,type="message",role="assistant",
+                          content=[{"text":"<heartbeat><decision>NOTIFY</decision></heartbeat>"}]))
+        row=self.report([])["rows"][0]
+        self.assertEqual((row["creditCents"],row["lastAlert"],row["fresh"],row["cached"],row["output"]),
+                         (205,NOW-10,5000,5000,1000))
+
     def test_no_meter_and_missing_rate_do_not_become_invented_usage(self):
         main = self.stream("chat", started("first"), heartbeat("job"), receipt("response", "first"))
         self.assertIsNone(self.report([]))
         append(main, meter())
         result = self.report([])
-        self.assertEqual(result["rows"], [{"id":"job","name":"Job","runCount":1,"creditCents":0}])
+        self.assertEqual(result["rows"], [{"id":"job","name":"Job","runCount":1,"creditCents":0,"incomplete":True,"fresh":5000,"cached":5000,"output":1000}])
         self.assertEqual(result["unpricedCalls"], 1)
 
 

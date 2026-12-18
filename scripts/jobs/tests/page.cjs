@@ -21,12 +21,16 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
   const browser = await chromium.launch({channel:'chrome'});
   try {
     const ctx = await browser.newContext({ viewport:{ width, height:820 } });
-    let usage = cycle;
+    let usage = cycle, saved;
     await ctx.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) {
         const name = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
         return route.fulfill({ path:path.join(root, name) });
+      }
+      if(url.pathname==='/api/mutation'){
+        saved=route.request().postDataJSON().args;
+        return route.fulfill({json:{status:'success',value:1}});
       }
       if (url.pathname === '/api/query') {
         const allowed = route.request().headers().authorization === 'Bearer owner';
@@ -64,6 +68,26 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     assert.equal(await page.locator('#usage-runs').innerText(), '2');
     assert.equal(await row.locator('.credits').innerText(), '12.45');
     assert.equal(await rows.nth(1).locator('.credits').innerText(), '0');
+    await row.getByRole('checkbox').check();
+    await page.getByText('6.2 Sol',{exact:true}).click();
+    await page.getByText('Low',{exact:true}).first().click();
+    await page.locator('#budget').fill('250');
+    await page.waitForURL(/budget=250/);
+    const plan=page.url();
+    await page.reload();
+    await page.locator('#editor').waitFor();
+    assert.equal(await page.locator('#budget').inputValue(),'250');
+    assert.equal(await page.getByText('6.2 Sol',{exact:true}).getAttribute('aria-pressed'),'true');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const check=await ctx.newPage();await check.goto(plan);await check.locator('#editor').waitFor();
+    assert.equal(await check.locator('#budget').inputValue(),'250');
+    await check.locator('#apply-plan').click();await check.getByText(/Saved 1 change/).waitFor();
+    assert.equal(saved.model,'gpt-6.2-sol');assert.equal(saved.effort,'low');assert.deepEqual(saved.ids,['one']);
+    await check.close();
+    await page.locator('#clear-plan').click();
+    await page.goBack();await page.locator('#editor').waitFor();
+    await page.goForward();assert.ok(await page.locator('#editor').isHidden());
+    await page.goto(origin+'/tools/jobs/'); await row.waitFor();
     const filters = page.getByRole('group', {name:'Filter by status'});
     const active = filters.getByRole('link', {name:'Active', exact:true});
     const inactive = filters.getByRole('link', {name:'Inactive', exact:true});

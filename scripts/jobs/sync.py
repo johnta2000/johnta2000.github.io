@@ -79,6 +79,9 @@ def collect(root):
     for data in automations:
         job = {key: data[key] for key in ("id", "name", "status")}
         job["schedule"] = schedule(data["rrule"])
+        from control import adjustable
+        job["adjustable"] = adjustable(data)
+        job["ref"] = hashlib.sha256(job["id"].encode()).hexdigest()[:20]
         if thread := data.get("target_thread_id"):
             job["thread"] = thread
         thread_model, thread_effort = settings.get(thread, (None, None))
@@ -128,6 +131,12 @@ if __name__ == "__main__":
         force = relay()
     except Exception as error:
         print(f"Dining schedule sync failed ({type(error).__name__}). Will retry.", file=sys.stderr)
+        failed = True
+    try:
+        from control import relay as controls
+        controls()
+    except Exception as error:
+        print(f"Job controls failed ({type(error).__name__}). Will retry.", file=sys.stderr)
         failed = True
     try:
         main(force)

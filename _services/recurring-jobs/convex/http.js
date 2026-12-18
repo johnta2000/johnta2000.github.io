@@ -33,4 +33,9 @@ http.route({ path: "/dining-schedules", method: "POST", handler: httpAction(asyn
   const settings = await ctx.runQuery(makeFunctionReference("dining:scheduleSettings"), {});
   return Response.json(settings, { headers: { "Cache-Control": "no-store" } });
 }) });
+http.route({path:"/job-changes",method:"POST",handler:httpAction(async(ctx,req)=>{
+  const secret=process.env.JOBS_SYNC_KEY;
+  if (!secret || req.headers.get("authorization")!=="Bearer "+secret) return new Response(null,{status:403});
+  return Response.json(await ctx.runQuery(makeFunctionReference("jobs:pending"),{}),{headers:{"Cache-Control":"no-store"}});
+})});
 export default http;
