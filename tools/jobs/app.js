@@ -101,7 +101,15 @@
     const credits = element('td', job.creditCents === undefined ? '—' : JobsUsage.credits(job.creditCents), 'credits');
     const runs = element('td', job.runCount === undefined ? '—' : JobsUsage.runs(job.runCount), 'runs');
     const model = element('td', '', 'model');
-    model.append(element('span', job.model || (job.historical ? '—' : 'Unknown')));
+    model.append(element('span', job.localRun ? 'Mac script' : job.model || (job.historical ? '—' : 'Unknown')));
+    if (job.localRun) {
+      const run=job.localRun;
+      const stamp=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      model.append(element('small',run.result+' · '+stamp(run.last)+' PT'));
+      model.append(element('small',run.count+' Mac runs'));
+      if (run.result==='failed') model.append(element('small','Last success '+stamp(run.good),'intensive'));
+      if (active) model.append(element('small',(run.next<Date.now()-600000?'Overdue · ':'Next · ')+stamp(run.next)+' PT'));
+    }
     if (job.effortLabel) {
       const intensive = job.reasoningEffort === 'max' || job.reasoningEffort === 'ultra';
       model.append(element('small', job.effortLabel, intensive ? 'intensive' : ''));
@@ -113,11 +121,16 @@
     if (job.firstTime === null) time.setAttribute('aria-label', 'No fixed time listed');
     const links = element('td', '', 'link-cell');
     const actions = element('div', '', 'actions');
-    if (!job.historical) {
+    if (!job.historical && !job.localRun) {
       const manage = element('a', 'Manage ↗');
       manage.href = 'codex://automations/' + encodeURIComponent(job.id) + '?automationSource=local&edit=true';
       manage.setAttribute('aria-label', 'Manage ' + job.name + ' in Codex');
       actions.append(manage);
+    }
+    if (job.localRun) {
+      const reports=element('a','Reports ↗');
+      reports.href='/tools/monitoring/';
+      actions.append(reports);
     }
     if (job.thread) {
       const chat = element('a', 'Open chat ↗');
@@ -127,6 +140,11 @@
     }
     links.append(actions);
     const {pick,cost,alert} = planner.cells(job,status);
+    if (job.localRun) {
+      const edit=element('button','Edit');
+      edit.onclick=()=>{pick.querySelector('input').click();$('planner').scrollIntoView();};
+      actions.prepend(edit);
+    }
     row.append(pick,name, status, credits, runs,cost,alert, model, frequency, time, links);
     return row;
   }

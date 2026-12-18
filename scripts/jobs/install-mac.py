@@ -13,7 +13,7 @@ plist = Path.home() / "Library/LaunchAgents" / (label + ".plist")
 if not (state / "upload-key").is_file():
     sys.exit("Configure the private upload key first.")
 state.chmod(0o700)
-for script in ("usage.py", "control.py", "sync.py", "dining_report.py", "dining_schedule.py"):
+for script in ("usage.py", "control.py", "mac_jobs.py", "sync.py", "dining_report.py", "dining_schedule.py"):
     shutil.copyfile(Path(__file__).with_name(script), state / script)
 (state / "controls-enabled-at").write_text(str(int(time.time()*1000)))
 config = {

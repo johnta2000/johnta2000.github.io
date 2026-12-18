@@ -5,6 +5,8 @@ import { minutes } from "./diningFrequency.js";
 export const job = v.object({
   id: v.string(), name: v.string(), schedule: v.string(),
   status: v.union(v.literal("ACTIVE"), v.literal("PAUSED")),
+  localRun:v.optional(v.object({last:v.number(),good:v.number(),next:v.number(),result:v.string(),
+    alert:v.optional(v.number()),count:v.number()})),
   ref:v.optional(v.string()), adjustable: v.optional(v.boolean()),
   thread: v.optional(v.string()),
   model: v.optional(v.string()),

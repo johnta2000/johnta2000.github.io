@@ -59,7 +59,7 @@ def checked(change, jobs):
     old = json.loads(change['baseline'])
     target = [change.get('status'),None,change.get('model'),change.get('effort')]
     if 'hours' in change:
-        if type(change['hours']) is not int or change['hours'] not in HOURS or not adjustable(data):
+        if type(change['hours']) is not int or change['hours'] not in HOURS or not (item.get('model')=='mac-script' or adjustable(data)):
             raise ValueError('Custom schedule')
         target[1] = f"Every {change['hours']} hours"
     if ('status' in change and target[0] not in ('ACTIVE','PAUSED') or
@@ -68,6 +68,10 @@ def checked(change, jobs):
     for i,key in enumerate(('status','schedule','model','reasoningEffort')):
         if item.get(key) != old[i] and (target[i] is None or item.get(key) != target[i]):
             raise ValueError('Settings changed since review')
+    if item.get('model')=='mac-script':
+        if 'model' in change or 'effort' in change:
+            raise ValueError('Local reports have no model')
+        return {},None
     settings = {key:change[key] for key,field in [('model','model'),('effort','reasoningEffort')]
                 if key in change and change[key] != item.get(field)}
     if settings and (sum(j.get('thread')==thread for j in jobs)!=1 or data.get('model') or data.get('reasoning_effort')):
@@ -135,6 +139,10 @@ def relay(preview=False):
                 continue
             if sent.get(key)==revision:
                 continue
+            job=next(j for j in jobs if j['id']==key)
+            if job.get('model')=='mac-script':
+                from mac_jobs import apply
+                apply(change,job)
             if settings:
                 # Re-read the live request before applying it locally.
                 subprocess.run([sys.executable,__file__,'settings',key,str(revision)],timeout=65,check=True)

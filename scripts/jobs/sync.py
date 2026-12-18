@@ -89,6 +89,8 @@ def collect(root):
             job["model"] = model
         if effort := data.get("reasoning_effort") or thread_effort:
             job["reasoningEffort"] = effort
+        from mac_jobs import overlay
+        overlay(job,data,schedule)
         jobs.append(job)
     if paths != sorted(root.glob("*/automation.toml")):
         raise RuntimeError("Directory changed during sync")

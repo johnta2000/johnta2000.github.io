@@ -62,15 +62,16 @@ function JobsPlanner(render,save) {
     $('clear-plan').hidden=!selected.length;
     $('all-visible').disabled=!visible.length||busy;
     $('hint').textContent=selected.length?'Review all selected jobs, including any hidden by filters.':'Select jobs to compare settings and manage them together.';
-    $('chosen').textContent=selected.map(j=>j.name).join('  ·  ');
+    $('chosen').textContent=selected.map(j=>j.name).join('  ·  ')+(selected.some(j=>j.localRun)?' — Mac runs use no routine credits. Earlier Codex usage stays in this cycle.':'');
     $('choices').replaceChildren();
     const canSchedule=selected.every(j=>j.adjustable);
-    const shared=selected.some(j=>jobs.some(other=>other!==j && j.thread===other.thread));
+    const local=selected.some(j=>j.localRun);
+    const shared=local||selected.some(j=>jobs.some(other=>other!==j && j.thread===other.thread));
     patch={};
     for (const [key,[title,options]] of Object.entries(definitions)){
       const disabled=key==='hours'?!canSchedule:key==='model'||key==='effort'?shared:false;
       const field=document.createElement('fieldset'),legend=document.createElement('legend');
-      legend.textContent=title+(disabled?(key==='hours'?' · Use Manage for fixed or custom schedules':' · Shared chat, use Open chat'):'');
+      legend.textContent=title+(disabled?(key==='hours'?' · Use Manage for fixed or custom schedules':local?' · Mac scripts use no model':' · Shared chat, use Open chat'):'');
       field.append(legend);
       if (!disabled && selected.length){
         const value=options.find(x=>String(x)===p.get(key));
@@ -88,10 +89,10 @@ function JobsPlanner(render,save) {
     }
     const u=snap.usage;
     const elapsed=u?Math.min(1,Math.max(0,(u.checkedAt-u.startsAt)/604800000)):0;
-    const measured=jobs.filter(j=>!j.historical&&j.runCount&&!j.incomplete&&elapsed);
+    const measured=jobs.filter(j=>!j.localRun&&!j.historical&&j.runCount&&!j.incomplete&&elapsed);
     original=measured.reduce((s,j)=>s+weekly(j,{},elapsed),0);
     proposed=measured.reduce((s,j)=>s+weekly(j,selected.includes(j)?patch:{},elapsed),0);
-    const excluded=jobs.filter(j=>!j.historical && (selected.includes(j)?patch.status||j.status:j.status)==='ACTIVE'&&!measured.includes(j)).length;
+    const excluded=jobs.filter(j=>!j.localRun && !j.historical && (selected.includes(j)?patch.status||j.status:j.status)==='ACTIVE'&&!measured.includes(j)).length;
     $('projection').textContent=(measured.length?'~'+fmt(original)+' credits / week':'Waiting for usage')+
       (excluded?' · '+excluded+' active excluded':'')+(u?.endsAt<Date.now()?' · last cycle':'');
     $('budget').value=p.get('budget')||'';
@@ -101,7 +102,7 @@ function JobsPlanner(render,save) {
       (describe(patch)||'Choose a change above.')+
       (patch.model||patch.effort?' Model and effort affect manual messages in the same chat too.':'')+
       (patch.hours?' This replaces any fixed daily times with a repeating interval.':'')+
-      (patch.hours||patch.status?' Schedule changes may use a Codex turn. Existing deadlines stay in place.':'');
+      (selected.every(j=>j.localRun)?' Mac changes take effect at the next sync.':patch.hours||patch.status?' Schedule changes may use a Codex turn. Existing deadlines stay in place.':'');
     $('apply-plan').textContent='Apply to '+selected.length+(selected.length===1?' job':' jobs');
     $('apply-plan').disabled=busy||pending||!selected.length||!Object.keys(patch).length;
   }
@@ -170,7 +171,8 @@ function JobsPlanner(render,save) {
         cost.append(detail);
       }
       cost.prepend(entry?.incomplete?'Missing rate':job.runCount?JobsUsage.credits(job.creditCents/job.runCount)+' · '+(total?(100*job.creditCents/total).toFixed(1)+'%':'—'):'—');
-      alert.prepend(entry?.lastAlert?new Date(entry.lastAlert).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—');
+      const latest=Math.max(entry?.lastAlert||0,job.localRun?.alert||0);
+      alert.prepend(latest?new Date(latest).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—');
       return {pick,cost,alert};
     }};
 }

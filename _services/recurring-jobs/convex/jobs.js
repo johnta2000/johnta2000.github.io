@@ -93,6 +93,8 @@ export const change = mutation({
     let count=0;
     for (const jobId of ids) {
       const job=snap.jobs.find(j=>j.id===jobId);
+      if (job?.localRun && (patch.model || patch.effort))
+        throw new ConvexError('Mac reports run without a model.');
       if (!job?.thread || (patch.hours && !job.adjustable) ||
           ((patch.model || patch.effort) && snap.jobs.some(j=>j.id!==jobId && j.thread===job.thread)))
         throw new ConvexError('Use Codex for custom schedules and shared chat settings.');

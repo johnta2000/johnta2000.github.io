@@ -83,6 +83,19 @@ for (const width of [390, 1280]) test('Private inventory and URL navigation at w
     assert.equal(await check.locator('#budget').inputValue(),'250');
     await check.locator('#apply-plan').click();await check.getByText(/Saved 1 change/).waitFor();
     assert.equal(saved.model,'gpt-6.2-sol');assert.equal(saved.effort,'low');assert.deepEqual(saved.ids,['one']);
+    const before=jobs[0];
+    jobs[0]={...before,adjustable:true,model:'mac-script',reasoningEffort:undefined,
+      localRun:{last:Date.now(),next:Date.now()+3600000,good:Date.now(),result:'healthy',count:1}};
+    await check.reload();
+    await check.getByText('Mac script',{exact:true}).waitFor();
+    assert.equal(await check.getByText('6.2 Sol',{exact:true}).count(),0);
+    assert.equal(await check.getByText('Reports ↗',{exact:true}).count(),1);
+    await check.getByText('12h',{exact:true}).click();
+    await check.locator('#apply-plan').click();
+    await check.getByText(/Saved 1 change/).waitFor();
+    assert.equal(saved.hours,12);
+    assert.equal(saved.model,undefined);
+    jobs[0]=before;
     await check.close();
     await page.locator('#clear-plan').click();
     await page.goBack();await page.locator('#editor').waitFor();

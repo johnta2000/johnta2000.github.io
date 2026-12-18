@@ -32,3 +32,12 @@ test('Confirm only after all effective settings match',async()=>{
   await replace._handler(ctx,{jobs:[{...partially,status:'PAUSED',schedule:'Every 12 hours'}],checkedAt:Date.now()+3});
   assert.equal(requests[0].state,'confirmed');
 });
+test('Local reports only accept timing and status changes',async()=>{
+  const {ctx,inventory,requests}=mock();
+  inventory.jobs=[{...job,localRun:{},model:'mac-script'}];
+  const args={ids:['fixture'],checkedAt:100};
+  await assert.rejects(change._handler(ctx,{...args,model:'gpt-6.3-astra'}));
+  await assert.rejects(change._handler(ctx,{...args,effort:'low'}));
+  await change._handler(ctx,{...args,hours:12,status:'PAUSED'});
+  assert.equal(requests[0].hours,12);
+});
