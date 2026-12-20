@@ -3,6 +3,47 @@
   "maxRuns": 336,
   "runs": [
     {
+      "id": "2026-12-20T06:27:20.490Z",
+      "monitorId": "paze-directory",
+      "timestamp": "2026-12-20T06:27:20.490Z",
+      "status": "success",
+      "changed": false,
+      "initialized": false,
+      "confirmed": true,
+      "durationMs": 1490,
+      "count": 35,
+      "previousCount": 35,
+      "pagination": {
+        "complete": true,
+        "pagesFetched": 3,
+        "pageCounts": [
+          12,
+          12,
+          11
+        ],
+        "finalPage": 2
+      },
+      "diff": {
+        "added": [],
+        "removed": [],
+        "renamed": []
+      },
+      "cache": {
+        "runId": "1797748040490",
+        "requestCount": 3,
+        "crawlIds": [
+          "primary"
+        ],
+        "requestIds": [
+          "1797748040495001",
+          "1797748041077002",
+          "1797748041560003"
+        ]
+      },
+      "summary": "No merchant changes across 3 pages.",
+      "error": null
+    },
+    {
       "id": "2026-12-20T01:03:50.842Z",
       "monitorId": "paze-directory",
       "timestamp": "2026-12-20T01:03:50.842Z",
@@ -13765,47 +13806,6 @@
         ]
       },
       "summary": "1 added, 0 removed, 0 renamed.",
-      "error": null
-    },
-    {
-      "id": "2026-09-21T14:14:35.775Z",
-      "monitorId": "paze-directory",
-      "timestamp": "2026-09-21T14:14:35.775Z",
-      "status": "success",
-      "changed": false,
-      "initialized": false,
-      "confirmed": true,
-      "durationMs": 2073,
-      "count": 34,
-      "previousCount": 34,
-      "pagination": {
-        "complete": true,
-        "pagesFetched": 3,
-        "pageCounts": [
-          12,
-          12,
-          10
-        ],
-        "finalPage": 2
-      },
-      "diff": {
-        "added": [],
-        "removed": [],
-        "renamed": []
-      },
-      "cache": {
-        "runId": "1790000075775",
-        "requestCount": 3,
-        "crawlIds": [
-          "primary"
-        ],
-        "requestIds": [
-          "1790000075777001",
-          "1790000076598002",
-          "1790000077227003"
-        ]
-      },
-      "summary": "No merchant changes across 3 pages.",
       "error": null
     }
   ]
