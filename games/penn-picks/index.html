@@ -3,23 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fcfbf7">
+  <meta name="theme-color" content="#cef2ff">
   <title>Penn Picks · UPenn Trivia</title>
   <meta name="description" content="Five questions for the Penn crowd. Try to name something your friends won’t think of.">
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
   <meta property="og:description" content="Five questions. 25 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
   <script defer src="./answers.js"></script>
-  <script defer src="./game.js"></script>
+  <script defer src="./ocean.js?v=2"></script>
+  <script defer src="./game.js?v=2"></script>
 </head>
-<body>
+<body data-scene="surface">
+  <canvas id="ocean" aria-hidden="true"></canvas>
   <main>
     <section id="home" class="center">
-      <img class="mascot" src="./pip.svg" width="168" height="140" alt="A squirrel in a Penn sweater holding an acorn">
       <h1 class="wordmark">Penn <i>Picks</i></h1>
-      <p>5 Penn questions. 25 seconds each.<br>The rarer your answer, the more you score.</p>
-      <button type="button" class="primary" id="play">Play</button>
+      <p>5 Penn questions. 25 seconds each.<br>Rarer answers take you deeper.</p>
+      <button type="button" class="primary" id="play">Dive in</button>
       <button type="button" class="plain help">How to play</button>
       <div class="issue">December 20, 2026 <span>·</span> No. 1</div>
       <noscript>Enable JavaScript to play.</noscript>
@@ -47,6 +48,7 @@
         </div>
         <div class="rail" aria-hidden="true"><div id="timebar"></div></div>
         <div class="center">
+          <div id="swimmer" aria-hidden="true"></div>
           <div id="timer" role="timer"></div>
           <h2 id="prompt"></h2>
           <form id="form">
@@ -69,7 +71,7 @@
       </div>
       <div id="results" hidden>
         <div class="center">
-          <img src="./pip.svg" alt="" width="96" height="80">
+          <div id="finisher" aria-hidden="true"></div>
           <h2 id="total" tabindex="-1"></h2>
           <p id="summary"></p>
         </div>
@@ -92,7 +94,7 @@
     <p>Give one answer to each of five questions about UPenn. You have 25 seconds per question.</p>
     <p>Your first accepted answer counts. If it’s missing from the list, try another before time runs out.</p>
     <div id="tiers"></div>
-    <p>Rarity is set by hand for this edition. Skips and timeouts earn zero. The most you can score is 500.</p>
+    <p>Each point takes Pip one meter deeper. Rarity is set by hand. Skips and timeouts earn zero. A perfect dive reaches 500 m.</p>
     <button class="primary" id="gotit" type="button">Got it</button>
   </dialog>
 </body>

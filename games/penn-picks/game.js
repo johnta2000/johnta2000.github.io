@@ -49,6 +49,7 @@
     const remaining = Math.max(0, deadline - Date.now());
     const display = Math.ceil(remaining / 1000) + "s";
     if ($("timer").textContent !== display) $("timer").textContent = display;
+    $("timebar").classList.toggle("urgent", remaining <= 5000);
     $("timebar").style.transform = "scaleX(" + remaining / duration + ")";
     if (remaining === 0) finish(null, "Time’s up");
     else frame = requestAnimationFrame(tick);
@@ -60,7 +61,7 @@
     $("reveal").hidden = true;
     $("form").hidden = false;
     $("progress").textContent = "Question " + (picks.length + 1) + " of " + rounds.length;
-    $("score").textContent = score() + " pts";
+    $("score").textContent = score() + " m";
     $("prompt").textContent = round.prompt;
     $("hint").textContent = round.hint;
     $("feedback").replaceChildren();
@@ -68,7 +69,7 @@
     active = true;
     deadline = Date.now() + duration;
     window.scrollTo(0, 0);
-    input.focus({ preventScroll: true });
+    if (!matchMedia("(pointer: coarse)").matches || picks.length) input.focus({ preventScroll: true });
     tick();
   }
 
@@ -77,7 +78,13 @@
     $("home").hidden = true;
     $("game").hidden = false;
     $("results").hidden = true;
-    ask();
+    $("board").hidden = false;
+    $("game").inert = true;
+    window.scrollTo(0,0);
+    Ocean.begin(() => {
+      $("game").inert = false;
+      ask();
+    });
   }
   $("play").onclick = $("replay").onclick = start;
 
@@ -92,12 +99,14 @@
     picks.push(answer || { name: reason, points: 0, symbol: "⬜" });
     $("form").hidden = true;
     $("reveal").hidden = false;
-    $("score").textContent = score() + " pts";
+    $("score").textContent = score() + " m";
+    Ocean.descend(score());
+    $("timebar").classList.remove("urgent");
     $("timebar").style.transform = "scaleX(1)";
-    $("timer").textContent = answer ? answer.label + "  ·  +" + answer.points : reason + "  ·  +0";
+    $("timer").textContent = (answer ? answer.label + "  ·  +" + answer.points : reason + "  ·  +0") + " m";
     $("pick").textContent = answer?.name || "No points this time";
     const example = round.entries.find(entry => entry.points > (answer?.points || 0));
-    $("other").textContent = example ? (answer ? "A rarer pick" : "One answer") + " — " + example.name + " (+" + example.points + ")" : "That’s as rare as it gets.";
+    $("other").textContent = example ? (answer ? "A rarer pick" : "One answer") + " — " + example.name + " (+" + example.points + " m)" : "That’s as rare as it gets.";
     $("next").textContent = picks.length === rounds.length ? "See results" : "Next question";
     $("next").setAttribute("aria-describedby", "timer pick other");
     $("next").focus({ preventScroll: true });
@@ -139,13 +148,13 @@
     line.className = "result";
     const title = node("span");
     title.append(node("small", question.subject), pick.name);
-    line.append(title, node("b", "+" + pick.points));
+    line.append(title, node("b", "+" + pick.points + " m"));
     summary.append(line);
     const examples = node("div");
     examples.className = "examples";
     for (const { label, points } of tiers) {
       const names = question.entries.filter(entry => entry.points === points).map(entry => entry.name);
-      examples.append(node("h4", label + " · " + points), node("p", names.join(", ")));
+      examples.append(node("h4", label + " · " + points + " m"), node("p", names.join(", ")));
     }
     detail.append(summary, examples);
     return detail;
@@ -154,24 +163,25 @@
   function results() {
     $("board").hidden = true;
     $("results").hidden = false;
-    $("total").replaceChildren(String(score()), node("small", " / 500"));
+    $("total").textContent = score() + " m";
     let best = score();
     try {
       best = Math.max(score(), Number(localStorage.getItem(storageKey)) || 0);
       localStorage.setItem(storageKey, best);
     } catch { /* Play still works in private browsing. */ }
-    $("summary").textContent = picks.filter(p => p.points).length + " of 5 answered  ·  Best " + best;
+    $("summary").textContent = picks.filter(p => p.points).length + " of 5 answered  ·  Best " + best + " m";
     $("breakdown").replaceChildren(...picks.map(resultRow));
     $("notice").textContent = "";
     $("copy").hidden = true;
     $("share").textContent = "Share score";
     window.scrollTo(0,0);
+    Ocean.finish();
     $("total").focus({ preventScroll: true });
   }
 
   $("share").onclick = async () => {
     const url = "https://www.john-ta.com/games/penn-picks/";
-    const text = "Penn Picks #1 · " + score() + "/500\n" + picks.map(p => p.symbol).join("");
+    const text = "Penn Picks #1 · " + score() + " m / 500 m\n" + picks.map(p => p.symbol).join("");
     if (navigator.share) {
       try {
         await navigator.share({ text, url });
@@ -193,7 +203,7 @@
 
   for (const tier of tiers) {
     const line = node("div");
-    line.append(node("span", tier.symbol + "  " + tier.label), node("strong", tier.points + " pts"));
+    line.append(node("span", tier.symbol + "  " + tier.label), node("strong", tier.points + " m"));
     $("tiers").append(line);
   }
   let opener, pausedAt, pressedOutside;

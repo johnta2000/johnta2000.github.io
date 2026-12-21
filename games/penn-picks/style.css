@@ -7,7 +7,7 @@
   --serif: Georgia, 'Times New Roman', serif;
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: #08527d;
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -26,8 +26,20 @@ button {
 button:focus-visible, summary:focus-visible {
   outline: 3px solid #477cb7;
   outline-offset: 3px;
-  border-radius: 6px;
 }
+body { --ink: #102644; --muted: #d6f5ff; --line: #ffffff44; color: white }
+#ocean { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none }
+main { position: relative }
+#game { text-shadow: 0 1px 3px #00335538 }
+#game .wordmark i { color: #ffaaa9 }
+#game .primary { background: #fcfbf7; color: #102644 }
+#game .primary:hover { background: #e9fcff }
+#game .plain, #home .plain { color: white }
+#game button:focus-visible, summary:focus-visible, #home button:focus-visible { outline: 3px solid #f3faff }
+input, textarea { color: var(--ink) }
+dialog { --line: #dcdedc }
+body[data-scene="launch"] main { pointer-events: none; opacity: 0 }
+body[data-scene="surface"] main { color: #fff }
 h2:focus, h3:focus { outline: none }
 button:active { transform: translateY(1px) }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round }
@@ -41,17 +53,23 @@ main { width: min(500px, 100% - 40px); margin: auto }
 }
 .wordmark i { color: var(--red) }
 #home {
-  min-height: 100vh;
-  min-height: 100svh;
+  height: max(100svh, 540px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 32px 0 6vh;
+  position: relative;
+  padding-top: max(286px, 46svh + clamp(40px, 7svh, 78px));
 }
-.mascot { width: clamp(120px, 20vh, 174px); height: auto }
-h1.wordmark { margin: 13px 0 18px; font-size: clamp(48px, 14.5vw, 74px) }
-#home p { font-size: clamp(15px, 4vw, 18px); line-height: 1.52; letter-spacing: -.015em }
+h1.wordmark {
+  position: absolute;
+  top: 16%;
+  transform: translateY(-50%);
+  font-size: clamp(46px, min(15vw, 10.6svh), 82px);
+  color: var(--ink);
+}
+#home p { font-size: clamp(16px, 4vw, 19px); font-weight: 500; line-height: 1.48; letter-spacing: -.015em }
+#home .primary { margin-top: clamp(16px, 3.6svh, 36px) }
+#home .plain { font-weight: 550 }
 .primary {
   display: block;
   margin: 30px auto 0;
@@ -64,22 +82,28 @@ h1.wordmark { margin: 13px 0 18px; font-size: clamp(48px, 14.5vw, 74px) }
   font-size: 17px;
 }
 .plain { color: var(--muted); font-size: 15px; padding: 8px 15px; margin-top: 6px }
-.issue { color: var(--muted); font-size: 13px; margin-top: clamp(20px, 5vh, 55px); font-variant-numeric: tabular-nums }
+.issue { color: var(--muted); font-size: 13px; margin-top: clamp(10px, 3.5svh, 50px); font-variant-numeric: tabular-nums }
 .issue span { padding: 0 5px }
 header, .status, #tiers div, .result { display: flex; align-items: center; justify-content: space-between }
 header { padding: 18px 0; margin-inline: -8px }
 .icon, .submit { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
 #sound[aria-pressed="true"] .muted, #sound[aria-pressed="false"] .audible { display: none }
-#board { padding-top: clamp(24px, 10vh, 114px) }
+#board { padding-top: clamp(5px, 3svh, 35px) }
+#swimmer { height: clamp(98px, 22svh, 210px) }
+#finisher { height: clamp(84px, 14svh, 140px) }
+#game { animation: appear .32s ease-out both }
+#reveal:not([hidden]) { animation: appear .22s ease-out both }
+@keyframes appear { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: translateY(0) } }
+@media (prefers-reduced-motion:reduce) { #game, #reveal:not([hidden]) { animation: none } }
 .status { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
 #progress { color: var(--muted) }
-.rail { background: #e7e6e1; height: 4px; border-radius: 5px; margin: 12px 0 0; overflow: hidden }
-#timebar { height: 100%; background: var(--red); transform-origin: left }
+.rail { background: #ffffff40; height: 4px; border-radius: 5px; margin: 12px 0 0; overflow: hidden }
+#timebar { height: 100%; background: #ffcc70; transform-origin: left }
 #timer {
-  margin-top: clamp(26px, 6vh, 54px);
+  margin-top: 0;
   font-weight: 650;
   font-size: 17px;
-  color: var(--red);
+  color: #ffdf96;
   font-variant-numeric: tabular-nums;
 }
 h2 { font: bold clamp(31px, 7vw, 39px)/1.1 var(--serif); letter-spacing: -.04em; text-wrap: balance }
@@ -90,16 +114,16 @@ h2 { font: bold clamp(31px, 7vw, 39px)/1.1 var(--serif); letter-spacing: -.04em;
   align-items: center;
   height: 60px;
   background: white;
-  border: 1.5px solid #9aa2ac;
+  border: 1.5px solid #ecfaff;
   border-radius: 14px;
   padding: 6px 7px 6px 17px;
   margin: 30px auto 0;
 }
-.entry:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
+.entry:focus-within { box-shadow: 0 0 0 3px #a9f1ff66 }
 input { min-width: 0; width: 100%; background: none; border: none; padding: 8px 0; font-size: 19px; outline: none }
 input::placeholder { color: #737d89 }
 .submit { flex: none; color: white; background: var(--ink); border-radius: 9px }
-#feedback { min-height: 44px; display: grid; place-items: center; font-size: 15px; color: var(--red) }
+#feedback { min-height: 44px; display: grid; place-items: center; font-size: 15px; color: #ffe3a6 }
 #feedback button { text-decoration: underline; text-underline-offset: 3px }
 #pick { font-size: 23px; margin: 25px 0 5px; letter-spacing: -.03em; overflow-wrap: anywhere }
 #reveal, #results { padding-bottom: 35px }
@@ -115,9 +139,9 @@ summary::-webkit-details-marker { display: none }
 details[open] .result::after { transform: rotate(225deg); margin-top: 9px }
 .result > span { flex: 1; line-height: 1.34 }
 .result small { display: block; font-size: 13px; font-weight: 450; color: var(--muted); margin-bottom: 2px }
-.result b { font-size: 16px; color: var(--red); white-space: nowrap }
+.result b { font-size: 16px; color: #ffdf96; white-space: nowrap }
 .examples { margin-bottom: 20px; font-size: 15px; color: var(--muted) }
-.examples h4 { margin: 13px 0 3px; color: var(--ink); font-size: 14px }
+.examples h4 { margin: 13px 0 3px; color: #fff; font-size: 14px }
 #copy { margin-top: 10px; padding: 10px; width: 100%; height: 132px }
 #notice:not(:empty) { font-size: 14px; margin-top: 10px }
 dialog { position: relative; max-width: min(404px, 100% - 28px); max-height: 90svh; border: none; background: var(--paper); color: var(--ink); padding: 30px; border-radius: 18px; margin: auto }
@@ -130,17 +154,18 @@ dialog p { margin-top: 14px }
 dialog .primary { margin-top: 20px }
 @media (hover: hover) {
   .primary:hover, .submit:hover { background: #203e65 }
-  .plain:hover, summary:hover { color: var(--red) }
+  .plain:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px }
   .icon:hover { background: #1026440d }
 }
 @media (max-width: 560px), (max-height: 620px) {
   header { padding: 9px 0 }
-  #board { padding-top: 22px }
-  #timer { margin-top: 24px }
+  #board { padding-top: 4px }
+  #swimmer { height: clamp(94px, 18svh, 156px) }
   #prompt { margin: 8px 0 }
   .entry { margin-top: 23px }
   #hint, #other { font-size: 15px }
-  #results { padding-top: 4px }
+  #results { padding-top: 0 }
+  #finisher { height: clamp(70px, 11svh, 112px) }
   #total { font-size: 42px }
   #breakdown { margin: 18px 0 }
   #share { margin-top: 18px }
@@ -150,4 +175,24 @@ dialog .primary { margin-top: 20px }
   #board { padding-top: 12px }
   #timer { margin-top: 12px }
   .entry { margin-top: 14px }
+}
+
+#home .issue { color: #d9f8ff }
+#score { font-weight: 700 }
+#timebar.urgent { background: #ffa9ad }
+@media (max-height: 565px) {
+  #home { padding-top: 282px; }
+  #swimmer { height: 70px }
+}
+body.keyboard #swimmer { height: clamp(38px, var(--space), 104px) }
+body.keyboard #game header { padding: 0 }
+body.keyboard #board { padding: 0 }
+body.keyboard #prompt { font-size: 26px; margin: 6px 0 }
+body.keyboard .rail { margin-top: 5px }
+body.keyboard .entry { margin-top: 12px; height: 54px }
+body.keyboard #feedback:empty { min-height: 0 }
+body.keyboard #skip { margin-top: 2px }
+body.keyboard #hint { font-size: 14px }
+@media (max-height: 370px) {
+  body.keyboard #swimmer { display: none }
 }
