@@ -53,7 +53,7 @@ main { width: min(500px, 100% - 40px); margin: auto }
 }
 .wordmark i { color: var(--red) }
 #home {
-  height: max(100svh, 540px);
+  height: max(100svh, 558px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -68,8 +68,25 @@ h1.wordmark {
   color: var(--ink);
 }
 #home p { font-size: clamp(16px, 4vw, 19px); font-weight: 500; line-height: 1.48; letter-spacing: -.015em }
-#home .primary { margin-top: clamp(16px, 3.6svh, 36px) }
-#home .plain { font-weight: 550 }
+#join { margin-top: clamp(12px, 2.4svh, 24px); width: min(100%, 350px) }
+#join label { display: block; text-align: left; font-size: 14px; font-weight: 650; margin: 0 0 6px 3px }
+.join-line { display: flex; gap: 5px; border-radius: 28px; background: #fcfbf7; padding: 4px }
+.join-line:focus-within { box-shadow: 0 0 0 3px #74e1ee }
+#nickname { width: 100%; min-width: 0; padding: 0 0 0 14px; font-weight: 600; font-size: 17px; background: transparent; outline: none; border: 0 }
+#nickname::placeholder { color: #748191; font-weight: 400 }
+#home #play { margin: 0; flex: none; min-height: 46px; min-width: 106px; padding: 8px 17px; font-size: 16px }
+#join-note { margin-top: 8px; min-height: 21px; font-size: 14px; color: #e4fbff; text-wrap: balance }
+#join-note.error { color: #ffebaf; font-weight: 650 }
+.actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap }
+.actions .plain { font-weight: 550; margin-top: 0; padding-inline: 13px }
+#invite-link { width: min(100%, 340px); padding: 6px; font-size: 16px }
+#home > * { flex-shrink: 0 }
+#home .issue { margin-top: clamp(0px, 100svh - 650px, 22px) }
+@media (max-width: 365px) {
+  #home #play { min-width: 82px; padding-inline: 12px; font-size: 15px }
+  #nickname { font-size: 16px; padding-left: 9px }
+  #home #intro { font-size: 15px }
+}
 .primary {
   display: block;
   margin: 30px auto 0;
@@ -185,6 +202,10 @@ body[data-scene="play"] .icon:hover { background: #163451 }
 #landed { position: absolute; inset: 0; background: radial-gradient(ellipse at center,#040e2266,transparent 70%) }
 #award { position: absolute; top: 46%; left: 50%; translate: -50% -50%; width: min(540px, 100% - 46px) }
 #emblem { height: clamp(56px, 10cqh, 94px) }
+#stop:not(:empty) { font-size: clamp(14px, 2.4cqh, 19px); letter-spacing: .1em; margin: 4px 0 7px; text-transform: uppercase }
+#tiers { font-size: 14px }
+#tiers div { gap: 8px }
+#tiers strong { flex: none }
 #rank {
   font: 800 clamp(27px, 6.8vw, 40px)/1.12 var(--mono); letter-spacing: .07em;
   text-transform: uppercase; color: var(--prize); text-shadow: 0 0 23px color-mix(in srgb,var(--prize) 40%,transparent);
@@ -254,7 +275,28 @@ body[data-scene="play"] .icon:hover { background: #163451 }
 #results { padding-top: clamp(8px, 3vh, 36px) }
 #total { font-size: 48px; margin: 8px 0 4px }
 #total small { font-size: 26px; color: var(--muted); font-weight: normal }
-#breakdown { margin: 26px 0; border-top: 1px solid var(--line) }
+#share { margin-top: 18px; min-height: 46px }
+#views { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--line) }
+#views button { flex: 1; font-size: clamp(13px, 3.6vw, 16px); padding: 8px 0; border-bottom: 3px solid transparent; color: var(--muted) }
+#views button[aria-pressed="true"] { color: #fff; border-bottom-color: #ffce70 }
+#standings, #compare, #breakdown { margin: 0 0 12px }
+#standings ol { list-style: none; margin: 0; padding: 0 }
+#standings li { display: grid; grid-template-columns: 26px minmax(0,1fr) auto; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); padding: 12px 4px; font-weight: 650; font-variant-numeric: tabular-nums }
+#standings li span:first-child { color: var(--muted); font-size: 14px }
+#standings li.me, #compare b { color: #ffdf96 }
+#standings li small { font-weight: 500; font-size: 13px; color: var(--muted); margin-left: 7px }
+#standings li span:nth-child(2), #compare li { overflow-wrap: anywhere }
+#board-note, #compare p, #standings p { font-size: 14px; color: var(--muted); margin: 12px 0; text-wrap: balance }
+#compare h3 { margin: 16px 0 6px; font-size: 16px }
+#compare ul { padding: 0 0 14px; margin: 0; border-bottom: 1px solid var(--line); list-style: none }
+#compare li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1.45fr) auto; gap: 10px; font-size: 15px; padding: 4px 0 }
+#compare li small { font-size: 14px; color: var(--muted) }
+#compare h3 + p { color: #ffdf96; margin: 4px 0 6px }
+@media(max-width: 365px) {
+  #standings li { font-size: 15px }
+  #standings li small { display: block; margin: 0; text-align: right }
+  #views button:nth-child(2) { flex: 1.25 }
+}
 details { border-bottom: 1px solid var(--line) }
 summary { cursor: pointer; list-style: none; padding: 11px 0; font-size: 17px; font-weight: 600 }
 summary::-webkit-details-marker { display: none }
@@ -292,7 +334,6 @@ dialog .primary { margin-top: 20px }
   #results { padding-top: 0 }
   #finisher { height: clamp(70px, 11svh, 112px) }
   #total { font-size: 42px }
-  #breakdown { margin: 18px 0 }
   #share { margin-top: 18px }
 }
 #home .issue { color: #d9f8ff }

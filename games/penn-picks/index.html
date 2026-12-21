@@ -9,20 +9,32 @@
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
   <meta property="og:description" content="Five questions. 25 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css?v=6">
-  <script defer src="./answers.js?v=6"></script>
-  <script defer src="./ocean.js?v=6"></script>
-  <script defer src="./game.js?v=6"></script>
+  <link rel="stylesheet" href="./style.css?v=8">
+  <script defer src="./answers.js?v=8"></script>
+  <script defer src="./ocean.js?v=8"></script>
+  <script defer src="./crew.js?v=8"></script>
+  <script defer src="./game.js?v=8"></script>
 </head>
 <body data-scene="surface">
   <canvas id="ocean" aria-hidden="true"></canvas>
   <main>
     <section id="home" class="center">
       <h1 class="wordmark">Penn <i>Picks</i></h1>
-      <p>5 Penn questions. 25 seconds each.<br>Rarer answers take you deeper.</p>
-      <button type="button" class="primary" id="play">Dive in</button>
-      <button type="button" class="plain help">How to play</button>
-      <div class="issue">December 20, 2026 <span>·</span> No. 1</div>
+      <p id="intro">5 Penn questions · 25 seconds each</p>
+      <form id="join" novalidate>
+        <label for="nickname">Nickname</label>
+        <div class="join-line">
+          <input id="nickname" maxlength="16" placeholder="Your nickname" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-describedby="join-note" required>
+          <button type="submit" class="primary" id="play">Dive in</button>
+        </div>
+        <div id="join-note" role="status"></div>
+      </form>
+      <div class="actions">
+        <button type="button" class="plain" id="invite">Invite friends</button>
+        <button type="button" class="plain help">How to play</button>
+      </div>
+      <input readonly hidden id="invite-link" aria-label="Copy invite link">
+      <div class="issue">Schuylkill River <span>·</span> No. 1</div>
       <noscript>Enable JavaScript to play.</noscript>
     </section>
 
@@ -73,12 +85,13 @@
           <div id="landed" class="center" hidden>
             <div id="award">
               <div id="emblem" aria-hidden="true"></div>
+              <div id="stop"></div>
               <h2 id="rank"></h2>
               <h3 id="pick"></h3>
               <div id="gain"></div>
               <p id="other"></p>
             </div>
-            <button type="button" id="next" aria-describedby="rank pick gain other">Descend ↓</button>
+            <button type="button" id="next" aria-describedby="stop rank pick gain other">Descend ↓</button>
           </div>
         </div>
       </div>
@@ -88,12 +101,23 @@
           <h2 id="total" tabindex="-1"></h2>
           <p id="summary"></p>
         </div>
-        <div id="breakdown"></div>
         <div class="center">
           <button id="share" class="primary" type="button">Share score</button>
           <div id="notice" role="status"></div>
           <textarea id="copy" aria-label="Score to copy" readonly hidden></textarea>
+        </div>
+        <nav id="views" aria-label="Dive results">
+          <button type="button" aria-controls="standings" aria-pressed="true">Standings</button>
+          <button type="button" aria-controls="compare" aria-pressed="false">Compare picks</button>
+          <button type="button" aria-controls="breakdown" aria-pressed="false">My dive</button>
+        </nav>
+        <section id="standings" aria-label="First dives"></section>
+        <section id="compare" aria-label="Everyone’s picks" hidden></section>
+        <section id="breakdown" aria-label="My answers" hidden></section>
+        <p class="center" id="board-note" role="status"></p>
+        <div class="center actions">
           <button id="replay" class="plain" type="button">Play again</button>
+          <button id="back-home" class="plain" type="button">Home</button>
         </div>
       </div>
     </section>
@@ -104,10 +128,11 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
     </button>
     <h2 id="rules-title">How to play</h2>
-    <p>You get 25 seconds per question. Rarer Penn answers take Pip deeper.</p>
+    <p>Rarer answers take Pip deeper into the Schuylkill. You have 25 seconds per question.</p>
     <p>Your first match counts. If your answer isn’t on the list, try again.</p>
     <div id="tiers"></div>
-    <p>We rank answers by hand. Each point takes you 10 m deeper. Skips and timeouts score zero. A perfect dive is 500 points, or 5,000 m.</p>
+    <p>Each point adds 10 m. Skips and timeouts add zero. We rank answers by hand.</p>
+    <p id="crew-rules">Share a link to play together. Only your first completed dive counts. Friends see your picks after they finish.</p>
     <button class="primary" id="gotit" type="button">Got it</button>
   </dialog>
 </body>

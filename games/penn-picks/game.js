@@ -15,6 +15,71 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const meters = points => (points * metersPerPoint).toLocaleString("en-US") + " m";
   let sound = false, audio;
+  const crew = PennCrew.open();
+  const nick = $("nickname");
+  let player = "", practice = false;
+  nick.value = crew.name;
+  function joinNote(message, error = false) {
+    $("join-note").textContent = message;
+    $("join-note").classList.toggle("error", error);
+  }
+  function welcome() {
+    $("play").textContent = crew.mine() ? "View scores" : crew.previous() ? "Use my dive" : "Dive in";
+    if (crew.malformed) joinNote("Incomplete invite. Ask for the full link.",true);
+    else if (crew.mine()) joinNote("First dive saved. Replays are for practice.");
+    else if (crew.previous()) joinNote("Add your first dive to this group to compare.");
+    else if (crew.invited) joinNote("You’re invited! Finish to compare picks.");
+    else joinNote("This is how friends will see you.");
+  }
+  welcome();
+  nick.oninput = () => {
+    $("invite-link").hidden = true;
+    nick.removeAttribute("aria-invalid");
+    welcome();
+  };
+  $("invite").onclick = async () => {
+    const url = crew.url(false);
+    try {
+      await navigator.clipboard.writeText(url);
+      joinNote("Invite link copied. Send it to your group.");
+    } catch {
+      joinNote("Copy this link for your group.");
+      $("invite-link").hidden = false;
+      $("invite-link").value = url;
+      $("invite-link").select();
+    }
+  };
+  $("join").onsubmit = event => {
+    event.preventDefault();
+    if ($("home").hidden) return;
+    player = PennCrew.nickname(nick.value);
+    const error = crew.join(player);
+    if (error) {
+      nick.setAttribute("aria-invalid","true");
+      joinNote(error,true);
+      nick.focus();
+      nick.select();
+      return;
+    }
+    nick.value = player;
+    nick.blur();
+    if (crew.mine()) {
+      picks = PennCrew.decode(crew.mine().picks);
+      $("home").hidden = true;
+      $("game").hidden = false;
+      results();
+    } else start();
+  };
+  // Navigating to a different friend's result link can change just the hash.
+  window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#crew=") && ($("board").hidden || !$("home").hidden)) location.reload();
+  });
+  window.addEventListener("storage", event => {
+    if (!event.key?.endsWith(crew.room+".board")) return;
+    crew.refresh();
+    if (!$("results").hidden) drawCrew();
+    else if (!$("home").hidden) welcome();
+  });
 
   function chime(up, tier = -1, final = true) {
     if (!sound || !window.AudioContext) return;
@@ -127,7 +192,11 @@
       ask();
     });
   }
-  $("play").onclick = $("replay").onclick = start;
+  $("replay").onclick = () => {
+    practice = true;
+    start();
+  };
+  $("back-home").onclick = () => location.reload();
 
   // The depth counter follows the dive. Award points only when it lands.
   function reveal(answer, reason) {
@@ -150,6 +219,7 @@
       fast.hidden = true;
       $("landed").hidden = false;
       $("landed").style.setProperty("--prize", tier?.color || "#cce6ff");
+      $("stop").textContent = tier?.stop || "";
       $("rank").textContent = tier?.label || reason;
       $("gain").replaceChildren(node("strong","+" + points + " pts"), " · " + meters(points) + " deeper");
       steps[picks.length-1].className = "done";
@@ -176,6 +246,7 @@
     active = false;
     cancelAnimationFrame(frame);
     picks.push(answer || { name: reason, points: 0, symbol: "⬜" });
+    if (picks.length === rounds.length && !practice) crew.record(player,picks);
     input.blur();
     window.scrollTo(0, 0);
     $("board").classList.remove("urgent");
@@ -229,12 +300,58 @@
     summary.append(line);
     const examples = node("div");
     examples.className = "examples";
-    for (const { label, points } of tiers) {
+    for (const { label, points, stop } of tiers) {
       const names = question.entries.filter(entry => entry.points === points).map(entry => entry.name);
-      examples.append(node("h4", label + " · " + points + " pts"), node("p", names.join(", ")));
+      examples.append(node("h4", stop + " · " + label + " · " + points + " pts"), node("p", names.join(", ")));
     }
     detail.append(summary, examples);
     return detail;
+  }
+
+  function showView(id) {
+    for (const button of $("views").children) {
+      const target = button.getAttribute("aria-controls");
+      button.setAttribute("aria-pressed", String(target === id));
+      $(target).hidden = target !== id;
+    }
+  }
+  for (const button of $("views").children) {
+    button.onclick = () => showView(button.getAttribute("aria-controls"));
+  }
+
+  function drawCrew() {
+    const players = crew.players;
+    const list = node("ol");
+    for (const p of players) {
+      const line = node("li");
+      if (p.me) line.className = "me";
+      const result = node("span", meters(p.score));
+      result.append(node("small", p.score + " pts"));
+      line.append(node("span", p.rank + "."), node("span", p.name + (p.me ? " (you)" : "")), result);
+      list.append(line);
+    }
+    $("standings").replaceChildren(list);
+    $("compare").replaceChildren();
+    if (players.length === 1) {
+      $("compare").append(node("p","No other dives here yet. Open a friend’s result link to compare your picks."));
+    } else {
+      rounds.forEach((round,i) => {
+        const group = node("ul");
+        $("compare").append(node("h3", round.subject));
+        const match = PennCrew.overlap(players,i);
+        if (match) $("compare").append(node("p",match));
+        for (const p of players) {
+          const answer = p.picks[i];
+          const item = node("li");
+          item.append(node(p.me ? "b" : "span",p.me ? "You" : p.name),node("span",answer.name),node("small",answer.points + " pts"));
+          group.append(item);
+        }
+        $("compare").append(group);
+      });
+    }
+    $("board-note").textContent = !crew.persistent ? "Browser storage is unavailable. Save your score link before leaving." :
+      practice ? "Practice only. Standings and shared scores use your first dive." :
+      "Score links include the group’s names and picks. Open friends’ links to add their dives.";
   }
 
   function results() {
@@ -247,19 +364,22 @@
       best = Math.max(score(), Number(localStorage.getItem(storageKey)) || 0);
       localStorage.setItem(storageKey, best);
     } catch { /* Play still works in private browsing. */ }
-    $("summary").textContent = meters(score()) + " deep  ·  Best " + best + " pts";
+    $("summary").textContent = (practice ? "Practice" : player) + " · " + meters(score()) + " deep  ·  Best " + best + " pts";
     $("breakdown").replaceChildren(...picks.map(resultRow));
     $("notice").textContent = "";
     $("copy").hidden = true;
-    $("share").textContent = "Share score";
+    $("share").textContent = practice ? "Share first dive" : "Share score";
+    drawCrew();
+    showView(practice ? "breakdown" : "standings");
     window.scrollTo(0,0);
     Ocean.finish();
     $("total").focus({ preventScroll: true });
   }
 
   $("share").onclick = async () => {
-    const url = "https://www.john-ta.com/games/penn-picks/";
-    const text = "Penn Picks #1 · " + score() + "/500 pts · " + meters(score()) + " deep\n" + picks.map(p => p.symbol).join("");
+    const url = crew.url(true);
+    const first = crew.players.find(p => p.me);
+    const text = first.name + " · Penn Picks #1 · " + first.score + "/500 pts · " + meters(first.score) + " deep\n" + first.picks.map(p => p.symbol).join("");
     if (navigator.share) {
       try {
         await navigator.share({ text, url });
@@ -281,7 +401,7 @@
 
   for (const tier of tiers) {
     const line = node("div");
-    line.append(node("span", tier.symbol + "  " + tier.label), node("strong", tier.points + " pts"));
+    line.append(node("span", tier.stop + " · " + tier.label), node("strong", tier.points + " pts"));
     $("tiers").append(line);
   }
   let opener, pausedAt, pressedOutside;

@@ -172,34 +172,50 @@ const Ocean = (() => {
     ctx.restore();
   }
 
-  function jelly(x,y,s,t,color) {
-    local(x,y,s);
-    for (let j=-1;j<=1;j++) {
-      const bend=6*sin(t*2+j);
-      ctx.beginPath();ctx.moveTo(j*11,0);ctx.bezierCurveTo(j*11+bend,16,j*11-bend*1.7,23,10*j+bend,36);
-      paint(null,color,2);
+  function riverbank(y,t) {
+    const s=Math.min(1.22,w/810);
+    // A line of boathouses with steep gables and lit boat bays.
+    local(0,y+3,s);
+    for (let i=0;i<5;i++) {
+      local(24+i*52,0,1);
+      const height=[43,52,36,59,41][i];
+      ctx.fillStyle=i%2?"#994950":"#d88261";
+      ctx.fillRect(-25,-height,50,height);
+      local(0,-height,1);
+      shape("M-29 1L-7-19H8L29 1Z","#243c60",null);
+      shape("M-17 0L0-18L17 0Z","#fff2cb",null);
+      oval(0,-6,3,3,ink);
+      ctx.restore();
+      for (const x of [-16,0,16]) {
+        ctx.fillStyle="#fff1ba";ctx.fillRect(x-4,5-height,8,10);
+        ctx.fillStyle=ink;ctx.fillRect(x-6,-17,12,17);
+      }
+      ctx.restore();
     }
-    ctx.scale(1+.08*sin(t*2),1-.12*sin(t*2));
-    shape("M-21 0C-21-34 21-34 21 0Q15 8 10 1Q5 8 0 1Q-5 8-10 1Q-15 8-21 0",color,"#ffffff",1.6);
-    oval(-6,-12,4,2,"#ffffffbe");
     ctx.restore();
-  }
-
-  function boat(y,t,alpha) {
-    local(w*.29,y-3+3*sin(t*1.6),Math.min(w/850,.95),.04*sin(t*1.5));
-    ctx.globalAlpha=alpha;
-    shape("M-48-14H51L35 3H-35ZM-26-15V-33H16V-15ZM-33-38H23V-32H-33Z",ink,null);
-    shape("M-19-28H-10V-18H-19ZM-3-28H6V-18H-3Z","#98ddeb",null);
-    shape("M-1-38V-79",null,ink,4);
-    local(-3,-78,1,.07*sin(t*3));
-    shape("M0 0L-43 10L0 21Z","#e43150",null);
-    ctx.fillStyle="#fff";ctx.font="bold 15px Georgia";ctx.fillText("P",-18,16);
-    ctx.restore();
+    // A red and blue four rows beneath the skyline.
+    local(w*(.76+.09*sin(t*.27)),y-3+2*sin(t*1.6),Math.min(1,w/520));
+    shape("M-99-5Q0-1 99-5L72 4H-73Z",ink,null);
+    shape("M-89-4H89",null,"#d6254a",3);
+    for(let i=0;i<4;i++){
+      local(i*34-51,-6,1);
+      const stroke=sin(t*3.1);
+      local(0,0,1,stroke*.47);
+      shape("M-7 0V-13Q0-18 7-13V0Z",i%2?ink:red,null);
+      oval(0,-20,5,5,ink);
+      shape("M-6-23H8",null,"#fff",3);
+      ctx.restore();
+      shape("M0-8L32 7",null,ink,2);
+      local(0,-8,1,.24+stroke*.42);
+      shape("M-9 0H37",null,"#e1eaf0",2);
+      shape("M31-3H44V3H31Z",red,null);
+      ctx.restore();ctx.restore();
+    }
     ctx.restore();
   }
 
   const regions = [
-    [0,[22,72,110]], [120,[22,79,123]], [350,[13,42,78]], [500,[6,20,40]],
+    [0,[18,86,103]], [120,[20,77,102]], [350,[13,42,78]], [500,[6,20,40]],
     [850,[7,18,34]], [1200,[16,23,56]], [1800,[14,42,68]], [2600,[9,19,44]],
     [3400,[27,19,60]], [4300,[8,20,43]], [5200,[6,12,32]],
   ];
@@ -226,6 +242,44 @@ const Ocean = (() => {
       ctx.restore();
     }
     ctx.restore();
+  }
+
+  // Fixed depths let friends spot the same lost items on different dives.
+  const lostItems = [
+    [152, "card", .18], [380, "left", .79], [735, "scooter", .14],
+    [1740, "right", .82],
+  ];
+  function lostAndFound(y,t) {
+    for (const [z,item,side] of lostItems) {
+      const cy=y+z*pixels+6*sin(t+z);
+      if (cy < -60 || cy > h+60) continue;
+      const x=w*side+5*sin(.8*t+z);
+      local(x,cy,Math.min(1.1,w/590),.24*sin(t*.85+z)+(side<.5?-.3:.36));
+      ctx.globalAlpha=.76*ease(cy/100)*ease((h-cy)/100);
+      if (item==="card") {
+        shape("M-31-21H31Q35-21 35-17V17Q35 21 31 21H-31Q-35 21-35 17V-17Q-35-21-31-21Z","#fffbed",ink,2);
+        ctx.fillStyle=ink;ctx.fillRect(-34,-18,68,11);
+        ctx.fillStyle=red;ctx.fillRect(-34,-7,68,3);
+        ctx.fillStyle="#fff";ctx.font="bold 10px sans-serif";ctx.fillText("PennCard",-30,-9);
+        local(-22,8,.119);
+        pip(0,0,1,0,t,0,0,0);
+        ctx.restore();
+        ctx.fillStyle=ink;ctx.font="bold 11px "+mono;ctx.fillText("PIP",-7,8);
+        for (let j=0;j<17;j++) ctx.fillRect(-7+2*j,11,1+j%2,5);
+      } else if (item==="scooter") {
+        for(const dx of [-30,30]) oval(dx,25,8,8,ink,"#adc8db",3);
+        shape("M-30 24L-19 28H16L28 16",null,"#70d7bb",6);
+        shape("M30 24L20-32M10-32H30",null,"#deefff",5);
+        shape("M21-25L24-10",null,red,6);
+      } else {
+        if (item==="right") ctx.scale(-1,1);
+        shape("M-12-5C-27-19 12-32 12-10V19Q7 26 2 19V-1Z","#fafaff","#bfdeee",2);
+        oval(-10,-11,5,7,ink);
+        oval(7,-12,2,3,ink);
+        ctx.fillStyle=ink;ctx.font="bold 8px "+mono;ctx.fillText(item==="left"?"L":"R",4,16);
+      }
+      ctx.restore();
+    }
   }
 
   function underwater(y,t,travel,submerged) {
@@ -259,7 +313,7 @@ const Ocean = (() => {
         }
       }
     }
-    // Schools move a little slower than the ruler. Deep water gets bioluminescent.
+    // Schools move a little slower than the ruler. Lost campus souvenirs drift below them.
     for (let i=0;i<7;i++) {
       const side=i%2?1:-1;
       const x=((w*(.131+i*.371)+t*(12+i)*side)%(w+300)+w+300)%(w+300)-110;
@@ -269,13 +323,7 @@ const Ocean = (() => {
       for(let j=0;j<5;j++) fish(x-side*j*34,cy+sin(j*4+i+t*1.25)*9+j%2*17,
         (.52+i*.088)*(1-.09*j),side,t+i+j,depth>1250 && i%3===1?"#59ccc9":"#010d1f");
     }
-    if(depth>380) {
-      for(let i=0;i<4;i++) {
-        const cy=h+70-((travel*.72+i*(h+160)*.29+t*8)%(h+160));
-        ctx.globalAlpha=clamp((depth-380)/240)*(w<640 ? .18:.38);
-        jelly(w*[.08,.9,.18,.84][i]+sin(t*.7+i)*12,cy,.56+.17*i,t+i,"#b091ff");
-      }
-    }
+    if (phase==="play") lostAndFound(y,t);
     for (let i=0;i<Math.min(200, w*.22);i++) {
       const x=(i*.618034%1)*w+9*sin(t*.61+i*2);
       const py=h+12-((i*89.31+t*(8+i%8)+travel*(.42+.16*(i%5)))%(h+24));
@@ -348,7 +396,7 @@ const Ocean = (() => {
       ctx.beginPath();ctx.moveTo(edge,y);ctx.lineTo(w-edge,y);
       paint(null,reached || contact ? color : "#bed6ef",reached || contact ? 2+flash : 1);
       ctx.fillStyle=reached || contact ? color : "#c1daf2";
-      const label=tier.label.toUpperCase()+" · "+tier.points;
+      const label=tier.stop.toUpperCase()+" · "+tier.points;
       // On phones the answer spans the center. Put the name above its path.
       if (w<700) {
         ctx.textAlign="left";
@@ -418,41 +466,46 @@ const Ocean = (() => {
     ctx.restore();
   }
 
-  function acorn(x,y,s,t) {
-    local(x,y,s,.33+.1*sin(t*4));
-    shape("M-17-5Q-19 14 0 24Q19 14 17-5Z","#ffce59","#ad6319",2);
-    shape("M-10 1Q-8 10-4 12",null,"#fff4a6",3);
-    shape("M0-16Q-1-24 5-24",null,"#f8c358",4);
-    shape("M-20-4Q-20-20 0-20Q20-20 20-4Q0 2-20-4Z","#a45b28","#ffd86c",2);
-    shape("M-12-10L-7-7L-2-11L4-7L11-11",null,"#f4ac53",2);
+  function keepsake(points,x,y,size,t) {
+    local(x,y,size,.17*sin(t*2));
+    ctx.shadowBlur=0;
+    if(points===10) {
+      shape("M0 19L-20 7L-13 4L-22-10L-8-7L0-24L8-7L22-10L13 4L20 7Z","#ef5940","#ffba6e",2);
+      shape("M0 24V-12M0 9L11-2M0 9L-11-2",null,"#ffdaa0",2);
+    } else if(points===30) {
+      shape("M-17-5C-37-26 37-26 17-5V16Q17 20 13 20H-13Q-17 20-17 16Z","#ffce84","#ba602c",5);
+      shape("M-9-2L2-8L9 1L-2 7Z","#fff6a2",null);
+      oval(-8,12,2,2,"#c67935");oval(11,9,2,2,"#c67935");
+    } else if(points===60) {
+      shape("M-5-22C-32-19-32 19-5 22L-1 5Z","#f5fcff","#bcdce9",2);
+      shape("M3-22C34-19 34 19 3 22L7 5Z","#d7f2ff","#a2c8db",2);
+      for (const dx of [-11,14]) for (const dy of [-6,6]) oval(dx,dy,3,3,ink);
+    } else if(points===85) {
+      shape("M-23 19L16-18Q25-26 26-16",null,"#d68842",4);
+      oval(0,7,26,7,"#ffdf99","#fff0c2",2);
+      shape("M-17 6L-15-12Q0-17 15-12L17 6Q0 11-17 6Z","#ffe4a7",null);
+      shape("M-17-2Q0 3 17-2V5Q0 10-17 5Z",red,null);
+      oval(0,-12,15,4,"#fff0be");
+    } else {
+      shape("M0-27L19-12L0 12L-19-12Z",red,"#ffe49b",2);
+      shape("M0-26V-12H18ZM-18-12H0V11Z","#224888",null);
+      shape("M0 12Q7 20-5 18",null,cream,2);
+      oval(-7,18,4,4,null,"#ffdc65",3);
+      shape("M-3 18H12V22M6 18V21",null,"#ffdc65",3);
+    }
     ctx.restore();
   }
 
-  function creatures(t,run,x,y,awarded) {
-    const color=run.tier.color;
-    const count=awarded?1:6;
+  function souvenirs(t,run,x,y,awarded) {
+    const s=awarded?Math.min(1.26,reward.height/65):.37;
+    const count=awarded?1:run.points===10?2:6;
     ctx.save();
-    ctx.shadowColor=color;ctx.shadowBlur=awarded?16:6;
-    const s=awarded?Math.min(1.25,reward.height/68):1;
-    for (let i=0;i<count;i++) {
-      const a=TAU*i/count+.25*sin(t*3);
-      const bx=awarded?x:x+cos(a)*(card.width*.5+22);
+    for(let i=0;i<count;i++){
+      const a=TAU*i/count+.23*sin(t*3);
+      const bx=awarded?x:x+cos(a)*(card.width*.5+20);
       const by=awarded?y+sin(t*3)*3:y+sin(a)*(card.height*.5+17)+4*sin(t*4+i);
-      if(run.points===10) {
-        if(awarded) {
-          puff(bx-5,by,14*s);puff(bx+13,by-12*s,6*s);puff(bx+9,by+13*s,4*s);
-        }
-      } else if(run.points===85) jelly(bx,by-s*4,awarded?s*.86:.31,t+i,color);
-      else if(run.points===100) {
-        if(awarded || i%2) acorn(bx,by,awarded?s:.41,t);
-        else sparkle(bx,by,7+3*sin(t*5+i),color);
-      } else {
-        fish(bx,by,awarded?1.36*s:.52,cos(a)>0?1:-1,t,color);
-        if(awarded && run.points===60) {
-          fish(bx-29*s,by-9*s,.78*s,1,t,color);
-          fish(bx-29*s,by+9*s,.78*s,1,t,color);
-        }
-      }
+      if (!awarded && i%2 && run.points>=85) sparkle(bx,by,7+3*sin(t*5+i),run.tier.color);
+      else keepsake(run.points,bx,by,s,t+i);
     }
     ctx.restore();
   }
@@ -476,7 +529,7 @@ const Ocean = (() => {
       const size=.74+.26*ease(elapsed/.22)+.09*spring;
       cargo.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-50%) rotate("+angle+"rad) scale("+size+")";
       cargo.style.opacity=1-ease((landed-.08)/.16);
-      if(points>=30) creatures(t,run,x,y,false);
+      souvenirs(t,run,x,y,false);
     }
     if(landed<1.25) plume(run,x,y,t);
     if (run.done) return;
@@ -494,7 +547,7 @@ const Ocean = (() => {
       }
       ctx.restore();
     }
-    creatures(t,run,w/2,ry,true);
+    souvenirs(t,run,w/2,ry,true);
   }
 
   function swimmerAt(x,y,size,angle,t,stroke=0,waveArm=0) {
@@ -623,7 +676,7 @@ const Ocean = (() => {
     if (y>-22) {
       sky(y,t);
       if (dive<1) wave(y-8,t,5,3,"#60d5d6");
-      if (dive>0) boat(y,t,dive);
+      riverbank(y,t);
     }
     underwater(y,t,Math.max(0,horizon-y),dive);
     if (dive<1 && y>-22) surface(t,age,y);

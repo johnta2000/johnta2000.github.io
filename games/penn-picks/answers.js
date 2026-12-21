@@ -2,11 +2,11 @@
 // The first name in each entry appears on the score sheet. "|" adds aliases.
 const PennPicks = (() => {
   const tiers = [
-    { label: "Campus classic", points: 10, symbol: "🟥", color: "#cce6ff" },
-    { label: "Familiar", points: 30, symbol: "🟧", color: "#ffae74" },
-    { label: "Uncommon", points: 60, symbol: "🟨", color: "#54e2ff" },
-    { label: "Deep cut", points: 85, symbol: "🟦", color: "#c4a0ff" },
-    { label: "Penn legend", points: 100, symbol: "💎", color: "#ffdd71" },
+    { stop: "Locust Walk", label: "Campus classic", points: 10, symbol: "🟥", color: "#cce6ff" },
+    { stop: "Toast Toss", label: "Familiar", points: 30, symbol: "🟧", color: "#ffae74" },
+    { stop: "Split Button", label: "Uncommon", points: 60, symbol: "🟨", color: "#54e2ff" },
+    { stop: "Hey Day", label: "Deep cut", points: 85, symbol: "🟦", color: "#c4a0ff" },
+    { stop: "Ben’s Kite", label: "Penn legend", points: 100, symbol: "💎", color: "#ffdd71" },
   ];
 
   const set = [
