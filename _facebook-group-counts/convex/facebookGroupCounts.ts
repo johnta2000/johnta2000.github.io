@@ -32,9 +32,10 @@ export const history = query({
 export const save = internalMutation({
   args: { date: v.string(), groups: v.array(group) },
   handler: async (ctx, snapshot) => {
+    const expectedCount = snapshot.date < "2026-12-20" ? 9 : 12;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) ||
-        snapshot.groups.length !== 9 ||
-        new Set(snapshot.groups.map((entry) => entry.url)).size !== 9 ||
+        snapshot.groups.length !== expectedCount ||
+        new Set(snapshot.groups.map((entry) => entry.url)).size !== expectedCount ||
         snapshot.groups.some((entry) => !/^https:\/\/www\.facebook\.com\/groups\/[a-z0-9]+\/$/.test(entry.url) ||
           (entry.member_count !== null && (!Number.isSafeInteger(entry.member_count) || entry.member_count < 0)))) {
       throw new ConvexError("Invalid Facebook group snapshot.");

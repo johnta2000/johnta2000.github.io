@@ -135,7 +135,7 @@ function renderTracker(snapshots, directory, signal) {
     const history = snapshots.map((snapshot) => {
       const entry = snapshot.groups.find((candidate) => candidate.url === group.url);
       return { time: asTime(snapshot.date), group: entry, reading: plottedCount(entry) };
-    });
+    }).filter(item => item.group);
     get("overview").hidden = true;
     get("detail").hidden = false;
     get("back").hidden = false;

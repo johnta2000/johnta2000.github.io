@@ -18,7 +18,7 @@ const groups = [
   { name: "A very long name for a group with missing data", url: "https://www.facebook.com/groups/synthetic456/", member_count: null, status: "sign_in_redirect" },
   { name: "Rounded <b>label</b>", url: "https://www.facebook.com/groups/synthetic789/", member_count: null, displayed_count: "2.4K members" },
 ];
-const history = ["2026-01-01", "2026-01-02"].map(date => ({ date, groups }));
+const history = ["2026-01-01", "2026-01-02"].map((date, i) => ({ date, groups: i ? groups : groups.slice(0, 2) }));
 
 async function open(t, { width = 1200, signedIn = true, denied = false, pending, query = "" } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 840 } });
@@ -90,6 +90,12 @@ for (const width of [375, 1280]) {
     assert.equal(await page.locator(".count").last().textContent(), "2.4k");
     assert.equal(await page.locator(".open-group").first().getAttribute("href"), groups[0].url);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.locator(".history-link").last().click();
+    await page.locator("#detail").waitFor();
+    assert.equal(await page.locator("#history tr").count(), 1);
+    assert.equal(await page.locator("#trend-note").textContent(), "1 count so far");
+    await page.goBack();
+    await page.locator("#overview").waitFor();
     await page.locator(".history-link").first().click();
     await page.locator("#detail").waitFor();
     const target = page.url();
