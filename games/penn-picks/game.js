@@ -61,7 +61,6 @@
     $("reveal").hidden = true;
     $("form").hidden = false;
     $("progress").textContent = "Question " + (picks.length + 1) + " of " + rounds.length;
-    $("score").textContent = score() + " m";
     $("prompt").textContent = round.prompt;
     $("hint").textContent = round.hint;
     $("feedback").replaceChildren();
@@ -75,6 +74,7 @@
 
   function start() {
     picks = [];
+    $("score").textContent = "0 m";
     $("home").hidden = true;
     $("game").hidden = false;
     $("results").hidden = true;
@@ -99,7 +99,6 @@
     picks.push(answer || { name: reason, points: 0, symbol: "⬜" });
     $("form").hidden = true;
     $("reveal").hidden = false;
-    $("score").textContent = score() + " m";
     Ocean.descend(score());
     $("timebar").classList.remove("urgent");
     $("timebar").style.transform = "scaleX(1)";

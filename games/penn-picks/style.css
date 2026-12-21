@@ -152,6 +152,12 @@ dialog p { margin-top: 14px }
 #tiers { margin: 20px 0; padding: 12px 0; border-block: 1px solid var(--line); line-height: 1.8 }
 #close { position: absolute; top: 14px; right: 12px }
 dialog .primary { margin-top: 20px }
+@media (max-height: 730px) {
+  dialog { padding: 22px 24px }
+  dialog p { margin-top: 10px }
+  #tiers { margin: 14px 0; padding: 8px 0 }
+  dialog .primary { margin-top: 14px }
+}
 @media (hover: hover) {
   .primary:hover, .submit:hover { background: #203e65 }
   .plain:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px }

@@ -397,9 +397,11 @@ const Ocean = (() => {
     requestDraw();
   }
   function descend(to) {
-    previous=depth;
-    goal=to;
-    startTime=performance.now();
+    if (to!==goal) {
+      previous=depth;
+      goal=to;
+      startTime=performance.now();
+    }
     layout();
     requestDraw();
   }
