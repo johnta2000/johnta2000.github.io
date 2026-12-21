@@ -88,73 +88,167 @@ header, .status, #tiers div, .result { display: flex; align-items: center; justi
 header { padding: 18px 0; margin-inline: -8px }
 .icon, .submit { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
 #sound[aria-pressed="true"] .muted, #sound[aria-pressed="false"] .audible { display: none }
-#board { padding-top: clamp(5px, 3svh, 35px) }
-#swimmer { height: clamp(98px, 22svh, 210px) }
 #finisher { height: clamp(84px, 14svh, 140px) }
-#game { animation: appear .32s ease-out both }
-#landed:not([hidden]) { animation: appear .24s ease-out both }
-@keyframes appear { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: translateY(0) } }
-@media (prefers-reduced-motion:reduce) { #game, #landed:not([hidden]) { animation: none } }
-.status { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
-#progress { color: var(--muted) }
-.rail { background: #ffffff40; height: 4px; border-radius: 5px; margin: 12px 0 0; overflow: hidden }
-#timebar { height: 100%; background: #ffcc70; transform-origin: left }
-#timer {
-  margin-top: 0;
-  font-weight: 650;
-  font-size: 17px;
-  color: #ffdf96;
-  font-variant-numeric: tabular-nums;
-}
 h2 { font: bold clamp(31px, 7vw, 39px)/1.1 var(--serif); letter-spacing: -.04em; text-wrap: balance }
-#prompt { margin: 12px 0 }
-#hint, #other, #summary { color: var(--muted); font-size: 16px; text-wrap: pretty }
-.entry {
-  display: flex;
-  align-items: center;
-  height: 60px;
-  background: white;
-  border: 1.5px solid #ecfaff;
-  border-radius: 14px;
-  padding: 6px 7px 6px 17px;
-  margin: 30px auto 0;
+#summary { color: var(--muted); font-size: 16px }
+body[data-scene="play"], body[data-scene="launch"] { overflow: hidden }
+body[data-scene="play"] main, body[data-scene="launch"] main { width: 100% }
+body[data-scene="play"] #game {
+  position: fixed; inset: var(--view-top, 0px) 0 auto;
+  height: var(--view-height, 100dvh);
+  container-type: size;
+  --navy: #09162b;
+  --aqua: #72ecff;
+  --rose: #ff5675;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --edge: clamp(8px, 2.3vmin, 22px);
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  --cut: polygon(0 7px, 7px 7px, 7px 0, calc(100% - 7px) 0, calc(100% - 7px) 7px, 100% 7px,
+     100% calc(100% - 7px), calc(100% - 7px) calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 7px calc(100% - 7px), 0 calc(100% - 7px));
 }
-.entry:focus-within { box-shadow: 0 0 0 3px #a9f1ff66 }
-input { min-width: 0; width: 100%; background: none; border: none; padding: 8px 0; font-size: 19px; outline: none }
-input::placeholder { color: #737d89 }
-.submit { flex: none; color: white; background: var(--ink); border-radius: 9px }
-#feedback { min-height: 44px; display: grid; place-items: center; font-size: 15px; color: #ffe3a6 }
-#feedback button { text-decoration: underline; text-underline-offset: 3px }
-#board { position: relative }
-#board.scoring .rail { visibility: hidden }
-#board.scoring #prompt, #board.scoring #timer { display: none }
-#board.scoring #swimmer { height: clamp(135px, 100svh - 435px, min(38svh, 390px)) }
-#pick { font-size: clamp(17px, 2.6svh, 22px); font-weight: 550; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance }
-#gain {
-  color: var(--prize, #ffe09a);
-  font: 800 clamp(50px, 9svh, 82px)/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.055em;
-  margin: 4px auto;
-  text-shadow: 0 3px 0 #00103a44;
+body[data-scene="play"] header {
+  position: absolute; top: max(var(--edge), env(safe-area-inset-top)); inset-inline: 1.5%;
+  z-index: 2; margin: 0; padding: 0; pointer-events: none;
 }
-#rank { font: bold clamp(27px, 4.6svh, 38px)/1.15 var(--serif); letter-spacing: -.04em; min-height: 1.15em }
-#fast { position: absolute; inset: 0; width: 100%; min-height: 100%; cursor: pointer }
+body[data-scene="play"] header .wordmark { display: none }
+body[data-scene="play"] .icon { pointer-events: auto; border-radius: 5px; background: #07172cd4; color: #c3dcf2 }
+body[data-scene="play"] .icon:hover { background: #163451 }
+#board { height: 100%; font: 600 16px/1.4 var(--mono); text-shadow: none }
+#board::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(transparent 78%, #010914a8);
+}
+#board.urgent::before { box-shadow: inset 0 0 55px #f134575c }
+.status {
+  position: absolute; top: max(var(--edge), env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(720px, 100% - 138px); align-items: start; pointer-events: none;
+  font: 700 11px/1.2 var(--mono); color: #a6c0db; text-transform: uppercase; letter-spacing: .16em;
+}
+.meter { width: 116px; padding: 9px 15px; background: #08172be8; clip-path: var(--cut) }
+.meter:last-child { text-align: right }
+.meter strong { display: block; font-size: 23px; color: var(--aqua); letter-spacing: -.04em; text-transform: none; margin-top: 3px }
+#score { color: #ff6888 }
+.track { margin-top: 7px; text-align: center; font-size: 10px; color: white; text-shadow: 0 1px 3px #021025, 0 0 5px #021025 }
+#steps { display: flex; gap: 3px; margin-bottom: 6px; padding: 3px; background: #08172b; border-radius: 2px }
+#steps i { width: 18px; height: 10px; background: #26374d }
+#steps .done { background: #ffce69 }
+#steps .current { background: var(--rose); box-shadow: 0 0 10px #ff547399 }
+#question {
+  position: absolute; top: 39%; left: 50%; translate: -50% -50%;
+  width: min(464px, 100% - 48px); padding: 24px 28px;
+  background: linear-gradient(160deg, #09172df7, #0c1b32ed);
+  clip-path: var(--cut);
+}
+#number { letter-spacing: .2em; font-size: 12px; color: #ff7990; text-transform: uppercase }
+#prompt { font: 700 clamp(23px, 4.5vw, 30px)/1.23 var(--mono); letter-spacing: -.04em; margin: 12px 0 }
+#hint { font-size: 14px; line-height: 1.5; color: #a7c4dd; font-weight: 500 }
+#countdown, #next, #form { position: absolute; bottom: var(--bottom); left: 50%; translate: -50% 0 }
+#countdown { background: #061326de; color: #c2d9eb; padding: 8px 18px; clip-path: var(--cut); font-size: 14px; white-space: nowrap }
+#seconds { color: var(--aqua); font-size: 17px }
+#form { width: min(635px, 100% - 24px) }
+.entry { display: flex; align-items: center; gap: 10px }
+#timer {
+  display: grid; place-items: center; flex: none; width: 52px; height: 52px;
+  background: #071528; border: 1px solid #48879d; border-radius: 50%; color: var(--aqua);
+  box-shadow: inset 0 0 0 4px #08182a, inset 0 0 0 5px #24495f;
+}
+.field { min-width: 0; flex: 1; position: relative }
+#answer {
+  display: block; width: 100%; height: 54px; border: 2px solid #427486; border-radius: 2px;
+  background: #061223; padding: 0 14px; font: 600 18px var(--mono); color: #fff;
+  outline: none; caret-color: var(--rose);
+}
+#answer::placeholder { color: #90a4bd; font-weight: 500 }
+#answer:focus { border-color: var(--aqua); box-shadow: 0 0 14px #48dcff2b }
+.rail { position: absolute; inset: auto 0 -6px; background: #ffffff24; height: 3px }
+#timebar { height: 100%; background: var(--aqua); transform-origin: left }
+.urgent #timer { color: var(--rose); border-color: var(--rose) }
+.urgent #timebar { background: var(--rose) }
+.submit, #next { text-transform: uppercase; letter-spacing: .1em; font-weight: 800; border-radius: 2px }
+.submit { width: 88px; height: 52px; background: var(--rose); color: #081326; box-shadow: 0 4px #99243f }
+#skip { min-width: 44px; font-size: 14px; color: #d3e7f8 }
+#feedback { font-size: 14px; color: #ffd69c; text-align: center; margin-bottom: 12px; text-wrap: balance }
+#feedback button, #skip:hover { text-decoration: underline; text-underline-offset: 3px }
+#cargo {
+  position: absolute; left: 0; top: 0; width: max-content;
+  max-width: min(540px, 100% - 110px); padding: 12px 19px;
+  background: #081629; text-align: center; color: var(--prize);
+  font: 800 clamp(15px, 3.5vw, 21px)/1.25 var(--mono);
+  text-transform: uppercase; letter-spacing: .055em;
+  text-shadow: 0 0 14px currentColor; overflow-wrap: anywhere; text-wrap: balance;
+  clip-path: var(--cut); will-change: transform;
+}
+#cargo::after { content: " ▾"; font-size: .88em }
+@media (max-width: 480px) { #cargo { padding: 10px; letter-spacing: .01em } }
+#fast { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer }
 #game #fast:focus-visible { outline: none }
-#other { margin: 14px auto 0 }
-#next { margin-top: clamp(14px, 3.6svh, 32px) }
-@media (max-height: 580px) {
-  #board.scoring #swimmer { height: 115px }
-  #board.scoring .rail { margin-top: 0 }
-  #other { margin-top: 7px }
+#landed { position: absolute; inset: 0; background: radial-gradient(ellipse at center,#040e2266,transparent 70%) }
+#award { position: absolute; top: 46%; left: 50%; translate: -50% -50%; width: min(540px, 100% - 46px) }
+#emblem { height: clamp(56px, 10cqh, 94px) }
+#rank {
+  font: 800 clamp(27px, 6.8vw, 40px)/1.12 var(--mono); letter-spacing: .07em;
+  text-transform: uppercase; color: var(--prize); text-shadow: 0 0 23px color-mix(in srgb,var(--prize) 40%,transparent);
 }
-@media (max-height: 460px) {
-  #game:has(.scoring) header { display: none }
-  #board.scoring { padding-top: 5px }
-  #gain { font-size: 38px }
-  #rank { font-size: 23px }
+#pick { margin: 17px auto; font-size: clamp(18px, 3vw, 22px); text-wrap: balance; overflow-wrap: anywhere }
+#gain { font-size: clamp(16px, 3.5vw, 21px) }
+#gain strong { color: var(--prize) }
+#other { font-size: 14px; margin: 15px auto 0; max-width: 415px; color: #b6cde5; text-wrap: balance }
+#next { height: 54px; min-width: 188px; padding: 0 20px; background: #0e1c32; color: #effbff; border: 2px solid var(--aqua); box-shadow: 0 0 18px #4cd9fd29 }
+#next:hover { border-color: var(--rose); box-shadow: 0 0 16px #ff55775c }
+#board .submit:hover { background: #ff8299 }
+@media (prefers-reduced-motion:no-preference) {
+  #award, #next, #form { animation: appear .3s ease-out both }
+  @keyframes appear { from { opacity: 0; transform: translateY(11px) } to { opacity: 1; transform: none } }
 }
-#reveal, #results { padding-bottom: 35px }
+@container (width < 610px) {
+  .meter { width: 92px; padding: 7px 12px; font-size: 10px }
+  .meter strong { font-size: 18px }
+  .status { width: calc(100% - 24px) }
+  .track { font-size: 9px }
+  #steps i { width: 13px; height: 8px }
+  body[data-scene="play"] header { top: calc(max(var(--edge), env(safe-area-inset-top)) + 55px); inset-inline: 9px }
+  body[data-scene="play"] .icon { background: #08172b99 }
+  #question { padding: 20px; width: min(440px, 100% - 34px) }
+  #hint { font-size: 13px }
+  .entry { gap: 6px }
+  #form { width: calc(100% - 16px); bottom: max(15px, var(--bottom)) }
+  #answer { padding: 0 9px; font-size: 16px; height: 48px }
+  #answer::placeholder { font-size: 14px }
+  .submit { width: 60px; height: 46px; font-size: 14px }
+  #timer { width: 44px; height: 44px; font-size: 14px }
+  #skip { font-size: 13px }
+  #rank { letter-spacing: .025em }
+}
+@container (height < 540px) {
+  #question { padding: 13px 16px; top: 41% }
+  #prompt { margin: 6px 0; font-size: 20px }
+  #number, #hint { font-size: 12px }
+  #award { top: 44% }
+  #emblem { height: 42px }
+  #rank { font-size: 24px }
+  #pick { margin: 7px auto; font-size: 16px }
+  #gain { font-size: 15px }
+  #other { margin-top: 6px; font-size: 12px }
+  #next { height: 44px }
+  #feedback { margin-bottom: 5px; font-size: 12px }
+  #feedback button { background: #061223; padding: 0 6px }
+  .meter { padding-block: 5px }
+  .meter strong { font-size: 16px }
+}
+@container (height < 486px) and (width < 610px) {
+  body[data-scene="play"] header { top: var(--edge); inset-inline: 4px }
+  .status { width: calc(100% - 102px) }
+  .meter { width: 78px; padding: 6px 8px; font-size: 9px }
+  .track { display: none }
+}
+@container (height < 370px) {
+  #number, #other { display: none }
+  #question { top: 39%; padding: 10px 14px }
+  #prompt { font-size: 18px }
+  #feedback { background: #061223 }
+  #award { top: 43% }
+}
+#results { padding-bottom: 35px }
 #results { padding-top: clamp(8px, 3vh, 36px) }
 #total { font-size: 48px; margin: 8px 0 4px }
 #total small { font-size: 26px; color: var(--muted); font-weight: normal }
@@ -193,40 +287,11 @@ dialog .primary { margin-top: 20px }
 }
 @media (max-width: 560px), (max-height: 620px) {
   header { padding: 9px 0 }
-  #board { padding-top: 4px }
-  #swimmer { height: clamp(94px, 18svh, 156px) }
-  #prompt { margin: 8px 0 }
-  .entry { margin-top: 23px }
-  #hint, #other { font-size: 15px }
   #results { padding-top: 0 }
   #finisher { height: clamp(70px, 11svh, 112px) }
   #total { font-size: 42px }
   #breakdown { margin: 18px 0 }
   #share { margin-top: 18px }
 }
-@media (max-height: 480px) {
-  #game:has(#form:not([hidden])) header { display: none }
-  #board { padding-top: 12px }
-  #timer { margin-top: 12px }
-  .entry { margin-top: 14px }
-}
-
 #home .issue { color: #d9f8ff }
-#score { font-weight: 700 }
-#timebar.urgent { background: #ffa9ad }
-@media (max-height: 565px) {
-  #home { padding-top: 282px; }
-  #swimmer { height: 70px }
-}
-body.keyboard #swimmer { height: clamp(38px, var(--space), 104px) }
-body.keyboard #game header { padding: 0 }
-body.keyboard #board { padding: 0 }
-body.keyboard #prompt { font-size: 26px; margin: 6px 0 }
-body.keyboard .rail { margin-top: 5px }
-body.keyboard .entry { margin-top: 12px; height: 54px }
-body.keyboard #feedback:empty { min-height: 0 }
-body.keyboard #skip { margin-top: 2px }
-body.keyboard #hint { font-size: 14px }
-@media (max-height: 370px) {
-  body.keyboard #swimmer { display: none }
-}
+@media (max-height: 565px) { #home { padding-top: 282px } }

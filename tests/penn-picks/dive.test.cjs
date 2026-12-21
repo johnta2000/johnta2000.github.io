@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { tiers } = require("../../games/penn-picks/answers.js");
+const PennPicks = require("../../games/penn-picks/answers.js");
+
+const { tiers } = PennPicks;
 
 // Run the actual animation loop on a manual clock, with no display or GPU.
 function ocean(reduced = false) {
@@ -14,11 +16,12 @@ function ocean(reduced = false) {
   const elements = {
     ocean: { clientHeight: 667, clientWidth: 375, getContext: () => ctx },
     home: { offsetHeight: 667 },
-    swimmer: { getBoundingClientRect: () => ({ height: 224, top: 108 }) },
-    score: {},
+    emblem: { getBoundingClientRect: () => ({ height: 60, top: 172 }) },
+    cargo: { hidden: true, style: { setProperty: noop }, offsetWidth: 155, offsetHeight: 44 },
+    depth: { textContent: "0 m" },
   };
   const env = {
-    PennPicks: { tiers },
+    PennPicks,
     document: { body: { classList: { toggle: noop }, dataset: {} }, getElementById: id => elements[id] },
     window: { addEventListener: noop, scrollY: 0 },
     performance: { now: () => now },
@@ -32,47 +35,60 @@ function ocean(reduced = false) {
   const tick = ms => { now += ms; frame(now); };
   scene.begin(noop);
   tick(1600);
-  return { scene, tick, score: elements.score };
+  return { scene, tick, depth: elements.depth, cargo: elements.cargo };
 }
 
-test("each longer dive passes the earlier tiers before revealing its award", () => {
-  const { scene, tick, score } = ocean();
+test("the answer sinks and crosses every earlier gate before the score lands", () => {
+  const { scene, tick, depth, cargo } = ocean();
   let total = 0, duration = 0;
   for (const { points } of tiers) {
-    const frames = [];
-    let finished = 0, elapsed = 0;
-    scene.descend(total + points, m => frames.push(m), () => finished++);
-    assert.equal(frames.length, 0);
-    while (!finished && elapsed < 4000) {
+    const gates = [], positions = new Set();
+    let finished = 0, elapsed = 0, lastDepth = total * 10;
+    scene.descend(total + points, "Penn", i => gates.push(tiers[i].points), () => finished++);
+    assert.equal(cargo.hidden, false);
+    assert.equal(cargo.textContent, "“Penn”");
+    assert.equal(finished, 0);
+    while (!finished && elapsed < 4700) {
       tick(16);
       elapsed += 16;
+      const m = parseInt(depth.textContent, 10);
+      assert.ok(m >= lastDepth && m <= (total+points)*10);
+      positions.add(cargo.style.transform);
+      lastDepth = m;
     }
     assert.equal(finished, 1);
-    assert.ok(elapsed > duration);
-    assert.ok(frames.every((m, i) => m > (frames[i-1] ?? 0) && m <= points));
-    assert.ok(tiers.filter(t => t.points <= points).every(t => frames.includes(t.points)));
+    assert.ok(elapsed > Math.max(3000, duration));
+    assert.ok(positions.size > 100);
+    assert.ok(cargo.hidden);
+    assert.deepEqual(gates, tiers.filter(t => t.points < points).map(t => t.points));
     total += points;
-    assert.equal(score.textContent, total + " m");
+    assert.equal(depth.textContent, total * 10 + " m");
     duration = elapsed;
     scene.resetDive();
+    tick(3000);
+    assert.equal(depth.textContent, total * 10 + " m");
   }
 });
 
 test("fast-forward, a delayed frame and reduced motion each settle once", () => {
   for (const mode of ["skip", "delay", "reduce"]) {
-    const { scene, tick, score } = ocean(mode === "reduce");
-    let earned, count = 0;
-    scene.descend(100, m => earned = m, () => count++);
-    if (mode === "skip") { tick(750); assert.ok(earned < 100); scene.completeDive(); }
+    const { scene, tick, depth, cargo } = ocean(mode === "reduce");
+    let count = 0;
+    scene.descend(100, "Hare", () => {}, () => count++);
+    if (mode === "skip") {
+      tick(750);
+      assert.ok(parseInt(depth.textContent, 10) < 1000);
+      scene.completeDive();
+    }
     if (mode === "delay") tick(5000);
-    assert.equal(earned, 100);
+    assert.equal(depth.textContent, "1000 m");
+    assert.ok(cargo.hidden);
     scene.completeDive();
     tick(1000);
     assert.equal(count, 1);
     scene.resetDive();
-    scene.descend(100, m => earned = m, () => count++);
-    assert.equal(earned, 0);
+    scene.descend(100, undefined, () => assert.fail("no gate for a skip"), () => count++);
     assert.equal(count, 2);
-    assert.equal(score.textContent, "100 m");
+    assert.equal(depth.textContent, "1000 m");
   }
 });

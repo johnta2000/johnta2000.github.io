@@ -9,10 +9,10 @@
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
   <meta property="og:description" content="Five questions. 25 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css?v=4">
-  <script defer src="./answers.js?v=4"></script>
-  <script defer src="./ocean.js?v=4"></script>
-  <script defer src="./game.js?v=4"></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script defer src="./answers.js?v=5"></script>
+  <script defer src="./ocean.js?v=5"></script>
+  <script defer src="./game.js?v=5"></script>
 </head>
 <body data-scene="surface">
   <canvas id="ocean" aria-hidden="true"></canvas>
@@ -43,34 +43,42 @@
 
       <div id="board">
         <div class="status">
-          <span id="progress"></span>
-          <span id="score"></span>
+          <div class="meter">Depth<strong id="depth">0 m</strong></div>
+          <div class="track"><div id="steps" aria-hidden="true"></div><span id="progress"></span></div>
+          <div class="meter">Score<strong id="score">0</strong></div>
         </div>
-        <div class="rail" aria-hidden="true"><div id="timebar"></div></div>
-        <div class="center">
-          <div id="swimmer" aria-hidden="true"></div>
-          <div id="timer" role="timer"></div>
+
+        <div id="question">
+          <div id="number"></div>
           <h2 id="prompt"></h2>
-          <form id="form">
-            <p id="hint"></p>
-            <div class="entry">
-              <input id="answer" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="90" enterkeyhint="go" placeholder="Your answer" aria-labelledby="prompt" aria-describedby="hint feedback">
-              <button class="submit" type="submit" aria-label="Submit answer">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-              </button>
+          <p id="hint"></p>
+        </div>
+        <button type="button" id="countdown" hidden>Clock starts in <b id="seconds">3</b></button>
+        <form id="form" hidden>
+          <div id="feedback" aria-live="polite"></div>
+          <div class="entry">
+            <div id="timer" role="timer"></div>
+            <div class="field">
+              <input id="answer" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="90" enterkeyhint="go" placeholder="Type one answer…" aria-labelledby="prompt" aria-describedby="hint feedback">
+              <div class="rail" aria-hidden="true"><div id="timebar"></div></div>
             </div>
-            <div id="feedback" aria-live="polite"></div>
-            <button class="plain" type="button" id="skip">Skip</button>
-          </form>
-          <div id="reveal" hidden>
-            <h3 id="pick"></h3>
-            <div id="gain"></div>
-            <div id="rank"></div>
-            <button id="fast" type="button" aria-label="Finish dive" aria-describedby="pick" hidden></button>
-            <div id="landed" hidden>
+            <button class="submit" type="submit" aria-label="Submit answer">Dive</button>
+            <button type="button" id="skip">Skip</button>
+          </div>
+        </form>
+
+        <div id="reveal" hidden>
+          <div id="cargo" aria-hidden="true" hidden></div>
+          <button id="fast" type="button" aria-label="Finish dive" hidden></button>
+          <div id="landed" class="center" hidden>
+            <div id="award">
+              <div id="emblem" aria-hidden="true"></div>
+              <h2 id="rank"></h2>
+              <h3 id="pick"></h3>
+              <div id="gain"></div>
               <p id="other"></p>
-              <button class="primary" type="button" id="next" aria-describedby="pick gain rank other">Next question</button>
             </div>
+            <button type="button" id="next" aria-describedby="rank pick gain other">Descend ↓</button>
           </div>
         </div>
       </div>
@@ -99,7 +107,7 @@
     <p>You get 25 seconds per question. Rarer Penn answers take Pip deeper.</p>
     <p>Your first match counts. If your answer isn’t on the list, try again.</p>
     <div id="tiers"></div>
-    <p>We rank answers by hand. Skips and timeouts add 0 m. A perfect dive reaches 500 m.</p>
+    <p>We rank answers by hand. Each point takes you 10 m deeper. Skips and timeouts score zero. A perfect dive is 500 points, or 5,000 m.</p>
     <button class="primary" id="gotit" type="button">Got it</button>
   </dialog>
 </body>

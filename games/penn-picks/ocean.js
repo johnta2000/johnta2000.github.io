@@ -13,8 +13,12 @@ const Ocean = (() => {
   }
   const mix = (a,b,k) => a + (b-a)*k;
   const ink = "#102644", fur = "#eda965", cream = "#fff2d9", red = "#ba233b";
-  let w, h, ratio, horizon, scale, diverY, diverScale, flight, launchTime, entered;
-  let depth = 0, descent, stageHeight, shade = 0;
+  const { tiers, metersPerPoint } = PennPicks;
+  const cargo = $("cargo");
+  let w, h, ratio, horizon, scale, flight, launchTime, entered;
+  let depth = 0, descent, pixels, anchor = .27, promptTime = 0, startLine = .27;
+  let swimmer, origin, reward, card, finalPip;
+  const mono = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
   let frame, splash = [], clock = 0, last, phase = "surface";
   const paths = new Map();
 
@@ -159,154 +163,225 @@ const Ocean = (() => {
     ctx.lineTo(w+12,h+5);ctx.lineTo(-10,h+5);ctx.closePath();paint(fill);
   }
 
-  // Two speeds of drift give the player a fixed reference during each descent.
-  function underwater(y,t,travel,submerged) {
-    const d = clamp(depth/500);
-    const top = tintRGB([5,105,145],[17,33,87],d);
-    const bottom = tintRGB([4,61,108],[8,10,45],d);
-    const sea = gradient(Math.max(y,0), h,
-      tint([9,148,176],tintRGB(top,[36,39,112],shade),submerged),
-      tint([6,75,125],tintRGB(bottom,[8,7,44],shade),submerged));
-    if (y>-22) wave(y,t,6,1,sea,"#faffff");
-    else { ctx.fillStyle=sea; ctx.fillRect(0,0,w,h); }
-    ctx.save();
-    ctx.beginPath();ctx.rect(0,Math.max(0,y+10),w,h);ctx.clip();
-    const light = gradient(Math.max(y,0),h,"rgba(169,255,248,"+(.12-d*.09)+")","rgba(145,247,255,0)");
-    for (const x of [.03,.1,.31,.78,.83,1]) {
-      const shift=sin(t*.45+x*6)*24;
-      local(w*x+shift,Math.max(y,0),1,.26+.02*sin(t*.7));
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(36,0);ctx.lineTo(128,h);ctx.lineTo(-45,h);ctx.closePath();
-      paint(light);ctx.restore();
+  function fish(x,y,size,dir,t,color) {
+    local(x,y,size,.08*sin(t*2+x*.02));
+    ctx.scale(dir,1);
+    oval(0,0,11,4.7,color);
+    ctx.scale(1+.15*sin(t*7+y),1);
+    shape("M-8 0L-17-6L-16 6Z",color,null);
+    ctx.restore();
+  }
+
+  function jelly(x,y,s,t,color) {
+    local(x,y,s);
+    for (let j=-1;j<=1;j++) {
+      const bend=6*sin(t*2+j);
+      ctx.beginPath();ctx.moveTo(j*11,0);ctx.bezierCurveTo(j*11+bend,16,j*11-bend*1.7,23,10*j+bend,36);
+      paint(null,color,2);
     }
-    // Distant fish, and luminous jellyfish below the sunlit layer.
-    for (let i=0;i<5;i++) {
-      const side=i%2?1:-1;
-      const x=((w*(.131+i*.371)+t*(9+i)*side)%(w+200)+w+200)%(w+200)-100;
-      const fy=((.24+i*.233)*h-travel*.37)%(h+90);
-      const cy=fy < -45 ? fy+h+90 : fy;
-      const edge=clamp((Math.abs(x-w/2)-Math.min(w*.26,240))/110);
-      ctx.globalAlpha=.055+.29*edge;
-      local(x,cy, .58+i*.115);
-      ctx.scale(side,1);
-      for(let j=0;j<4;j++) {
-        local(-j*31, sin(j*4+i+t*1.25)*9+j%2*17, .9-.09*j, .1*sin(t+j));
-        oval(0,0,11,4.7,"#011d44");
-        ctx.scale(1+.14*sin(6*t+j),1);
-        shape("M-8 0L-17-6L-16 6Z","#011d44",null);
-        ctx.restore();
+    ctx.scale(1+.08*sin(t*2),1-.12*sin(t*2));
+    shape("M-21 0C-21-34 21-34 21 0Q15 8 10 1Q5 8 0 1Q-5 8-10 1Q-15 8-21 0",color,"#ffffff",1.6);
+    oval(-6,-12,4,2,"#ffffffbe");
+    ctx.restore();
+  }
+
+  function boat(y,t,alpha) {
+    local(w*.29,y-3+3*sin(t*1.6),Math.min(w/850,.95),.04*sin(t*1.5));
+    ctx.globalAlpha=alpha;
+    shape("M-48-14H51L35 3H-35ZM-26-15V-33H16V-15ZM-33-38H23V-32H-33Z",ink,null);
+    shape("M-19-28H-10V-18H-19ZM-3-28H6V-18H-3Z","#98ddeb",null);
+    shape("M-1-38V-79",null,ink,4);
+    local(-3,-78,1,.07*sin(t*3));
+    shape("M0 0L-43 10L0 21Z","#e43150",null);
+    ctx.fillStyle="#fff";ctx.font="bold 15px Georgia";ctx.fillText("P",-18,16);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  const regions = [
+    [0,[22,72,110]], [120,[22,79,123]], [350,[13,42,78]], [500,[6,20,40]],
+    [850,[7,18,34]], [1200,[16,23,56]], [1800,[14,42,68]], [2600,[9,19,44]],
+    [3400,[27,19,60]], [4300,[8,20,43]], [5200,[6,12,32]],
+  ];
+  function waterColor(z) {
+    let i=1;
+    while (i<regions.length-1 && regions[i][0]<z) i++;
+    const [start,a]=regions[i-1], [end,b]=regions[i];
+    return tintRGB(a,b,clamp((z-start)/(end-start)));
+  }
+
+  function kelp(x,y,len,t) {
+    if (y<0 || y-len>h) return;
+    local(x,y,len/315);
+    for(let j=0;j<20;j++) {
+      const sway=9*sin(t*.85+j*.12)*j/20;
+      local(sway,-j*15,1-j*.017,.07*sin(t+.2*j));
+      ctx.fillStyle="#020f20";ctx.fillRect(-3,-17,6,23);
+      for (const dir of [-1,1]) {
+        ctx.scale(dir,1);
+        shape("M0 0Q10-27 31-34Q31-15 0 3Z","#020f20",null);
       }
       ctx.restore();
     }
-    if(depth>75) {
-      for(let i=0;i<4;i++) {
-        const cy=h+70-((travel*.64+i*(h+160)*.29+t*8)%(h+160));
-        local(w*[.10,.9,.18,.84][i]+sin(t*.7+i)*12,cy,.64+.22*i);
-        ctx.globalAlpha=clamp((depth-75)/90)*(w<640?.14:.5);
-        for (let j=-1;j<=1;j++) {
-          const bend=6*sin(t*2+i+j);
-          ctx.beginPath();ctx.moveTo(j*11,0);ctx.bezierCurveTo(j*11+bend,16,j*11-bend*1.7,23,10*j+bend,36);
-          paint(null,"#d2ccff",2);
+    ctx.restore();
+  }
+
+  function underwater(y,t,travel,submerged) {
+    const d=clamp(depth/520);
+    const sea=ctx.createLinearGradient(0,0,0,h);
+    for (let i=0;i<=8;i++) {
+      const f=i/8;
+      const z=(f*h-y)/pixels;
+      const bright=tintRGB([9,148,176],[6,75,125],clamp((f*h-y)/Math.max(1,h-y)));
+      sea.addColorStop(f,tint(bright,waterColor(z),submerged));
+    }
+    if (y>-22) wave(y,t,submerged>.99?3:6,1,sea,submerged>.99?null:"#faffff");
+    else { ctx.fillStyle=sea; ctx.fillRect(0,0,w,h); }
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,Math.max(0,y+8),w,h);ctx.clip();
+    const light=gradient(Math.max(y,0),h,"rgba(169,255,248,"+((.12-submerged*.055)*(1-d))+")","rgba(145,247,255,0)");
+    for (const x of [.03,.1,.31,.78,.83,1]) {
+      local(w*x+sin(t*.45+x*6)*24,Math.max(y,0),1,.26+.02*sin(t*.7));
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(36,0);ctx.lineTo(128,h);ctx.lineTo(-45,h);ctx.closePath();
+      paint(light);ctx.restore();
+    }
+
+    // The fixed kelp beds give the moving camera a reference in the foreground.
+    ctx.globalAlpha=.57*submerged;
+    for (let z=520;z<=5700;z+=620) {
+      for(const side of [-1,1]) {
+        const edge=side<0?w:0;
+        for(let i=0;i<3;i++) {
+          const len=h*(.32+.23*sin(z+i*11+side));
+          kelp(edge+side*w*(.04+.049*i),y+(z+i*9)*pixels,len,t+i*.5);
         }
-        ctx.scale(1+.08*sin(t*2+i),1-.12*sin(t*2+i));
-        shape("M-21 0C-21-34 21-34 21 0Q15 8 10 1Q5 8 0 1Q-5 8-10 1Q-15 8-21 0","#e6bfff","#ffffff",1.6);
-        ctx.restore();
       }
     }
-    ctx.globalAlpha=1;
-    for (let i=0;i<Math.min(85, w*.068);i++) {
+    // Schools move a little slower than the ruler. Deep water gets bioluminescent.
+    for (let i=0;i<7;i++) {
+      const side=i%2?1:-1;
+      const x=((w*(.131+i*.371)+t*(12+i)*side)%(w+300)+w+300)%(w+300)-110;
+      const cy=h+50-((.24+i*.273)*h+travel*.61)%(h+100);
+      const edge=clamp((Math.abs(x-w/2)-Math.min(w*.24,220))/110);
+      ctx.globalAlpha=.1+.32*edge+.29*submerged-d*.25;
+      for(let j=0;j<5;j++) fish(x-side*j*34,cy+sin(j*4+i+t*1.25)*9+j%2*17,
+        (.52+i*.088)*(1-.09*j),side,t+i+j,depth>1250 && i%3===1?"#59ccc9":"#010d1f");
+    }
+    if(depth>380) {
+      for(let i=0;i<4;i++) {
+        const cy=h+70-((travel*.72+i*(h+160)*.29+t*8)%(h+160));
+        ctx.globalAlpha=clamp((depth-380)/240)*(w<640 ? .18:.38);
+        jelly(w*[.08,.9,.18,.84][i]+sin(t*.7+i)*12,cy,.56+.17*i,t+i,"#b091ff");
+      }
+    }
+    for (let i=0;i<Math.min(200, w*.22);i++) {
       const x=(i*.618034%1)*w+9*sin(t*.61+i*2);
       const py=h+12-((i*89.31+t*(8+i%8)+travel*(.42+.16*(i%5)))%(h+24));
       const k=i%5;
-      ctx.globalAlpha= Math.abs(x-w/2)<Math.min(w*.34,265) ? .11 : .48;
-      if (k===2) {
-        const r=3+i%6;
-        oval(x,py,r,r,"#b0fdff24","#c5fcff",1.3);
+      ctx.globalAlpha= (.19+.12*sin(i+t))*(Math.abs(x-w/2)<Math.min(w*.31,235) ? .55 : 1.4);
+      if (k===2 && (i%3===0 || !submerged)) {
+        const r=2+i%5;
+        oval(x,py,r,r,"#b0fdff24","#c5fcff",1);
         oval(x-r*.36,py-r*.37,r*.22,r*.22,"#fff");
-      } else oval(x,py,1+k*.27,1+k*.27,"#c4faff");
+      } else oval(x,py,.65+k*.2,.65+k*.2,"#c4faff");
     }
-    ctx.globalAlpha=1;
-    if (y>-20) {
+    if (y>-20 && submerged<1) {
+      ctx.globalAlpha=1-submerged;
       for(let i=1;i<15;i++) {
         const x=w*(i*.38196%1)+sin(t+i)*19;
         if(Math.abs(x-w/2)>95) oval(x,y+12+i%6*6+3*sin(t+i),6+i%4*7,1.4,"#c6feff85");
       }
     }
-    if (d>.25) {
-      for (const side of [-1,1]) {
-        local(side<0?0:w,h,.8);
-        ctx.scale(-side,1);
-        ctx.globalAlpha=.55*clamp((d-.25)/.25);
-        for(let j=0;j<8;j++) {
-          const len=(60+100*d)*(1+.35*sin(42*j)), x=12+j*14;
-          const bend=sin(t*1.2+j)*14;
-          ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x-15,-len*.4,x+bend,-len*.6,x+bend-5,-len);
-          ctx.bezierCurveTo(x+bend+24,-len*.6,x+6,-len*.45,x+15,0);
-          paint(j%2?"#123763":"#03506c");
-        }
-        ctx.restore();
-      }
-    }
     ctx.restore();
   }
 
-  // Coast between a short acceleration and a soft stop. The same curve drives
-  // the depth gauge, the rolling water and the distance reported to the game.
-  function distance(u) {
-    const ramp = .19;
-    if (u < ramp) return u*u / (2*ramp*(1-ramp));
-    if (u > 1-ramp) return 1-distance(1-u);
-    return (u-ramp/2)/(1-ramp);
-  }
-  function advance(now) {
-    const run = descent;
-    const elapsed = (now-run.began)/1000;
-    const u = clamp((elapsed-.17) / run.duration);
-    run.travel = run.points * distance(u);
-    run.elapsed = elapsed;
-    run.landed = elapsed-.17-run.duration;
-    depth = run.from + run.travel;
-    // Never round up to an award before crossing its actual mark.
-    const earned = Math.floor(run.travel);
-    if (run.shown !== earned) {
-      run.shown = earned;
-      $("score").textContent = (run.from + earned) + " m";
-      run.update(earned);
-    }
-    if (run.landed >= .21 && run.done) {
-      const done = run.done;
-      run.done = null;
-      done();
-    }
-  }
-
-  // A short graduated line rolls past Pip. Its marks measure this answer,
-  // while the top of the page keeps the running total for all five.
-  function gauge(cy, run) {
-    const opacity = ease(run.elapsed/.2)*(1-ease(run.landed/.55));
-    if (!opacity) return;
-    const left = w/2 - Math.min(w*.45, 237);
-    const step = Math.max(7, Math.min(11, h/79));
-    const low = diverY - stageHeight*.52, high = diverY + stageHeight*.4;
+  // Labels on the right measure the whole dive. Horizontal gates measure only
+  // this answer, so they start again at the player's previous depth.
+  function ruler(y,run) {
+    const narrow=w<640;
+    const pin=run?.done?run.from:depth;
+    const pinY=y+pin*pixels;
+    const x=w-(narrow?5:14);
     ctx.save();
-    ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#e3fcff";
-    for (let n=0; n<=100; n+=5) {
-      const y = cy + (n-run.travel)*step;
-      if (y<low || y>high) continue;
-      const major = n===0 || PennPicks.tiers.some(tier=>tier.points===n);
-      const active = Math.abs(n-run.travel)<1;
-      const alpha = opacity * ease((y-low)/25) * ease((high-y)/25);
-      ctx.globalAlpha = alpha * (major ? 1 : .43);
-      ctx.fillStyle = active ? "#ffe399" : "#dcfaff";
-      ctx.fillRect(left,y-1,major ? 18 : n%10===0 ? 11 : 5,2);
-      if (major) {
-        ctx.fillText(n+" m",left+25,y);
-        ctx.globalAlpha = alpha * (active ? .65 : .24);
-        ctx.fillRect(left+76,y,w-2*left-76,1.3);
-      }
+    ctx.fillStyle="#a1c9e669";
+    ctx.fillRect(x,Math.max(y,0),1,h);
+    ctx.font="600 "+(narrow?10:12)+"px "+mono;
+    ctx.textAlign="right";ctx.textBaseline="middle";
+    const step=pixels<1.25?20:10;
+    for(let z=Math.max(0,Math.ceil(-y/pixels/step)*step);z*pixels+y<h;z+=step) {
+      const line=y+z*pixels;
+      const long=z%100===0;
+      ctx.fillStyle=long?"#bcdff885":"#bcdff845";
+      ctx.fillRect(x,line,long?-13:-5,1);
+      if (long && Math.abs(line-pinY)>19) ctx.fillText(z+"m",x-18,line);
+    }
+    if(pinY>0) {
+      ctx.fillStyle="#ff6685";
+      ctx.fillRect(x-18,pinY,22,2);
+      ctx.fillText("YOU",x-22,pinY);
+      oval(x,pinY,3,3,"#ff6685");
     }
     ctx.restore();
+  }
+
+  function gates(run) {
+    const fade=ease((run.elapsed-.12)/.32)*(1-ease((run.landed-.04)/.24));
+    if (!fade) return;
+    const edge=Math.min(102,w*.075);
+    ctx.save();
+    ctx.setLineDash([3,5]);ctx.lineCap="butt";
+    ctx.font="bold "+(w<580?11:14)+"px "+mono;
+    ctx.textAlign="right"; ctx.textBaseline="bottom";
+    for (const [i,tier] of tiers.entries()) {
+      const y=anchor*h+(tier.points*metersPerPoint-run.travel)*pixels;
+      if (y<0 || y>h+30) continue;
+      const age=run.elapsed-run.passed[i];
+      const reached=i<run.passed.length;
+      const flash=reached?1-ease(age/.52):0;
+      const color=flash>.67?"#ffffff":tier.color;
+      ctx.globalAlpha=fade*(reached ? .67+.33*flash:.48);
+      ctx.shadowColor=color;ctx.shadowBlur=flash*14;
+      ctx.beginPath();ctx.moveTo(edge,y);ctx.lineTo(w-edge,y);
+      paint(null,reached?color:"#bed6ef",reached?2+flash:1);
+      ctx.fillStyle=reached?color:"#c1daf2";
+      const label=tier.label.toUpperCase()+" · "+tier.points;
+      // On phones the answer spans the center. Put the name above its path.
+      if (w<700) {
+        ctx.textAlign="left";
+        ctx.fillText(label,edge,y-((card.height||40)*.5+17));
+      } else ctx.fillText(label,w-edge,y-6);
+    }
+    ctx.restore();
+  }
+
+  function advance(now,skip=false) {
+    const run=descent;
+    run.elapsed=skip ? run.duration+1.5 : Math.max(0,(now-run.began)/1000);
+    const u=clamp(run.elapsed/run.duration);
+    // A gentle rock for short falls, a longer accelerating plunge for rare ones.
+    const progress=run.points===10 ? ease(u) : u<.5 ? 4*u**3 : 1-4*(1-u)**3;
+    run.travel=run.points*metersPerPoint*progress;
+    depth=run.from+run.travel;
+    run.landed=run.elapsed-run.duration;
+    anchor=mix(run.start,run.points===10 ? .41:.46,ease(u));
+    const whole=Math.floor(depth);
+    if (whole!==run.shown) {
+      run.shown=whole;
+      $("depth").textContent=whole+" m";
+    }
+    // Record all crossings even when the device drops a frame.
+    while (run.passed.length<tiers.length && tiers[run.passed.length].points*metersPerPoint<=run.travel) {
+      const i=run.passed.length;
+      run.passed.push(run.elapsed);
+      if (!skip && run.landed<.1 && tiers[i].points!==run.points) run.crossed(i);
+    }
+    if (run.landed>=.24 && run.done) {
+      const done=run.done;
+      run.done=null;
+      cargo.hidden=true;
+      done(skip);
+      reward=$("emblem").getBoundingClientRect();
+    }
   }
 
   function sparkle(x,y,r,color) {
@@ -315,108 +390,146 @@ const Ocean = (() => {
     ctx.restore();
   }
 
-  function wake(x,cy,s,t,run,speed) {
+  function puff(x,y,r) {
+    oval(x,y,r,r,"#a9e8ff15","#c4f5ffb8",1);
+    oval(x-r*.28,y-r*.41,r*.22,r*.14,"#f0ffff");
+  }
+
+  // A plume of tiny bubbles shears sideways as the answer sways, then keeps
+  // rising through the score reveal after the answer stops moving.
+  function plume(run,x,y,t) {
     ctx.save();
-    // Two curved streams stretch out from the kicking fins.
-    for (let i=0;i<34;i++) {
-      const f = (i*.618 + run.travel*.041 + t*.4)%1;
-      const side = i%2 ? 1 : -1;
-      const bx = x + s*(side*(20+f*49+12*sin(t*6+i))+sin(run.travel*.09-f*3)*27*f);
-      const by = cy - s*(40+f*244);
-      const r = (1.6+i%6)*s*(1-.6*f);
-      ctx.globalAlpha = speed*(1-f)*.82;
-      if (i%4) oval(bx,by,r,r,"#c5ffff38","#cdfaff",1.1);
-      else oval(bx,by,1.6,12*s,"#ccffff");
-    }
-    // Fast foreground flecks give long dives a sense of scale.
-    for (let i=0;i<26;i++) {
-      const bx = (i*.618034%1)*w;
-      if (Math.abs(bx-w/2)<Math.min(158,w*.32)) continue;
-      const by = h+40-(run.travel*22*(1+i%4*.22)+i*103)%(h+80);
-      ctx.globalAlpha = .12*speed;
-      oval(bx,by,1+i%2,(7+5*(i%5))*speed,"#b3feff");
+    for (let i=0;i<92;i++) {
+      const f=(i*.618+run.elapsed*.56+run.travel*.0013)%1;
+      const age=f*.98;
+      if (run.elapsed<age || run.landed>age+.16) continue;
+      const bx=x+(12+f*47)*sin(i*58+f*2)+16*sin(t*3+i+f*6)*f;
+      const by=y-card.height*.45-f*(125+135*run.points/100+42*cos(i));
+      const r=1.35+i%5*.8;
+      ctx.globalAlpha=(1-f)*.89;
+      puff(bx,by,r);
     }
     ctx.restore();
   }
 
-  function burst(x,cy,s,t,run) {
-    const rare = run.points>=85;
-    const gold = run.points===100;
-    const age = run.landed;
-    if (age<0 || !run.points || motion.matches) return;
+  function acorn(x,y,s,t) {
+    local(x,y,s,.33+.1*sin(t*4));
+    shape("M-17-5Q-19 14 0 24Q19 14 17-5Z","#ffce59","#ad6319",2);
+    shape("M-10 1Q-8 10-4 12",null,"#fff4a6",3);
+    shape("M0-16Q-1-24 5-24",null,"#f8c358",4);
+    shape("M-20-4Q-20-20 0-20Q20-20 20-4Q0 2-20-4Z","#a45b28","#ffd86c",2);
+    shape("M-12-10L-7-7L-2-11L4-7L11-11",null,"#f4ac53",2);
+    ctx.restore();
+  }
+
+  function creatures(t,run,x,y,awarded) {
+    const color=run.tier.color;
+    const count=awarded?1:6;
     ctx.save();
-    if (age<1.1) {
-      const k = clamp(age/(rare ? 1.08 : .68));
-      const radius = (1-(1-k)**3)*Math.min(w*.45,(89+run.points*.97)*s);
-      const count = 8+Math.floor(run.points*.26);
-      for (let i=0;i<count;i++) {
-        const a = i*2.4;
-        const r = radius*(.8+.27*sin(i*137));
-        const bx = x+cos(a)*r, by = cy+sin(a)*r*.77-k*32;
-        ctx.globalAlpha = (1-ease((k-.4)/.6))*.95;
-        if (rare && i%2) sparkle(bx,by,5+i%9,gold?"#ffe079":"#b2ffff");
-        else oval(bx,by,2+i%6,2+i%6,"#c2ffff29","#ceffff",1.6);
-      }
-    }
-    if (rare) {
-      for (let i=0;i<8;i++) {
-        const a = i*2.4;
-        const r = s*(i%2 ? 96 : 108);
-        ctx.globalAlpha = ease(age/.45)*(.5+.48*sin(t*3+i*8));
-        sparkle(x+cos(a)*r,cy+sin(a)*r*.82,8+i%4,gold?"#ffdf76":"#a3faff");
+    ctx.shadowColor=color;ctx.shadowBlur=awarded?16:6;
+    const s=awarded?Math.min(1.25,reward.height/62):1;
+    for (let i=0;i<count;i++) {
+      const a=TAU*i/count+.25*sin(t*3);
+      const bx=awarded?x:x+cos(a)*(card.width*.5+22);
+      const by=awarded?y+sin(t*3)*3:y+sin(a)*(card.height*.5+17)+4*sin(t*4+i);
+      if(run.points===10) {
+        if(awarded) {
+          puff(bx-5,by,14*s);puff(bx+13,by-12*s,6*s);puff(bx+9,by+13*s,4*s);
+        }
+      } else if(run.points===85) jelly(bx,by-s*4,awarded?s*.86:.31,t+i,color);
+      else if(run.points===100) {
+        if(awarded || i%2) acorn(bx,by,awarded?s:.41,t);
+        else sparkle(bx,by,7+3*sin(t*5+i),color);
+      } else {
+        fish(bx,by,awarded?1.36*s:.52,cos(a)>0?1:-1,t,color);
+        if(awarded && run.points===60) {
+          fish(bx-29*s,by-9*s,.78*s,1,t,color);
+          fish(bx-29*s,by+9*s,.78*s,1,t,color);
+        }
       }
     }
     ctx.restore();
   }
 
-  function awardDive(t, run) {
-    const {points, travel, elapsed, landed} = run;
-    const rare = points >= 85;
-    const power = points/100;
-    const entry = ease(elapsed/.42);
-    const speed = ease((elapsed-.16)/.3)*(1-ease((landed+.34)/.34));
-    const arrival = ease((landed+.3)/.56);
-    const spring = landed>0 ? sin(landed*10)*Math.exp(-landed*4) : 0;
-    const s = mix(run.initialSize,diverScale,entry)*(1-.13*speed+.18*spring);
-    const swing = Math.min(65,w*.102)*(.5+.5*power);
-    const x = w/2+18*sin(t*.94) - swing*sin(travel*.084)*speed;
-    const drop = mix(run.initialY,diverY, .44*entry+.56*travel/points);
-    const cy = drop + sin(t*2.4)*4 - 13*sin(entry*Math.PI) - spring*27;
-    const turn = Math.PI*(entry+arrival) + .28*speed*cos(travel*.084) + .13*sin(t*1.7);
-    gauge(cy,run);
-    if (speed>0) wake(x,cy,s,t,run,speed);
-    if (rare && travel>55) {
-      const radius = 154*s;
-      const light = ctx.createRadialGradient(x,cy,0,x,cy,radius);
-      light.addColorStop(0,travel>=99?"#ffdf7fb5":"#55fbffc9");
-      light.addColorStop(1,"#58dcff00");
-      ctx.globalAlpha = ease((travel-55)/30);
-      oval(x,cy,radius,radius,light);
-      ctx.globalAlpha = 1;
+  function diveTag(t,run) {
+    const {points,elapsed,landed}=run;
+    const tilt=points===10 ? .32:.07;
+    const speed=ease(elapsed/.5)*(1-ease((landed+.65)/.65));
+    const spring=landed>0 ? sin(landed*15)*Math.exp(-landed*6) : 0;
+    const drift=sin(elapsed*3.6)*speed;
+    const x=w/2+Math.min(38,w*.047)*drift;
+    const y=anchor*h+(h*.55-anchor*h)*(1-ease(elapsed/.64))
+       +h*.105*speed+sin(elapsed*5)*9*speed+spring*17;
+    if (!cargo.hidden) {
+      // The first half-second carries the answer through the departing prompt.
+      const angle=sin(elapsed*2.65)*tilt*speed;
+      const size=.74+.26*ease(elapsed/.22)+.09*spring;
+      cargo.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-50%) rotate("+angle+"rad) scale("+size+")";
+      cargo.style.opacity=1-ease((landed-.08)/.16);
+      if(points>=30) creatures(t,run,x,y,false);
     }
-    burst(x,cy,s,t,run);
-    pip(x-9*s,cy,s,turn,t+travel*.055, speed*(.87+.1*sin(t*13)),0,
-      (rare ? 1.94+.22*sin(t*6) : .4)*arrival);
+    if(landed<1.25) plume(run,x,y,t);
+    if (run.done) return;
+    const ry=reward.top+reward.height*.5;
+    if(landed<1.2) {
+      ctx.save();
+      const k=clamp((landed-.24)/.85);
+      const r=(1-(1-k)**3)*Math.min(w*.43,84+points);
+      for(let i=0;i<10+points*.2;i++) {
+        const a=i*2.4;
+        const bx=w/2+r*cos(a), by=ry+r*.72*sin(a)-k*27;
+        ctx.globalAlpha=1-ease(k);
+        if (points>=85 && i%2) sparkle(bx,by,6+i%8,run.tier.color);
+        else puff(bx,by,2+i%5);
+      }
+      ctx.restore();
+    }
+    creatures(t,run,w/2,ry,true);
   }
 
-  function swim(t, sinceEntry) {
-    const x=w/2+18*sin(t*.94)+flight*(1-ease(sinceEntry));
-    const cy=diverY+sin(t*2.4)*4;
-    if (cy < -110 || diverScale===0) return;
+  function swimmerAt(x,y,size,angle,t,stroke=0,waveArm=0) {
+    swimmer={x,y,size,angle};
     if (!motion.matches) {
-      for(let i=0;i<6;i++) {
-        const age=(t*.57+i*.187)%1, r=2+(i%4)+2*age;
-        const bx=x+diverScale*((i%2?1:-1)*(37+30*age+sin(t*2+i)*6));
-        const by=cy-diverScale*(12+100*age);
-        ctx.globalAlpha=.7*(1-age);
-        oval(bx,by,r,r,"#c5ffff26","#e4ffff",1.3);
+      ctx.save();
+      for(let i=0;i<8;i++) {
+        const f=(t*.63+i*.187)%1;
+        ctx.globalAlpha=.82*(1-f);
+        puff(x+size*((i%2?1:-1)*(42+sin(t*2+i)*14+31*f)),y-size*(20+168*f),1.6+i%4);
       }
-      ctx.globalAlpha=1;
+      ctx.restore();
     }
-    const angle=.13*sin(t*1.7)+TAU*.43*(ease(sinceEntry)-1);
-    pip(x-9*diverScale,cy,diverScale,angle,t,(1-ease(sinceEntry))*.75,0,
-      phase==="end" ? 1.9+.24*sin(t*7) : 0);
+    pip(x-10*size,y,size,angle,t,stroke,0,waveArm);
   }
+
+  function swim(t) {
+    const s=Math.min(.56,w/840,h/896);
+    const bob=sin(t*2.2)*6;
+    if (phase==="end") {
+      swimmerAt(w/2,finalPip.top+finalPip.height*.5+bob,finalPip.height/169,.12*sin(t),t,0,1.9+.24*sin(t*7));
+      return;
+    }
+    const run=descent;
+    if (run) {
+      const catchUp=ease(run.elapsed/.79);
+      const leave=ease((run.landed-.1)/.8);
+      const speed=ease((run.elapsed-.22)/.48)*(1-ease((run.landed+.5)/.5));
+      const offset=Math.min(w*.5-82*s,card.width*.5+87*s);
+      const tx=w/2+offset+Math.min(15,w*.025)*sin(run.elapsed*3.6-.3);
+      const ty=anchor*h-33*s+speed*h*.065;
+      const x=mix(mix(run.origin.x,tx,catchUp),w*.16+12*sin(t),leave);
+      const y=mix(mix(run.origin.y,ty,catchUp),h*(w<640?.69:.31),leave)+bob;
+      const turn=catchUp*Math.PI+Math.PI*ease((run.landed+.57)/.68)-speed*.43+.1*sin(t*2);
+      swimmerAt(x,y,s,turn,t+run.travel*.005,speed,leave*(1.9+.25*sin(t*7)));
+      return;
+    }
+    const k=motion.matches?10:(performance.now()-promptTime)/1000;
+    const follow=ease(k/.8), coast=ease((k-1.58)/1.62);
+    const hover=Math.min(w-96*s,w*.5+307);
+    const x=mix(mix(origin.x,hover,follow),Math.min(w*.13,94)+sin(t*.9)*16,coast);
+    const y=mix(mix(origin.y,h*(w<640?.62:.39),follow),h*.725,coast)+bob;
+    swimmerAt(x,y,s,.16*sin(t*2)+sin(coast*Math.PI)*.92,t);
+  }
+
   function surface(t, age, y) {
     const u=clamp((age-.12)/.7);
     const bob=sin(t*2.3)*4;
@@ -453,25 +566,28 @@ const Ocean = (() => {
   }
 
   function layout() {
-    const keyboard = phase==="play" && window.visualViewport &&
-      window.visualViewport.height < window.innerHeight - 110;
-    document.body.classList.toggle("keyboard", Boolean(keyboard));
-    if(keyboard) document.body.style.setProperty("--space", (window.visualViewport.height-295)+"px");
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    ratio = Math.min(window.devicePixelRatio||1,2);
+    const viewport=window.visualViewport;
+    if (viewport) {
+      document.body.style.setProperty("--view-height",viewport.height+"px");
+      document.body.style.setProperty("--view-top",viewport.offsetTop+"px");
+    }
+    w=canvas.clientWidth;
+    h=canvas.clientHeight;
+    ratio=Math.min(window.devicePixelRatio||1,2);
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)) {
       canvas.width=Math.round(w*ratio);
       canvas.height=Math.round(h*ratio);
     }
+    pixels=Math.max(.5,h/450);
     const homeHeight=phase==="surface" ? $("home").offsetHeight : Math.max(540,h);
     horizon=homeHeight*.46-window.scrollY;
     flight=Math.min(w*.25,144);
     scale=Math.min(1.44,w/320,homeHeight/558);
-    const rect=$(phase==="end"?"finisher":"swimmer").getBoundingClientRect();
-    stageHeight=rect.height;
-    diverScale=descent ? Math.min(1.32,w/263,stageHeight/174) : Math.min(1.18,stageHeight/173);
-    diverY=rect.top+stageHeight*(descent ? .56 : .51);
+    if (phase==="end") finalPip=$("finisher").getBoundingClientRect();
+    if (descent) {
+      if (descent.done) card={width:cargo.offsetWidth,height:cargo.offsetHeight};
+      else reward=$("emblem").getBoundingClientRect();
+    }
     if (motion.matches) requestDraw();
   }
   function requestDraw() {
@@ -480,70 +596,80 @@ const Ocean = (() => {
   function render(now) {
     frame=0;
     const still=motion.matches;
-    const dt=last ? Math.min((now-last)/1000,.065) : 0;
+    const dt=last?Math.min((now-last)/1000,.065):0;
     if (!still) clock+=dt;
     last=now;
     const t=still?1.85:clock+.86;
     const age=phase==="launch"?(now-launchTime)/1000:phase==="surface"?0:10;
     const dive=still && phase==="launch"?1:ease((age-.79)/.75);
-    if (descent?.done && still) completeDive();
-    else if (descent && (descent.done || descent.landed < 1.2)) advance(now);
-    if (descent) shade=ease((descent.travel-28)/72);
-    else shade=still ? 0 : Math.max(0,shade-dt*2.6);
-    const y=mix(horizon,-40,dive);
+    if (descent?.done) advance(now,still);
+    else if (descent && descent.landed<1.4) {
+      descent.elapsed=Math.max(descent.elapsed,(now-descent.began)/1000);
+      descent.landed=descent.elapsed-descent.duration;
+    }
+    else if (!descent) anchor=mix(startLine,.27,still?1:ease((now-promptTime)/2300));
+    const y=phase==="end"?-40:mix(horizon,h*anchor-depth*pixels,dive);
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.lineJoin="round";ctx.lineCap="round";
     if (y>-22) {
       sky(y,t);
-      wave(y-8,t,5,3,"#60d5d6");
+      if (dive<1) wave(y-8,t,5,3,"#60d5d6");
+      if (dive>0) boat(y,t,dive);
     }
-    underwater(y,t,depth*14+dive*horizon,dive);
-    if (y>-22) surface(t,age,y);
+    underwater(y,t,Math.max(0,horizon-y),dive);
+    if (dive<1 && y>-22) surface(t,age,y);
     if (phase==="launch" && age>=.82 && !still) {
-      const k=clamp((age-.82)/.72);
-      // The controls are hidden until the camera settles. Use their future
-      // position for the last part of the dive, then hand off to the round.
-      const target=diverY;
-      diverY=mix(horizon+scale*66,target,ease(k)) + sin(Math.PI*k)*Math.min(68,h*.075);
-      const size=diverScale;
-      diverScale=mix(scale,size,ease(k));
-      swim(t,k);
-      diverY=target;diverScale=size;
-    } else if (descent) awardDive(t,descent);
-    else if (phase==="play" || phase==="end") swim(t,1);
+      const k=ease((age-.82)/.72);
+      const ty=mix(horizon+scale*66,h*.63,k)+sin(Math.PI*k)*Math.min(68,h*.075);
+      swimmerAt(w/2+flight,ty,mix(scale,Math.min(.56,w/840,h/896),k),TAU*.43*(k-1),t,(1-k)*.75);
+    }
     if (phase==="launch" && dive>=1) {
       phase="play";
       document.body.dataset.scene="play";
+      resetDive();
       entered();
-      layout();
     }
+    if (phase==="play") {
+      ruler(y,descent);
+      if(descent) {
+        gates(descent);
+        diveTag(t,descent);
+      }
+      swim(t);
+    } else if (phase==="end") swim(t);
     if(!still) requestDraw();
   }
 
   function begin(callback) {
     if (phase==="launch") return;
-    phase="launch"; document.body.dataset.scene="launch";
+    phase="launch";document.body.dataset.scene="launch";
     launchTime=performance.now();
     entered=callback;
-    descent=null;
-    shade=depth=0;
+    descent=swimmer=null;
+    depth=0;
+    startLine=anchor=.27;
     splash=Array.from({length:32},(_,i)=>({
-      v:(i%2?1:-1)*(35+Math.random()*162), s:125+Math.random()*265,r:1+Math.random()*4.5,
+      v:(i%2?1:-1)*(35+Math.random()*162),s:125+Math.random()*265,r:1+Math.random()*4.5,
     }));
     layout();
     requestDraw();
   }
-  function descend(to, update, done) {
-    const points=to-depth;
+  function descend(total,name,crossed,done) {
+    const points=total-depth/metersPerPoint;
     if (!points || motion.matches) {
-      depth=to;
-      $("score").textContent=depth+" m";
-      update(points);
-      done();
+      depth=total*metersPerPoint;
+      $("depth").textContent=depth+" m";
+      done(true);
     } else {
+      const tier=tiers.find(tier=>tier.points===points);
+      cargo.hidden=false;
+      cargo.style.opacity=0;
+      cargo.style.setProperty("--prize",tier.color);
+      cargo.textContent="“"+name+"”";
       descent={
-        points, from:depth, began:performance.now(), duration:.4+points*.021,
-        initialSize:diverScale, initialY:diverY, shown:0, update, done,
+        points, tier, from:depth, start:anchor, began:performance.now(),
+        duration:3.04+(points-10)*.012, origin:swimmer || origin,
+        shown:depth, passed:[], crossed, done,
       };
     }
     layout();
@@ -551,12 +677,13 @@ const Ocean = (() => {
   }
   function completeDive() {
     if (!descent?.done) return;
-    const run=descent;
-    run.began=performance.now()-(run.duration+1.4)*1000;
-    advance(performance.now());
+    advance(performance.now(),true);
     requestDraw();
   }
   function resetDive() {
+    origin=swimmer || {x:w*.75,y:h*.63};
+    promptTime=performance.now();
+    startLine=anchor;
     descent=null;
     layout();
   }
@@ -569,8 +696,8 @@ const Ocean = (() => {
   window.addEventListener("resize",layout);
   window.addEventListener("scroll",layout,{passive:true});
   window.visualViewport?.addEventListener("resize",layout);
+  window.visualViewport?.addEventListener("scroll",layout);
   motion.addEventListener("change",layout);
-  new ResizeObserver(layout).observe($("swimmer"));
   layout();
   requestDraw();
   return {begin,descend,completeDive,resetDive,finish};

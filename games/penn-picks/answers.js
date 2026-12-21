@@ -2,11 +2,11 @@
 // The first name in each entry appears on the score sheet. "|" adds aliases.
 const PennPicks = (() => {
   const tiers = [
-    { label: "Campus classic", points: 10, symbol: "🟥" },
-    { label: "Familiar", points: 30, symbol: "🟧" },
-    { label: "Uncommon", points: 60, symbol: "🟨" },
-    { label: "Deep cut", points: 85, symbol: "🟦" },
-    { label: "Penn legend", points: 100, symbol: "💎" },
+    { label: "Campus classic", points: 10, symbol: "🟥", color: "#cce6ff" },
+    { label: "Familiar", points: 30, symbol: "🟧", color: "#ffae74" },
+    { label: "Uncommon", points: 60, symbol: "🟨", color: "#54e2ff" },
+    { label: "Deep cut", points: 85, symbol: "🟦", color: "#c4a0ff" },
+    { label: "Penn legend", points: 100, symbol: "💎", color: "#ffdd71" },
   ];
 
   const set = [
@@ -596,6 +596,6 @@ const PennPicks = (() => {
     return { id, subject, prompt, hint, entries, match };
   });
 
-  return { rounds, tiers };
+  return { rounds, tiers, metersPerPoint: 10 };
 })();
 if (typeof module === "object") module.exports = PennPicks;
