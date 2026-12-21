@@ -5,7 +5,7 @@ const PennPicks = (() => {
     { label: "Campus classic", points: 10, symbol: "🟥" },
     { label: "Familiar", points: 30, symbol: "🟧" },
     { label: "Uncommon", points: 60, symbol: "🟨" },
-    { label: "Rare", points: 85, symbol: "🟦" },
+    { label: "Deep cut", points: 85, symbol: "🟦" },
     { label: "Penn legend", points: 100, symbol: "💎" },
   ];
 

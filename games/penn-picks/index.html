@@ -9,10 +9,10 @@
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
   <meta property="og:description" content="Five questions. 25 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <script defer src="./answers.js"></script>
-  <script defer src="./ocean.js?v=3"></script>
-  <script defer src="./game.js?v=3"></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script defer src="./answers.js?v=4"></script>
+  <script defer src="./ocean.js?v=4"></script>
+  <script defer src="./game.js?v=4"></script>
 </head>
 <body data-scene="surface">
   <canvas id="ocean" aria-hidden="true"></canvas>
@@ -63,9 +63,14 @@
             <button class="plain" type="button" id="skip">Skip</button>
           </form>
           <div id="reveal" hidden>
-            <h3 id="pick" tabindex="-1"></h3>
-            <p id="other"></p>
-            <button class="primary" type="button" id="next">Next question</button>
+            <h3 id="pick"></h3>
+            <div id="gain"></div>
+            <div id="rank"></div>
+            <button id="fast" type="button" aria-label="Finish dive" aria-describedby="pick" hidden></button>
+            <div id="landed" hidden>
+              <p id="other"></p>
+              <button class="primary" type="button" id="next" aria-describedby="pick gain rank other">Next question</button>
+            </div>
           </div>
         </div>
       </div>

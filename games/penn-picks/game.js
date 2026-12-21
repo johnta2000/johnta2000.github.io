@@ -14,12 +14,13 @@
   let picks, round, deadline, frame, active = false;
   let sound = false, audio;
 
-  function chime(up) {
+  function chime(up, tier = -1, final = true) {
     if (!sound || !window.AudioContext) return;
     try {
       audio ??= new AudioContext();
       if (audio.state === "suspended") audio.resume();
-      const notes = up ? [523, 659, 784] : [392, 330];
+      const pitch = [392, 494, 587, 740, 880][tier] || 523;
+      const notes = up ? (final ? [pitch, pitch * 1.25, pitch * 1.5] : [pitch]) : [392, 330];
       notes.forEach((hz, i) => {
         const tone = audio.createOscillator();
         const gain = audio.createGain();
@@ -57,9 +58,11 @@
 
   function ask() {
     round = rounds[picks.length];
+    $("board").classList.remove("scoring");
     $("board").hidden = false;
     $("reveal").hidden = true;
     $("form").hidden = false;
+    Ocean.resetDive();
     $("progress").textContent = "Question " + (picks.length + 1) + " of " + rounds.length;
     $("prompt").textContent = round.prompt;
     $("hint").textContent = round.hint;
@@ -88,6 +91,46 @@
   }
   $("play").onclick = $("replay").onclick = start;
 
+  // The answer is locked in, but the player sees only the tiers Pip has passed.
+  function reveal(answer, reason) {
+    const fast = $("fast"), gain = $("gain"), rank = $("rank");
+    const animated = answer && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let tier = -1;
+    const points = answer?.points || 0;
+    rank.textContent = "";
+    gain.textContent = "+0 m";
+    gain.style.removeProperty("--prize");
+    fast.hidden = !animated;
+    $("landed").hidden = true;
+    if (animated) fast.focus({ preventScroll: true });
+
+    Ocean.descend(score(), meters => {
+      const label = "+" + meters + " m";
+      if (gain.textContent !== label) gain.textContent = label;
+      const reached = tiers.findLastIndex(item => item.points <= meters);
+      if (reached === tier) return;
+      tier = reached;
+      rank.textContent = tiers[tier].label;
+      const final = meters === points;
+      gain.style.setProperty("--prize", ["#ffd3be", "#ffce98", "#ffe783", "#a8faff", "#ffdf76"][tier]);
+      if (animated) {
+        rank.animate?.([{ opacity: .25, transform: "translateY(9px)" }, { opacity: 1, transform: "none" }], { duration: 175 });
+        gain.animate?.([{ transform: "scale(1)" }, { transform: final ? "scale(1.17)" : "scale(1.06)", offset: .35 },
+          { transform: "scale(1)" }], { duration: final ? 410 : 200, easing: "ease-out" });
+      }
+      chime(true, tier, final);
+    }, () => {
+      if (!answer) {
+        rank.textContent = reason;
+        chime(false);
+      }
+      fast.hidden = true;
+      $("landed").hidden = false;
+      if (!rules.open) $("next").focus({ preventScroll: true });
+    });
+  }
+  $("fast").onclick = () => Ocean.completeDive();
+
   function finish(answer, reason) {
     if (!active || rules.open) return;
     if (Date.now() >= deadline) {
@@ -97,19 +140,16 @@
     active = false;
     cancelAnimationFrame(frame);
     picks.push(answer || { name: reason, points: 0, symbol: "⬜" });
+    input.blur();
+    window.scrollTo(0, 0);
+    $("board").classList.add("scoring");
     $("form").hidden = true;
     $("reveal").hidden = false;
-    Ocean.descend(score());
-    $("timebar").classList.remove("urgent");
-    $("timebar").style.transform = "scaleX(1)";
-    $("timer").textContent = (answer ? answer.label + "  ·  +" + answer.points : reason + "  ·  +0") + " m";
-    $("pick").textContent = answer?.name || "No points this time";
+    $("pick").textContent = answer?.name || round.subject;
     const example = round.entries.find(entry => entry.points > (answer?.points || 0));
     $("other").textContent = example ? (answer ? "A rarer pick" : "One answer") + " — " + example.name + " (+" + example.points + " m)" : "That’s as rare as it gets.";
     $("next").textContent = picks.length === rounds.length ? "See results" : "Next question";
-    $("next").setAttribute("aria-describedby", "timer pick other");
-    $("next").focus({ preventScroll: true });
-    chime(Boolean(answer));
+    reveal(answer, reason);
   }
 
   input.oninput = () => $("feedback").replaceChildren();
@@ -134,7 +174,7 @@
   };
   $("skip").onclick = () => finish(null, "Skipped");
   $("next").onclick = () => {
-    if (active) return;
+    if (active || $("landed").hidden) return;
     if (picks.length < rounds.length) ask();
     else results();
   };
@@ -160,6 +200,7 @@
   }
 
   function results() {
+    $("board").classList.remove("scoring");
     $("board").hidden = true;
     $("results").hidden = false;
     $("total").textContent = score() + " m";

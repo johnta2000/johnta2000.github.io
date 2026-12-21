@@ -92,9 +92,9 @@ header { padding: 18px 0; margin-inline: -8px }
 #swimmer { height: clamp(98px, 22svh, 210px) }
 #finisher { height: clamp(84px, 14svh, 140px) }
 #game { animation: appear .32s ease-out both }
-#reveal:not([hidden]) { animation: appear .22s ease-out both }
+#landed:not([hidden]) { animation: appear .24s ease-out both }
 @keyframes appear { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: translateY(0) } }
-@media (prefers-reduced-motion:reduce) { #game, #reveal:not([hidden]) { animation: none } }
+@media (prefers-reduced-motion:reduce) { #game, #landed:not([hidden]) { animation: none } }
 .status { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
 #progress { color: var(--muted) }
 .rail { background: #ffffff40; height: 4px; border-radius: 5px; margin: 12px 0 0; overflow: hidden }
@@ -125,7 +125,35 @@ input::placeholder { color: #737d89 }
 .submit { flex: none; color: white; background: var(--ink); border-radius: 9px }
 #feedback { min-height: 44px; display: grid; place-items: center; font-size: 15px; color: #ffe3a6 }
 #feedback button { text-decoration: underline; text-underline-offset: 3px }
-#pick { font-size: 23px; margin: 25px 0 5px; letter-spacing: -.03em; overflow-wrap: anywhere }
+#board { position: relative }
+#board.scoring .rail { visibility: hidden }
+#board.scoring #prompt, #board.scoring #timer { display: none }
+#board.scoring #swimmer { height: clamp(135px, 100svh - 435px, min(38svh, 390px)) }
+#pick { font-size: clamp(17px, 2.6svh, 22px); font-weight: 550; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance }
+#gain {
+  color: var(--prize, #ffe09a);
+  font: 800 clamp(50px, 9svh, 82px)/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+  margin: 4px auto;
+  text-shadow: 0 3px 0 #00103a44;
+}
+#rank { font: bold clamp(27px, 4.6svh, 38px)/1.15 var(--serif); letter-spacing: -.04em; min-height: 1.15em }
+#fast { position: absolute; inset: 0; width: 100%; min-height: 100%; cursor: pointer }
+#game #fast:focus-visible { outline: none }
+#other { margin: 14px auto 0 }
+#next { margin-top: clamp(14px, 3.6svh, 32px) }
+@media (max-height: 580px) {
+  #board.scoring #swimmer { height: 115px }
+  #board.scoring .rail { margin-top: 0 }
+  #other { margin-top: 7px }
+}
+@media (max-height: 460px) {
+  #game:has(.scoring) header { display: none }
+  #board.scoring { padding-top: 5px }
+  #gain { font-size: 38px }
+  #rank { font-size: 23px }
+}
 #reveal, #results { padding-bottom: 35px }
 #results { padding-top: clamp(8px, 3vh, 36px) }
 #total { font-size: 48px; margin: 8px 0 4px }
