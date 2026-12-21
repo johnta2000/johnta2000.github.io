@@ -10,12 +10,12 @@
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
   <meta property="og:description" content="Seven questions. 25 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="stylesheet" href="./style.css?v=12">
   <script defer src="./answers.js?v=11"></script>
   <script defer src="./ocean.js?v=10"></script>
-  <script defer src="./crew.js?v=10"></script>
+  <script defer src="./crew.js?v=12"></script>
   <script defer src="./sound.js?v=10"></script>
-  <script defer src="./game.js?v=10"></script>
+  <script defer src="./game.js?v=12"></script>
 </head>
 <body data-scene="surface">
   <canvas id="ocean" aria-hidden="true"></canvas>
@@ -38,10 +38,16 @@
         </div>
         <div id="join-note" role="status"></div>
       </form>
-      <div class="actions">
+      <div id="home-buttons" class="actions">
         <button type="button" class="plain" id="invite">Invite friends</button>
+        <button type="button" class="plain" id="show-board" aria-controls="preview">Leaderboard</button>
         <button type="button" class="plain help">How to play</button>
       </div>
+      <section id="preview" aria-labelledby="preview-title" hidden>
+        <h2 id="preview-title" tabindex="-1">Leaderboard</h2>
+        <div id="preview-rows" class="leaders" aria-live="polite"></div>
+        <button type="button" id="hide-board" class="plain">Back to game</button>
+      </section>
       <input readonly hidden id="invite-link" aria-label="Copy invite link">
       <div class="issue">Schuylkill River <span>·</span> <span id="edition">No. 2</span></div>
       <a href="./" id="latest" hidden>Play the latest set</a>
@@ -117,11 +123,22 @@
           <textarea id="copy" aria-label="Score to copy" readonly hidden></textarea>
         </div>
         <nav id="views" aria-label="Dive results">
-          <button type="button" aria-controls="standings" aria-pressed="true">Standings</button>
+          <button type="button" aria-controls="standings" aria-pressed="true">Leaderboard</button>
           <button type="button" aria-controls="compare" aria-pressed="false">Compare picks</button>
           <button type="button" aria-controls="breakdown" aria-pressed="false">My dive</button>
         </nav>
-        <section id="standings" aria-label="First dives"></section>
+        <section id="standings" aria-label="First dives">
+          <div id="board-rows" class="leaders" aria-live="polite"></div>
+          <button class="plain" type="button" id="refresh-scores" hidden>Refresh scores</button>
+          <form id="add-scores" hidden>
+            <label for="score-link">Add a friend’s score</label>
+            <div class="join-line">
+              <input id="score-link" type="text" maxlength="32000" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste score link or message" required>
+              <button class="primary" type="submit">Add</button>
+            </div>
+            <div id="add-note" role="status"></div>
+          </form>
+        </section>
         <section id="compare" aria-label="Everyone’s picks" hidden></section>
         <section id="breakdown" aria-label="My answers" hidden></section>
         <p class="center" id="board-note" role="status"></p>
@@ -142,7 +159,7 @@
     <p>Your first match counts. If your answer isn’t on the list, try again.</p>
     <div id="tiers"></div>
     <p>Each point adds 10 m. Skips and timeouts add zero. We rank answers by hand.</p>
-    <p id="crew-rules">Share a link to play together. Only your first completed dive counts. Friends see your picks after they finish.</p>
+    <p id="crew-rules">Your first dive counts. Share your score link after playing. Open a friend’s score link or paste it on the leaderboard to compare picks.</p>
     <button class="primary" id="gotit" type="button">Got it</button>
   </dialog>
 </body>

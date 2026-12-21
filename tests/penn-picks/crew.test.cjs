@@ -86,7 +86,7 @@ test("different invitations keep scores separate and blocked storage still suppo
   const open = browser();
   const original = open();
   play(original,"Pip",60);
-  const separate = open(browser()().url(false));
+  const separate = open("https://www.john-ta.com/games/penn-picks/#crew="+"f".repeat(24)+"&set=2");
   assert.equal(separate.count,0);
   assert.equal(separate.name,"Pip");
   const temporary = browser(true)(original.url(true));
@@ -97,7 +97,7 @@ test("different invitations keep scores separate and blocked storage still suppo
 
 test("a player who started separately can join with their original dive", () => {
   const open = browser();
-  const a = open(), b = browser()();
+  const a = open(), b = browser()("https://www.john-ta.com/games/penn-picks/#crew="+"b".repeat(24)+"&set=2");
   play(a,"Sam",30);
   play(b,"Bea",60);
   const invited = open(b.url(true));
@@ -124,4 +124,36 @@ test("a legacy result link opens the five-question edition and current invites p
   assert.equal(live.rounds.length,7);
   assert.equal(live.seconds,25);
   assert.equal(live.maxScore,700);
+});
+
+test("the main URL keeps an existing player's first score, even from the old random rooms", () => {
+  const device = browser();
+  const old = device("https://www.john-ta.com/games/penn-picks/#crew="+"d".repeat(24)+"&set=2");
+  play(old,"Sam",30);
+  const main = device();
+  assert.notEqual(old.room,main.room);
+  assert.equal(main.id,old.id);
+  assert.equal(main.name,"Sam");
+  assert.equal(main.players[0].score,210);
+  assert.equal(main.players[0].me,true);
+});
+
+test("paste a shared message, a friend's old link and duplicates into one board", async () => {
+  const home = browser(), me=home(), other=browser()();
+  play(me,"Pip",30);
+  play(other,"Jay",60);
+  const old = browser()("https://www.john-ta.com/games/penn-picks/#crew="+"e".repeat(24)+"&set=2");
+  play(old,"Zoe",85);
+  assert.ok(me.addScores(old.url(false)));
+  assert.match(me.addScores(old.url(true).replace("set=2","set=1")),/another set/);
+  assert.ok(me.addScores("https://example.com/#crew=wrong"));
+  assert.equal(me.count,1);
+  assert.equal(me.addScores("Jay · Penn Picks #2 · 420/700 pts\n"+other.url(true)+"\n"+old.url(true)+"."),"");
+  assert.deepEqual(Array.from(home().players,p=>p.score),[595,420,210]);
+  assert.match(me.addScores(other.url(true)),/already/);
+  const spectator = browser()(me.url(true));
+  assert.equal(spectator.players.length,0);
+  const preview = await spectator.preview();
+  assert.deepEqual(Array.from(preview,p=>p.score),[595,420,210]);
+  assert.ok(preview.every(p=>!("picks" in p)));
 });

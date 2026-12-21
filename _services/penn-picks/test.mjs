@@ -48,7 +48,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { runInNewContext } from "node:vm";
 
-test("one invite, five browsers, no manual merging or upload of friends’ answers", async () => {
+test("ordinary game URL, five browsers, no manual merging or upload of friends’ answers", async () => {
   const t = db(), calls = [];
   let offline = false;
   const source = readFileSync(new URL("../../games/penn-picks/crew.js",import.meta.url),"utf8");
@@ -63,7 +63,7 @@ test("one invite, five browsers, no manual merging or upload of friends’ answe
       calls.push(args[0]);
       const post = path==="dives:finish";
       assert.equal(url,"https://example-000.convex.cloud/api/"+(post?"mutation":"query"));
-      const value = post ? await t.mutation(api.finish,args[0]) : await t.query(api.list,args[0]);
+      const value = post ? await t.mutation(api.finish,args[0]) : await t.query(path==="dives:scores" ? api.scores : api.list,args[0]);
       return {ok:true,json:async()=>({status:"success",value})};
     };
     return (link="https://example.test/")=>runInNewContext(source+'\nPennCrew.open("https://example-000.convex.cloud")',
@@ -72,7 +72,7 @@ test("one invite, five browsers, no manual merging or upload of friends’ answe
   }
   const devices = Array.from({length:5},browser);
   const invite = devices[0]().url(false);
-  const group = devices.map(open=>open(invite));
+  const group = devices.map(open=>open());
   for (const [i,room] of group.entries()) {
     const name = ["Ana","Jay","Sam","Tia","Jay"][i];
     assert.equal(room.join(name),"");
@@ -93,7 +93,15 @@ test("one invite, five browsers, no manual merging or upload of friends’ answe
     assert.deepEqual(Array.from(room.players,p=>p.score),[700,595,420,420,70]);
     assert.equal(new Set(room.players.map(p=>p.name)).size,5);
   }
+  const watcher = browser()();
+  const preview = await watcher.preview();
+  assert.deepEqual(Array.from(preview,p=>p.score),[700,595,420,420,70]);
+  assert.ok(preview.every(p=>!p.picks && !p.me));
+  assert.deepEqual(Object.keys(calls.at(-1)).sort(),["issue","room"]);
+  assert.equal(watcher.players.length,0);
+  assert.equal((await browser()(invite.replace(group[0].room,"c".repeat(24))).preview()).length,0);
   const reloaded=devices[1](invite);
+  assert.ok(reloaded.posted);
   assert.equal(reloaded.join("Jay"),"");
   offline=true;
   await reloaded.sync();
@@ -116,4 +124,17 @@ test("vintage dives remain separate from the new seven-prompt board", async () =
   assert.deepEqual(await t.query(api.list,key(1)),[]);
   await assert.rejects(t.mutation(api.finish,{...old,issue:"2"}));
   await assert.rejects(t.mutation(api.finish,{...score(2),issue:"1"}));
+});
+
+test("before playing, only names and totals are public, computed from every canonical answer", async () => {
+  const {scoreSummary} = await import("./convex/scoring.js");
+  game.rounds.forEach((round,i) => round.entries.forEach((entry,n) => {
+    const picks=game.rounds.map((_,j) => j===i ? n : -1);
+    assert.equal(scoreSummary({picks}).score,entry.points);
+  }));
+  const t = db(), {issue,room,id} = key(1);
+  await t.mutation(api.finish,score(1));
+  assert.deepEqual(await t.query(api.scores,{issue,room}),[{name:"Pip 1",id,score:50}]);
+  await assert.rejects(t.query(api.scores,{issue,room:"invalid"}));
+  assert.deepEqual(await t.query(api.scores,{issue:"1",room}),[]);
 });

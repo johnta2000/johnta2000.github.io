@@ -4,6 +4,9 @@ const PennCrew = (() => {
   const { rounds, issue } = typeof module === "object" ? require("./answers.js") : PennPicks;
   const prefix = "penn-picks." + issue + ".";
   const maxSize = 12;
+  // The normal URL is one board per set. Keep previously issued group
+  // links in their original rooms so their members can still find them.
+  const common = "000000000000000000000000";
   const validID = id => typeof id === "string" && /^[0-9a-f]{24}$/.test(id);
   function newID() {
     const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -30,16 +33,21 @@ const PennCrew = (() => {
   function valid(row) {
     return row && validID(row.id) && !!row.name && nickname(row.name) === row.name && validPicks(row.picks);
   }
-  function standings(rows, id) {
+  function rank(rows, id) {
     const players = rows.map(row => {
-      const picks = decode(row.picks);
       // Two friends can pick the same nickname before they see each other's links.
       const same = rows.filter(p => nameKey(p.name) === nameKey(row.name)).map(p => p.id).sort();
       const name = same.length > 1 ? row.name + " #" + (same.indexOf(row.id)+1) : row.name;
-      return { name, me: row.id === id, picks, score: picks.reduce((a,p) => a+p.points,0) };
+      return { name, me: row.id === id, picks:row.picks, score:row.score };
     }).sort((a,b) => b.score-a.score || a.name.localeCompare(b.name));
     players.forEach((p,i) => p.rank = i && players[i-1].score === p.score ? players[i-1].rank : i+1);
     return players;
+  }
+  function standings(rows,id) {
+    return rank(rows.map(row => {
+      const picks = decode(row.picks);
+      return {...row,picks,score:picks.reduce((a,p) => a+p.points,0)};
+    }),id);
   }
   function overlap(players, i) {
     const mine = players.find(p => p.me).picks[i];
@@ -49,7 +57,7 @@ const PennCrew = (() => {
     const others = players.filter(p => !p.me && p.picks[i] === mine).map(p => p.name);
     if (!others.length) return "Only you picked this.";
     if (others.length === players.length-1) return "Everyone picked the same answer.";
-    return "You matched " + new Intl.ListFormat("en").format(others) + ".";
+    return "You matched " + (Intl.ListFormat ? new Intl.ListFormat("en").format(others) : others.join(", ")) + ".";
   }
 
   // A portable board works even without a score service. The fragment stays
@@ -91,10 +99,13 @@ const PennCrew = (() => {
     const params = new URLSearchParams(location.hash.slice(1));
     const invited = validID(params.get("crew"));
     const last = get("last");
-    const room = invited ? params.get("crew") : validID(last) ? last : newID();
+    const room = invited ? params.get("crew") : common;
     const malformed = params.has("crew") && !invited;
     const key = room + ".";
-    const storedID = get(key + "player");
+    // Keep the same identity when someone returns with an old score link.
+    // Nothing is posted just because the page loaded.
+    const previousRoom = validID(last) && last !== room ? last : null;
+    const storedID = get(key + "player") || (room === common && previousRoom && get(previousRoom+".player"));
     const id = validID(storedID) ? storedID : newID();
     set(key+"player", id);
     const board = new Map();
@@ -126,8 +137,16 @@ const PennCrew = (() => {
     const rows = () => Array.from(board.values());
     const save = () => set(key+"board",JSON.stringify(rows()));
     restore();
-    if (invited && params.has("scores")) {
-      merge(unpack(params.get("scores")),false);
+    if (!online && room === common && !invited && !board.size && previousRoom) {
+      // Preserve this browser's previously assembled link-only leaderboard.
+      try {
+        const old = JSON.parse(get(previousRoom+".board"));
+        if (Array.isArray(old)) { merge(old,true); save(); }
+      } catch { /* Invalid cache */ }
+    }
+    const incoming = invited && !online ? unpack(params.get("scores")) : [];
+    if (incoming.length) {
+      merge(incoming,false);
       save();
     }
     const mine = () => board.get(id);
@@ -166,21 +185,37 @@ const PennCrew = (() => {
       }
       save();
     }
-    async function update() {
-      const identity = {issue,room,id,token};
-      const args = registered ? identity : {...identity,name:mine().name,picks:mine().picks};
+    async function request(action,args) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7500);
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
-        const res = await fetch(endpoint + (registered ? "/api/query" : "/api/mutation"), {
+        const res = await fetch(endpoint + (action === "finish" ? "/api/mutation" : "/api/query"), {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({path:registered ? "dives:list" : "dives:finish",
-            args:[args],format:"convex_encoded_json"}),
+          body:JSON.stringify({path:"dives:"+action,args:[args],format:"convex_encoded_json"}),
           signal:controller.signal, credentials:"omit", redirect:"error",
         });
         if (!res.ok) throw Error("Unable to sync.");
         const {status,value} = await res.json();
         if (status !== "success") throw Error("Unable to sync.");
+        return value;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    // The home page can show the order without revealing anyone's answers.
+    async function preview() {
+      if (!online) return standings(rows(),id).map(({name,score,me,rank})=>({name,score,me,rank}));
+      const leaders = await request("scores",{issue,room});
+      if (!Array.isArray(leaders) || leaders.length > maxSize ||
+          !leaders.every(p => validID(p.id) && p.name && nickname(p.name)===p.name &&
+            Number.isInteger(p.score) && p.score>=0 && p.score<=rounds.length*100)) throw Error("Invalid scores.");
+      return rank(leaders,id);
+    }
+    async function update() {
+      const identity = {issue,room,id,token};
+      const args = registered ? identity : {...identity,name:mine().name,picks:mine().picks};
+      try {
+        const value = await request(registered ? "list" : "finish",args);
         if (value?.full) { state = "full"; return; }
         if (!Array.isArray(value) || value.length > maxSize || !value.every(valid) ||
             !value.some(p => p.id === id) || new Set(value.map(p=>p.id)).size !== value.length) {
@@ -193,11 +228,10 @@ const PennCrew = (() => {
         merge(value,true);
         if (prior !== JSON.stringify(rows())) save();
         registered = true;
+        set(key+"posted",id);
         state = "live";
       } catch {
         state = "offline";
-      } finally {
-        clearTimeout(timer);
       }
     }
     function sync() {
@@ -205,13 +239,34 @@ const PennCrew = (() => {
       if (!inFlight) inFlight = update().finally(() => { inFlight = null; });
       return inFlight;
     }
+    // Also accept a whole copied share message. Never navigate to a pasted
+    // link or send somebody else's dive to a server.
+    function addScores(text) {
+      if (online || !mine()) return "Complete your dive first.";
+      const found = [];
+      let otherSet = false;
+      for (const match of text.slice(0,32000).matchAll(/https:\/\/(?:www\.)?john-ta\.com\/games\/penn-picks\/?#([^\s<>"']+)/gi)) {
+        const parts = new URLSearchParams(match[1].replace(/[.,;!?)\]]+$/,""));
+        if (!validID(parts.get("crew"))) continue;
+        if ((parts.get("set") || "1") !== issue) { otherSet=true; continue; }
+        found.push(...unpack(parts.get("scores")));
+      }
+      if (!found.length) return otherSet ? "That score is from another set." : "Ask your friend to use Share score and paste the full link here.";
+      const prior = board.size;
+      merge(found,false);
+      if (board.size === prior) return board.size === maxSize ? "This board is full." : "Those scores are already here.";
+      save();
+      return "";
+    }
     function url(results) {
       set("last",room);
       const base = "https://www.john-ta.com/games/penn-picks/#crew=" + room + "&set=" + issue;
       return results && mine() && !registered ? base + "&scores=" + pack(rows()) : base;
     }
     return {
-      join, record, url, mine, sync, online, get state() { return state; }, invited, room, id, malformed, previous,
+      join, record, url, mine, sync, online, preview, addScores, common:room===common, incoming:incoming.length > 0,
+      get posted() { return get(key+"posted") === id; },
+      get state() { return state; }, invited, room, id, malformed, previous,
       refresh() { restore(); },
       get name() { return mine()?.name || nickname(get(key+"name")) || sharedNickname() || nickname(get("nickname")); },
       get persistent() { return persistent; },

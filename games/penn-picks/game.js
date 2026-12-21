@@ -27,26 +27,57 @@
     $("join-note").textContent = message;
     $("join-note").classList.toggle("error", error);
   }
+  if (crew.online) $("crew-rules").textContent =
+    "Your first dive counts. Players on this board can see your nickname and score. They can compare picks after they finish.";
   function welcome() {
-    $("play").textContent = crew.mine() ? "View scores" : crew.previous() ? "Use my dive" : "Dive in";
+    const saved = !!crew.mine(), needsPost = crew.online && !crew.posted && (saved || crew.previous());
+    $("play").textContent = needsPost ? "Post my score" : saved ? "Leaderboard" : crew.previous() ? "Use my dive" : "Dive in";
+    $("show-board").hidden = saved && !needsPost;
+    $("invite").textContent = !crew.online && saved ? "Share score" : "Invite friends";
     if (crew.malformed) joinNote("Incomplete invite. Ask for the full link.",true);
-    else if (crew.mine()) joinNote("First dive saved. Replays are for practice.");
+    else if (needsPost) joinNote("Share your saved first dive and nickname on this board.");
+    else if (saved) joinNote("First dive saved. Replays are for practice.");
     else if (crew.previous()) joinNote("Add your first dive to this group to compare.");
-    else if (crew.online) joinNote(crew.invited ? "Finish to share your nickname and picks." : "Friends with your link can compare picks.");
-    else if (crew.invited) joinNote("You’re invited! Finish to compare picks.");
-    else joinNote("Friends will see this name on the board.");
+    else if (crew.online) joinNote(crew.common ? "Your nickname and score will appear on the Penn Picks board." : "Finish to share your nickname and picks with this group.");
+    else if (crew.count) joinNote("Finish to compare picks with your friends.");
+    else joinNote("Share your score link after you play.");
   }
   welcome();
+  async function showPreview() {
+    $("join").hidden = $("intro").hidden = $("home-buttons").hidden = $("invite-link").hidden = true;
+    $("preview").hidden = false;
+    $("hide-board").textContent = crew.previous() ? "Back to game" : "Play this set";
+    $("preview-title").focus({ preventScroll: true });
+    const rows = $("preview-rows");
+    rows.replaceChildren(node("p","Loading scores…"));
+    try {
+      const players = await crew.preview();
+      rows.replaceChildren(players.length ? leaderboard(players) : node("p",crew.online ?
+        "No scores yet. Be the first to dive!" :
+        "No scores on this device yet. Finish a dive or open a friend’s score link."));
+    } catch {
+      rows.replaceChildren(node("p","Couldn’t load scores. Please try again."));
+    }
+  }
+  $("show-board").onclick = showPreview;
+  $("hide-board").onclick = () => {
+    $("preview").hidden = true;
+    $("join").hidden = $("intro").hidden = $("home-buttons").hidden = false;
+    welcome();
+    ($("show-board").hidden ? $("play") : $("show-board")).focus();
+    window.scrollTo(0,0);
+  };
   nick.oninput = () => {
     $("invite-link").hidden = true;
     nick.removeAttribute("aria-invalid");
     welcome();
   };
   $("invite").onclick = async () => {
-    const url = crew.url(false);
+    const sharing = !crew.online && !!crew.mine();
+    const url = crew.url(sharing);
     try {
       await navigator.clipboard.writeText(url);
-      joinNote("Invite copied. Share it in your group chat.");
+      joinNote(sharing ? "Score link copied. Send it to your friends." : "Invite copied. Share it in your group chat.");
     } catch {
       joinNote("Copy this link for your group.");
       $("invite-link").hidden = false;
@@ -56,7 +87,7 @@
   };
   $("join").onsubmit = event => {
     event.preventDefault();
-    if ($("home").hidden) return;
+    if ($("home").hidden || !$("preview").hidden) return;
     player = PennCrew.nickname(nick.value);
     const error = crew.join(player);
     if (error) {
@@ -70,12 +101,16 @@
     nick.blur();
     PennSound.unlock();
     if (crew.mine()) {
-      picks = PennCrew.decode(crew.mine().picks);
-      $("home").hidden = true;
-      $("game").hidden = false;
-      results();
+      viewSavedDive();
     } else start();
   };
+  function viewSavedDive() {
+    player = crew.mine().name;
+    picks = PennCrew.decode(crew.mine().picks);
+    $("home").hidden = true;
+    $("game").hidden = false;
+    results();
+  }
   // Navigating to a different friend's result link can change just the hash.
   window.addEventListener("hashchange", () => {
     if (($("board").hidden || !$("home").hidden) &&
@@ -85,6 +120,7 @@
     if (!event.key?.endsWith(crew.room+".board")) return;
     crew.refresh();
     if (!$("results").hidden) drawCrew();
+    else if (!$("preview").hidden) void showPreview();
     else if (!$("home").hidden) welcome();
   });
 
@@ -182,7 +218,10 @@
     clearTimeout(poll);
     start();
   };
-  $("back-home").onclick = () => location.reload();
+  $("back-home").onclick = () => {
+    if (crew.incoming) history.replaceState(null,"",new URL(crew.url(false)).hash);
+    location.reload();
+  };
 
   // The depth counter follows the dive. Award points only when it lands.
   function reveal(answer, reason) {
@@ -316,8 +355,7 @@
     button.onclick = () => showView(button.getAttribute("aria-controls"));
   }
 
-  function drawCrew() {
-    const players = crew.players;
+  function leaderboard(players) {
     const list = node("ol");
     for (const p of players) {
       const line = node("li");
@@ -327,7 +365,13 @@
       line.append(node("span", p.rank + "."), node("span", p.name + (p.me ? " (you)" : "")), result);
       list.append(line);
     }
-    $("standings").replaceChildren(list);
+    return list;
+  }
+  function drawCrew() {
+    const players = crew.players;
+    $("board-rows").replaceChildren(leaderboard(players));
+    $("add-scores").hidden = crew.online;
+    $("refresh-scores").hidden = !crew.online || crew.state === "full";
     $("compare").replaceChildren();
     if (players.length === 1) {
       $("compare").append(node("p",crew.state === "live" ?
@@ -354,13 +398,13 @@
         "First dives only. Standings update automatically.",
       offline: "Can’t reach the group. We’ll retry while this page is open.",
       full: "This group is full. Your dive is on this device only.",
-      links: "Share your score link in the group chat. Open friends’ links to add their names and picks.",
+      links: "Saved on this device. Open or paste friends’ score links to compare.",
     };
     const message = practice && !["offline","full"].includes(crew.state) ? "Practice only. Standings use your first dive." : notes[crew.state];
     $("board-note").textContent = crew.persistent ? message : "Private session. This device won’t remember you. " + message;
   }
 
-  // No network activity before the final answer. Only refresh while the
+  // Only refresh a completed board while the
   // results are visible, and never interrupt the player's practice timer.
   let poll;
   async function refreshBoard() {
@@ -374,6 +418,24 @@
     if (crew.state !== "full") poll = setTimeout(refreshBoard,crew.state === "offline" ? 15000 : 8000);
   }
 
+  $("refresh-scores").onclick = async () => {
+    const button = $("refresh-scores");
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+    try { await refreshBoard(); } finally {
+      button.disabled = false;
+      button.textContent = "Refresh scores";
+    }
+  };
+  $("add-scores").onsubmit = event => {
+    event.preventDefault();
+    const error = crew.addScores($("score-link").value.trim());
+    $("add-note").textContent = error || "Leaderboard updated.";
+    if (!error) {
+      $("score-link").value = "";
+      drawCrew();
+    }
+  };
   document.addEventListener("visibilitychange",refreshBoard);
   window.addEventListener("online",refreshBoard);
   window.addEventListener("pageshow",refreshBoard);
@@ -465,4 +527,9 @@
   rules.onclick = e => { if (pressedOutside && outside(e)) dismiss(); };
   rules.oncancel = e => { e.preventDefault(); dismiss(); };
   $("gotit").onclick = $("close").onclick = dismiss;
+
+  if (crew.incoming) {
+    if (crew.mine()) viewSavedDive();
+    else void showPreview();
+  }
 })();
