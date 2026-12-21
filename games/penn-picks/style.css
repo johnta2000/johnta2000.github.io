@@ -197,7 +197,9 @@ body[data-scene="play"] .icon:hover { background: #163451 }
 #next:hover { border-color: var(--rose); box-shadow: 0 0 16px #ff55775c }
 #board .submit:hover { background: #ff8299 }
 @media (prefers-reduced-motion:no-preference) {
-  #award, #next, #form { animation: appear .3s ease-out both }
+  #next, #form { animation: appear .3s ease-out both }
+  #award { animation: fade .24s ease-out both }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
   @keyframes appear { from { opacity: 0; transform: translateY(11px) } to { opacity: 1; transform: none } }
 }
 @container (width < 610px) {

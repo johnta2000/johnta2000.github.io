@@ -213,7 +213,9 @@ const Ocean = (() => {
   function kelp(x,y,len,t) {
     if (y<0 || y-len>h) return;
     local(x,y,len/315);
+    const opacity=ctx.globalAlpha;
     for(let j=0;j<20;j++) {
+      ctx.globalAlpha=opacity*ease(j/6);
       const sway=9*sin(t*.85+j*.12)*j/20;
       local(sway,-j*15,1-j*.017,.07*sin(t+.2*j));
       ctx.fillStyle="#020f20";ctx.fillRect(-3,-17,6,23);
@@ -318,7 +320,7 @@ const Ocean = (() => {
     if(pinY>0) {
       ctx.fillStyle="#ff6685";
       ctx.fillRect(x-18,pinY,22,2);
-      ctx.fillText("YOU",x-22,pinY);
+      if (w>=490 || !run || run.done) ctx.fillText("YOU",x-22,pinY);
       oval(x,pinY,3,3,"#ff6685");
     }
     ctx.restore();
@@ -337,18 +339,20 @@ const Ocean = (() => {
       if (y<0 || y>h+30) continue;
       const age=run.elapsed-run.passed[i];
       const reached=i<run.passed.length;
-      const flash=reached?1-ease(age/.52):0;
+      // A tilted or bobbing tag can touch the line just before its center.
+      const contact=run.elapsed>.7 && tier.points<=run.points && y<=run.tagY+3;
+      const flash=reached?1-ease(age/.52):contact?1:0;
       const color=flash>.67?"#ffffff":tier.color;
-      ctx.globalAlpha=fade*(reached ? .67+.33*flash:.48);
+      ctx.globalAlpha=fade*(reached || contact ? .72+.28*flash : .58);
       ctx.shadowColor=color;ctx.shadowBlur=flash*14;
       ctx.beginPath();ctx.moveTo(edge,y);ctx.lineTo(w-edge,y);
-      paint(null,reached?color:"#bed6ef",reached?2+flash:1);
-      ctx.fillStyle=reached?color:"#c1daf2";
+      paint(null,reached || contact ? color : "#bed6ef",reached || contact ? 2+flash : 1);
+      ctx.fillStyle=reached || contact ? color : "#c1daf2";
       const label=tier.label.toUpperCase()+" · "+tier.points;
       // On phones the answer spans the center. Put the name above its path.
       if (w<700) {
         ctx.textAlign="left";
-        ctx.fillText(label,edge,y-((card.height||40)*.5+17));
+        ctx.fillText(label,edge-8,y-(card.height*.5+37));
       } else ctx.fillText(label,w-edge,y-6);
     }
     ctx.restore();
@@ -363,7 +367,9 @@ const Ocean = (() => {
     run.travel=run.points*metersPerPoint*progress;
     depth=run.from+run.travel;
     run.landed=run.elapsed-run.duration;
-    anchor=mix(run.start,run.points===10 ? .41:.46,ease(u));
+    // Move the tracking point down as Pip gathers speed, then lock the
+    // camera to the answer so the marker and the depth readout agree.
+    anchor=run.points===10 ? mix(run.start,.41,ease(u)) : mix(run.start,.46,ease(run.travel/185));
     const whole=Math.floor(depth);
     if (whole!==run.shown) {
       run.shown=whole;
@@ -427,7 +433,7 @@ const Ocean = (() => {
     const count=awarded?1:6;
     ctx.save();
     ctx.shadowColor=color;ctx.shadowBlur=awarded?16:6;
-    const s=awarded?Math.min(1.25,reward.height/62):1;
+    const s=awarded?Math.min(1.25,reward.height/68):1;
     for (let i=0;i<count;i++) {
       const a=TAU*i/count+.25*sin(t*3);
       const bx=awarded?x:x+cos(a)*(card.width*.5+22);
@@ -457,9 +463,13 @@ const Ocean = (() => {
     const speed=ease(elapsed/.5)*(1-ease((landed+.65)/.65));
     const spring=landed>0 ? sin(landed*15)*Math.exp(-landed*6) : 0;
     const drift=sin(elapsed*3.6)*speed;
-    const x=w/2+Math.min(38,w*.047)*drift;
-    const y=anchor*h+(h*.55-anchor*h)*(1-ease(elapsed/.64))
-       +h*.105*speed+sin(elapsed*5)*9*speed+spring*17;
+    const room=Math.max(0,(w-card.width)*.5);
+    const x=w/2-Math.max(0,95-room)*.42+Math.min(32,room*.19)*drift;
+    const target=points===10 ? .426 : .46;
+    const y=h*mix(.54,target,ease(elapsed/.64))+sin(elapsed*5)*6*speed+spring*14;
+    run.tagX=x;
+    run.tagY=y;
+    gates(run);
     if (!cargo.hidden) {
       // The first half-second carries the answer through the departing prompt.
       const angle=sin(elapsed*2.65)*tilt*speed;
@@ -470,7 +480,7 @@ const Ocean = (() => {
     }
     if(landed<1.25) plume(run,x,y,t);
     if (run.done) return;
-    const ry=reward.top+reward.height*.5;
+    const ry=reward.top+reward.height*.5-5;
     if(landed<1.2) {
       ctx.save();
       const k=clamp((landed-.24)/.85);
@@ -513,11 +523,10 @@ const Ocean = (() => {
       const catchUp=ease(run.elapsed/.79);
       const leave=ease((run.landed-.1)/.8);
       const speed=ease((run.elapsed-.22)/.48)*(1-ease((run.landed+.5)/.5));
-      const offset=Math.min(w*.5-82*s,card.width*.5+87*s);
-      const tx=w/2+offset+Math.min(15,w*.025)*sin(run.elapsed*3.6-.3);
-      const ty=anchor*h-33*s+speed*h*.065;
-      const x=mix(mix(run.origin.x,tx,catchUp),w*.16+12*sin(t),leave);
-      const y=mix(mix(run.origin.y,ty,catchUp),h*(w<640?.69:.31),leave)+bob;
+      const tx=Math.min(w-86*s,run.tagX+card.width*.5+146*s+6*sin(run.elapsed*3.6-.3));
+      const ty=run.tagY-62*s-speed*22-5;
+      const x=mix(mix(run.origin.x,tx,catchUp),w*.17+8*sin(t),leave);
+      const y=mix(mix(run.origin.y,ty,catchUp),h*(w<640 ? .745 : .31),w<640 ? ease(leave*2) : leave)+bob;
       const turn=catchUp*Math.PI+Math.PI*ease((run.landed+.57)/.68)-speed*.43+.1*sin(t*2);
       swimmerAt(x,y,s,turn,t+run.travel*.005,speed,leave*(1.9+.25*sin(t*7)));
       return;
@@ -525,8 +534,8 @@ const Ocean = (() => {
     const k=motion.matches?10:(performance.now()-promptTime)/1000;
     const follow=ease(k/.8), coast=ease((k-1.58)/1.62);
     const hover=Math.min(w-96*s,w*.5+307);
-    const x=mix(mix(origin.x,hover,follow),Math.min(w*.13,94)+sin(t*.9)*16,coast);
-    const y=mix(mix(origin.y,h*(w<640?.62:.39),follow),h*.725,coast)+bob;
+    const x=mix(mix(origin.x,hover,follow),Math.min(w*.16,94)+sin(t*.9)*11,coast);
+    const y=mix(mix(origin.y,h*(w<640 ? .62 : .39),follow),h*.725,coast)+bob;
     swimmerAt(x,y,s,.16*sin(t*2)+sin(coast*Math.PI)*.92,t);
   }
 
@@ -632,7 +641,6 @@ const Ocean = (() => {
     if (phase==="play") {
       ruler(y,descent);
       if(descent) {
-        gates(descent);
         diveTag(t,descent);
       }
       swim(t);
