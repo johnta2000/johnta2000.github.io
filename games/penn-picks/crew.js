@@ -70,7 +70,9 @@ const PennCrew = (() => {
     } catch { return []; }
   }
 
-  function open() {
+  function open(endpoint = "") {
+    // The destination is fixed in the game page, never read from an invite.
+    const online = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(endpoint);
     let persistent = true;
     function get(key) {
       try { return localStorage.getItem(prefix + key); } catch { persistent = false; return null; }
@@ -88,6 +90,17 @@ const PennCrew = (() => {
     const id = validID(storedID) ? storedID : newID();
     set(key+"player", id);
     const board = new Map();
+    let state = online ? "pending" : "links", registered = false, inFlight;
+    // Public ids appear in older score links. Each browser proves ownership
+    // separately. This value never leaves for another player or goes in a URL.
+    let token;
+    if (online) {
+      token = get(key+"token");
+      if (!/^[0-9a-f]{48}$/.test(token)) {
+        token = newID()+newID();
+        set(key+"token",token);
+      }
+    }
     function merge(rows, local) {
       for (const row of rows) {
         if (!valid(row) || board.has(row.id)) continue;
@@ -120,7 +133,7 @@ const PennCrew = (() => {
     function join(name) {
       restore();
       if (!nickname(name)) return "Pick a nickname up to 16 characters.";
-      if (rows().some(p => p.id !== id && nameKey(p.name) === nameKey(name))) return "That nickname is taken. Try another.";
+      if (mine()?.name !== name && rows().some(p => p.id !== id && nameKey(p.name) === nameKey(name))) return "That nickname is taken. Try another.";
       set("last",room);
       set("nickname",name);
       set(key+"name",name);
@@ -129,6 +142,7 @@ const PennCrew = (() => {
       const first = previous();
       if (!mine() && first) board.set(id,{id,name,picks:first});
       if (mine()) {
+        if (mine().name !== name) registered = false;
         mine().name = name;
         save();
       }
@@ -143,13 +157,52 @@ const PennCrew = (() => {
       }
       save();
     }
+    async function update() {
+      const identity = {issue,room,id,token};
+      const args = registered ? identity : {...identity,name:mine().name,picks:mine().picks};
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7500);
+      try {
+        const res = await fetch(endpoint + (registered ? "/api/query" : "/api/mutation"), {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({path:registered ? "dives:list" : "dives:finish",
+            args:[args],format:"convex_encoded_json"}),
+          signal:controller.signal, credentials:"omit", redirect:"error",
+        });
+        if (!res.ok) throw Error("Unable to sync.");
+        const {status,value} = await res.json();
+        if (status !== "success") throw Error("Unable to sync.");
+        if (value?.full) { state = "full"; return; }
+        if (!Array.isArray(value) || value.length > maxSize || !value.every(valid) ||
+            !value.some(p => p.id === id) || new Set(value.map(p=>p.id)).size !== value.length) {
+          registered = false;
+          throw Error("Invalid board.");
+        }
+        // Only confirmed first dives are included on a synced board.
+        const prior = JSON.stringify(rows());
+        board.clear();
+        merge(value,true);
+        if (prior !== JSON.stringify(rows())) save();
+        registered = true;
+        state = "live";
+      } catch {
+        state = "offline";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    function sync() {
+      if (!online || !mine() || state === "full") return Promise.resolve();
+      if (!inFlight) inFlight = update().finally(() => { inFlight = null; });
+      return inFlight;
+    }
     function url(results) {
       set("last",room);
       const base = "https://www.john-ta.com/games/penn-picks/#crew=" + room;
-      return results && mine() ? base + "&scores=" + pack(rows()) : base;
+      return results && mine() && !registered ? base + "&scores=" + pack(rows()) : base;
     }
     return {
-      join, record, url, mine, invited, room, id, malformed, previous,
+      join, record, url, mine, sync, online, get state() { return state; }, invited, room, id, malformed, previous,
       refresh() { restore(); },
       get name() { return mine()?.name || nickname(get(key+"name")) || nickname(get("nickname")); },
       get persistent() { return persistent; },

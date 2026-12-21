@@ -15,7 +15,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const meters = points => (points * metersPerPoint).toLocaleString("en-US") + " m";
   let sound = false, audio;
-  const crew = PennCrew.open();
+  const crew = PennCrew.open(document.querySelector('meta[name="penn-picks-convex"]')?.content);
   const nick = $("nickname");
   let player = "", practice = false;
   nick.value = crew.name;
@@ -28,8 +28,9 @@
     if (crew.malformed) joinNote("Incomplete invite. Ask for the full link.",true);
     else if (crew.mine()) joinNote("First dive saved. Replays are for practice.");
     else if (crew.previous()) joinNote("Add your first dive to this group to compare.");
+    else if (crew.online) joinNote(crew.invited ? "Finish to share your nickname and picks." : "Friends with your link can compare picks.");
     else if (crew.invited) joinNote("You’re invited! Finish to compare picks.");
-    else joinNote("This is how friends will see you.");
+    else joinNote("Friends will see this name on the board.");
   }
   welcome();
   nick.oninput = () => {
@@ -41,7 +42,7 @@
     const url = crew.url(false);
     try {
       await navigator.clipboard.writeText(url);
-      joinNote("Invite link copied. Send it to your group.");
+      joinNote("Invite copied. Share it in your group chat.");
     } catch {
       joinNote("Copy this link for your group.");
       $("invite-link").hidden = false;
@@ -194,6 +195,7 @@
   }
   $("replay").onclick = () => {
     practice = true;
+    clearTimeout(poll);
     start();
   };
   $("back-home").onclick = () => location.reload();
@@ -246,7 +248,10 @@
     active = false;
     cancelAnimationFrame(frame);
     picks.push(answer || { name: reason, points: 0, symbol: "⬜" });
-    if (picks.length === rounds.length && !practice) crew.record(player,picks);
+    if (picks.length === rounds.length && !practice) {
+      crew.record(player,picks);
+      void crew.sync();
+    }
     input.blur();
     window.scrollTo(0, 0);
     $("board").classList.remove("urgent");
@@ -333,7 +338,9 @@
     $("standings").replaceChildren(list);
     $("compare").replaceChildren();
     if (players.length === 1) {
-      $("compare").append(node("p","No other dives here yet. Open a friend’s result link to compare your picks."));
+      $("compare").append(node("p",crew.state === "live" ?
+        "You’re first in. Your friends’ picks will appear here as they finish." :
+        "No other dives here yet. Open a friend’s result link to compare your picks."));
     } else {
       rounds.forEach((round,i) => {
         const group = node("ul");
@@ -349,10 +356,36 @@
         $("compare").append(group);
       });
     }
-    $("board-note").textContent = !crew.persistent ? "Browser storage is unavailable. Save your score link before leaving." :
-      practice ? "Practice only. Standings and shared scores use your first dive." :
-      "Score links include the group’s names and picks. Open friends’ links to add their dives.";
+    const notes = {
+      pending: "Saving your first dive…",
+      live: players.length === 1 ? "Share your link. Friends will appear here as they finish." :
+        "First dives only. Standings update automatically.",
+      offline: "Can’t reach the group. We’ll retry while this page is open.",
+      full: "This group is full. Your dive is on this device only.",
+      links: "Share your score link in the group chat. Open friends’ links to add their names and picks.",
+    };
+    const message = practice && !["offline","full"].includes(crew.state) ? "Practice only. Standings use your first dive." : notes[crew.state];
+    $("board-note").textContent = crew.persistent ? message : "Private session. This device won’t remember you. " + message;
   }
+
+  // No network activity before the fifth answer. Only refresh while the
+  // results are visible, and never interrupt the player's practice timer.
+  let poll;
+  async function refreshBoard() {
+    clearTimeout(poll);
+    if (!crew.online || document.hidden || $("results").hidden) return;
+    const before = JSON.stringify([crew.state,crew.players]);
+    await crew.sync();
+    if (document.hidden || $("results").hidden) return;
+    if (before !== JSON.stringify([crew.state,crew.players])) drawCrew();
+    clearTimeout(poll);
+    if (crew.state !== "full") poll = setTimeout(refreshBoard,crew.state === "offline" ? 15000 : 8000);
+  }
+
+  document.addEventListener("visibilitychange",refreshBoard);
+  window.addEventListener("online",refreshBoard);
+  window.addEventListener("pageshow",refreshBoard);
+  window.addEventListener("pagehide",() => clearTimeout(poll));
 
   function results() {
     $("board").classList.remove("scoring");
@@ -368,8 +401,9 @@
     $("breakdown").replaceChildren(...picks.map(resultRow));
     $("notice").textContent = "";
     $("copy").hidden = true;
-    $("share").textContent = practice ? "Share first dive" : "Share score";
+    $("share").textContent = practice ? "Share first dive" : crew.online ? "Share score" : "Share score link";
     drawCrew();
+    void refreshBoard();
     showView(practice ? "breakdown" : "standings");
     window.scrollTo(0,0);
     Ocean.finish();

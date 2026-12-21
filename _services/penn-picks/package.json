@@ -1,0 +1,8 @@
+{
+  "name": "penn-picks",
+  "type": "module",
+  "private": true,
+  "scripts": { "test": "node --test test.mjs", "publish-board": "node setup.cjs" },
+  "dependencies": { "convex": "1.45.0" },
+  "devDependencies": { "convex-test": "0.0.58" }
+}

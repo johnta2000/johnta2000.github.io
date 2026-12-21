@@ -1,0 +1,7 @@
+.env*
+.env.local
+node_modules/
+convex/_generated/
+.convex/
+.production-url
+.production-url.tmp
