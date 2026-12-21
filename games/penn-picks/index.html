@@ -6,22 +6,30 @@
   <meta name="penn-picks-convex" content="">
   <meta name="theme-color" content="#cef2ff">
   <title>Penn Picks · UPenn Trivia</title>
-  <meta name="description" content="Five questions for the Penn crowd. Try to name something your friends won’t think of.">
+  <meta name="description" content="Seven questions for the Penn crowd. Try to name something your friends won’t think of.">
   <meta property="og:title" content="Penn Picks · UPenn Trivia">
-  <meta property="og:description" content="Five questions. 25 seconds each. How obscure is your Penn knowledge?">
+  <meta property="og:description" content="Seven questions. 15 seconds each. How obscure is your Penn knowledge?">
   <link rel="icon" href="./pip.svg">
-  <link rel="stylesheet" href="./style.css?v=9">
-  <script defer src="./answers.js?v=9"></script>
-  <script defer src="./ocean.js?v=9"></script>
-  <script defer src="./crew.js?v=9"></script>
-  <script defer src="./game.js?v=9"></script>
+  <link rel="stylesheet" href="./style.css?v=10">
+  <script defer src="./answers.js?v=10"></script>
+  <script defer src="./ocean.js?v=10"></script>
+  <script defer src="./crew.js?v=10"></script>
+  <script defer src="./sound.js?v=10"></script>
+  <script defer src="./game.js?v=10"></script>
 </head>
 <body data-scene="surface">
   <canvas id="ocean" aria-hidden="true"></canvas>
   <main>
     <section id="home" class="center">
+      <button type="button" id="home-sound" data-sound class="icon" aria-label="Sound" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3z"/>
+            <path class="muted" d="m16 10 5 5m-5 0 5-5"/>
+            <path class="audible" d="M15.5 8.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"/>
+          </svg>
+        </button>
       <h1 class="wordmark">Penn <i>Picks</i></h1>
-      <p id="intro">5 Penn questions · 25 seconds each</p>
+      <p id="intro">7 Penn questions · 15 seconds each</p>
       <form id="join" novalidate>
         <label for="nickname">Nickname</label>
         <div class="join-line">
@@ -35,13 +43,14 @@
         <button type="button" class="plain help">How to play</button>
       </div>
       <input readonly hidden id="invite-link" aria-label="Copy invite link">
-      <div class="issue">Schuylkill River <span>·</span> No. 1</div>
+      <div class="issue">Schuylkill River <span>·</span> <span id="edition">No. 2</span></div>
+      <a href="./" id="latest" hidden>Play the latest set</a>
       <noscript>Enable JavaScript to play.</noscript>
     </section>
 
     <section id="game" hidden>
       <header>
-        <button type="button" id="sound" class="icon" aria-label="Sound" aria-pressed="false">
+        <button type="button" id="sound" data-sound class="icon" aria-label="Sound" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 9h4l5-5v16l-5-5H3z"/>
             <path class="muted" d="m16 10 5 5m-5 0 5-5"/>
@@ -129,7 +138,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
     </button>
     <h2 id="rules-title">How to play</h2>
-    <p>Rarer answers take Pip deeper into the Schuylkill. You have 25 seconds per question.</p>
+    <p>Rarer answers take Pip deeper into the Schuylkill. You have <span id="limit">15</span> seconds per question.</p>
     <p>Your first match counts. If your answer isn’t on the list, try again.</p>
     <div id="tiers"></div>
     <p>Each point adds 10 m. Skips and timeouts add zero. We rank answers by hand.</p>

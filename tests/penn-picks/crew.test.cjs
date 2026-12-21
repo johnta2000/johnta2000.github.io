@@ -34,13 +34,13 @@ test("a five-person group merges independent dives, preserves ties and counts ea
   let board;
   for(const link of [...links, ...links.reverse()]) board = browsers[0](link);
   assert.equal(board.count,5);
-  assert.deepEqual(Array.from(board.players,p => p.score), [425,300,150,150,50]);
+  assert.deepEqual(Array.from(board.players,p => p.score), [595,420,210,210,70]);
   assert.deepEqual(Array.from(board.players,p => p.rank), [1,2,3,3,5]);
   assert.equal(board.players[0].me,true);
   assert.equal(Crew.overlap(board.players,0),"Only you picked this.");
   assert.equal(board.join("aLeX").length > 0,true);
   play(board,"John",100);
-  assert.equal(board.players[0].score,425);
+  assert.equal(board.players[0].score,595);
   assert.equal(browsers[0]().name,"John");
   assert.equal(browsers[0]().count,5);
   assert.equal(browsers[0]().url(false),invitation);
@@ -57,13 +57,13 @@ test("invalid or overlong results are ignored and a link cannot replace my own s
   const open = browser(), first = open();
   play(first,"Ana",30);
   const rows = [
-    {id:first.id,name:"Pretender",picks:[0,0,0,0,0]},
-    {id:"a".repeat(24),name:"Ghost",picks:[1,1,1,1,9999]},
-    {id:"b".repeat(24),name:"<b>fake</b>",picks:[0,0,0,0,0]},
+    {id:first.id,name:"Pretender",picks:[0,0,0,0,0,0,0]},
+    {id:"a".repeat(24),name:"Ghost",picks:[1,1,1,1,1,1,9999]},
+    {id:"b".repeat(24),name:"<b>fake</b>",picks:[0,0,0,0,0,0,0]},
   ];
   const room = open(first.url(false) + "&scores=" + Crew.pack(rows));
   assert.equal(room.count,1);
-  assert.equal(room.players[0].score,150);
+  assert.equal(room.players[0].score,210);
   assert.equal(room.name,"Ana");
   for (const bad of ["%%%%","ABC","x".repeat(4200),btoa("null"),btoa('[{}]')]) {
     assert.deepEqual(Crew.unpack(bad),[]);
@@ -76,7 +76,7 @@ test("answer comparisons use canonical answers and distinguish skipped questions
   const answer = game.rounds[0].match("Joullie").answer;
   assert.equal(answer,game.rounds[0].match("Prof. Joullié").answer);
   const index = game.rounds[0].entries.indexOf(answer);
-  const players = Crew.standings(["a","b"].map(id => ({id,name:id,picks:[index,-1,-2,0,1]})),"a");
+  const players = Crew.standings(["a","b"].map(id => ({id,name:id,picks:[index,-1,-2,0,1,0,1]})),"a");
   assert.equal(Crew.overlap(players,0),"Everyone picked the same answer.");
   assert.equal(Crew.overlap(players,1),"Nobody got this one.");
   assert.equal(players[0].picks[2].name,"Time’s up");
@@ -105,5 +105,23 @@ test("a player who started separately can join with their original dive", () => 
   assert.equal(invited.players.length,0);
   assert.ok(invited.previous());
   assert.equal(invited.join("Sam"),"");
-  assert.deepEqual(Array.from(invited.players,p=>p.score),[300,150]);
+  assert.deepEqual(Array.from(invited.players,p=>p.score),[420,210]);
+});
+
+test("a legacy result link opens the five-question edition and current invites pin the new one", () => {
+  const answers = fs.readFileSync(require.resolve("../../games/penn-picks/answers.js"),"utf8");
+  const legacy = "#crew="+"a".repeat(24);
+  const select = hash => vm.runInNewContext(answers+"\nPennPicks",{URLSearchParams,location:{hash}});
+  for (const hash of [legacy,legacy+"&scores=foo","#set=1"]) {
+    const set = select(hash);
+    assert.equal(set.issue,"1");
+    assert.equal(set.rounds.length,5);
+    assert.equal(set.seconds,25);
+    assert.equal(set.maxScore,500);
+  }
+  const live = select(new URL(browser()().url(false)).hash);
+  assert.equal(live.issue,"2");
+  assert.equal(live.rounds.length,7);
+  assert.equal(live.seconds,15);
+  assert.equal(live.maxScore,700);
 });

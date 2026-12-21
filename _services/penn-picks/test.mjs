@@ -10,8 +10,8 @@ const db = () => convexTest(schema, {
   "./convex/dives.js": () => import("./convex/dives.js"),
 });
 const api = anyApi.dives;
-const key = i => ({ issue: "1", room: "f".repeat(24), id: i.toString(16).padStart(24,"0"), token: (100+i).toString(16).padStart(48,"0") });
-const score = i => ({ ...key(i), name: "Pip " + i, picks: [0,-2,2,-1,1] });
+const key = i => ({ issue: game.issue, room: "f".repeat(24), id: i.toString(16).padStart(24,"0"), token: (100+i).toString(16).padStart(48,"0") });
+const score = i => ({ ...key(i), name: "Pip " + i, picks: [0,-2,2,-1,1,0,0] });
 
 test("Five separate devices only see their group after finishing", async () => {
   const t = db();
@@ -24,19 +24,19 @@ test("Five separate devices only see their group after finishing", async () => {
   assert.deepEqual(await t.query(api.list,{...key(1),room:"b".repeat(24)}),[]);
   await assert.rejects(t.query(api.list,{...key(1),token:key(2).token}));
   await assert.rejects(t.mutation(api.finish,{...score(1),token:key(2).token}));
-  const retry = await t.mutation(api.finish,{...score(1),name:"Đạt",picks:[1,1,1,1,1]});
+  const retry = await t.mutation(api.finish,{...score(1),name:"Đạt",picks:[1,1,1,1,1,1,1]});
   assert.equal(retry.length,5);
   assert.deepEqual(retry.find(r=>r.id===key(1).id),{id:key(1).id,name:"Đạt",picks:score(1).picks});
 });
 test("Check each real answer list boundary, nicknames, room size and invalid input", async () => {
   const t = db(), last = game.rounds.map(r => r.entries.length-1);
   await t.mutation(api.finish,{...score(1),picks:last});
-  for (let i=0;i<5;i++) {
+  for (let i=0;i<last.length;i++) {
     const picks=last.slice(); picks[i]++;
     await assert.rejects(t.mutation(api.finish,{...score(2),picks}));
   }
-  for (const data of [{picks:[0,0]},{picks:[-3,0,0,0,0]},{picks:[0.5,0,0,0,0]},
-    {name:" "},{name:"<script>"},{name:"a".repeat(17)},{issue:"2"},{id:"bad"},{total:500}]) {
+  for (const data of [{picks:[0,0]},{picks:[-3,0,0,0,0,0,0]},{picks:[0.5,0,0,0,0,0,0]},
+    {name:" "},{name:"<script>"},{name:"a".repeat(17)},{issue:"3"},{id:"bad"},{total:500}]) {
     await assert.rejects(t.mutation(api.finish,{...score(2),...data}));
   }
   for (let i=2;i<=12;i++) await t.mutation(api.finish,score(i));
@@ -90,7 +90,7 @@ test("one invite, five browsers, no manual merging or upload of friends’ answe
   for (const room of group) {
     await room.sync();
     assert.equal(room.count,5);
-    assert.deepEqual(Array.from(room.players,p=>p.score),[500,425,300,300,50]);
+    assert.deepEqual(Array.from(room.players,p=>p.score),[700,595,420,420,70]);
     assert.equal(new Set(room.players.map(p=>p.name)).size,5);
   }
   const reloaded=devices[1](invite);
@@ -107,4 +107,13 @@ test("one invite, five browsers, no manual merging or upload of friends’ answe
   assert.equal(reloaded.url(true),invite);
   assert.equal(reloaded.count,5);
   assert.equal(calls.at(-1).token,calls[1].token);
+});
+
+test("vintage dives remain separate from the new seven-prompt board", async () => {
+  const t = db();
+  const old = {...score(1),issue:"1",picks:[0,0,0,0,0]};
+  await t.mutation(api.finish,old);
+  assert.deepEqual(await t.query(api.list,key(1)),[]);
+  await assert.rejects(t.mutation(api.finish,{...old,issue:"2"}));
+  await assert.rejects(t.mutation(api.finish,{...score(2),issue:"1"}));
 });

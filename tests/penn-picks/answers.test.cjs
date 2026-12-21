@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { rounds, tiers } = require("../../games/penn-picks/answers.js");
 
-test("five prompts, all scoring tiers and every displayed answer are playable", () => {
-  assert.deepEqual(rounds.map(round => round.id), ["chem", "restaurant", "cart", "frat", "building"]);
+test("seven prompts, all scoring tiers and every displayed answer are playable", () => {
+  assert.deepEqual(rounds.map(round => round.id), ["chem", "restaurant", "cart", "frat", "building", "library", "fling"]);
   for (const round of rounds) {
     assert.deepEqual([...new Set(round.entries.map(a => a.points))], [10, 30, 60, 85, 100]);
     for (const entry of round.entries) {
@@ -12,7 +12,7 @@ test("five prompts, all scoring tiers and every displayed answer are playable", 
     assert.equal(round.match("   ").answer, undefined);
     assert.equal(round.match("completely made up").answer, undefined);
   }
-  assert.equal(tiers.at(-1).points * rounds.length, 500);
+  assert.equal(tiers.at(-1).points * rounds.length, 700);
 });
 
 test("campus shorthand scores the same as full spellings", () => {
@@ -22,6 +22,8 @@ test("campus shorthand scores the same as full spellings", () => {
     ["Don Memo's food truck", "Tacos Don Memo"],
     ["The Castle", "Psi Upsilon Fraternity House", "ΨΥ"],
     ["DRL", "d.r.l.", "David Rittenhouse Lab"],
+    ["WIC", "Weigle Information Commons", "Weigle"],
+    ["AAR", "All American Rejects", "The All-American Rejects"],
   ];
   examples.forEach((guesses, i) => {
     const full = rounds[i].match(guesses[1]).answer;

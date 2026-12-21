@@ -1,4 +1,4 @@
-// Penn Picks, set 1. Each row is a rarity tier, from everyday to rarest.
+// Penn Picks. Each row is a rarity tier, from everyday to rarest.
 // The first name in each entry appears on the score sheet. "|" adds aliases.
 const PennPicks = (() => {
   const tiers = [
@@ -537,7 +537,131 @@ const PennPicks = (() => {
         ],
       ],
     },
+    // Penn Libraries directory, including named centers and commons.
+    // https://www.library.upenn.edu/libraries
+    {
+      id: "library",
+      subject: "Penn library",
+      prompt: "Name a Penn library.",
+      hint: "Named commons and library centers count too.",
+      answers: [
+        [
+          "Van Pelt Library|Van Pelt|VP|VPL|VP Library|Van Pelt Dietrich Library Center|Van Pelt Dietrich|VANP",
+          "Fisher Fine Arts Library|Fisher Fine Arts|Fisher|Fine Arts|FFA|FFAL|Furness|Fisher Library",
+        ],
+        [
+          "Lippincott Library|Lippincott Library of the Wharton School|Wharton|Wharton Library|Lipp",
+          "Holman Biotech Commons|Holman|Biotech|Biotech Commons|HBC|Biomed|Biomedical Library|Biomed Library|Biotech Library",
+          "Biddle Law Library|Biddle|Biddle Library|Penn Law|Law Library|Law",
+          "Weigle Information Commons|Weigle|WIC|Weigle Commons",
+        ],
+        [
+          "Chemistry Library|Chem Library|Chem|Chemistry|Chem Lib",
+          "Math/Physics/Astronomy Library|Math|Physics|Astronomy|Math Physics|MPA|MPAL|Math Library|DRL|DRL Library",
+          "Penn Museum Library|Museum|Museum Library|Penn Museum",
+          "Annenberg School for Communication Library|Annenberg|Annenberg Library|ASC|ASC Library|Annenberg School Library",
+          "Education Commons|Ed Commons|Edu Commons|EC",
+          "Goldstein Undergraduate Study Center|Goldstein|Goldstein Study Center|GSC|GUSC",
+          "Kislak Center|Kislak|Kislak Center for Special Collections Rare Books and Manuscripts",
+        ],
+        [
+          "Albrecht Music Library|Albrecht|Music Library|Music|Otto E Albrecht Music Library",
+          "Levy Dental Medicine Library|Levy|Dental|Dental Library|Levy Dental|Leon Levy Dental Medicine Library|Dental Medicine Library",
+          "Atwood Library and Information Commons|Atwood|Atwood Library|Vet Library|Veterinary Library|Vet|Veterinary Medicine Library",
+          "Eugene Ormandy Music and Media Center|Ormandy|Eugene Ormandy|Ormandy Music and Media Center",
+          "University Archives|Penn Archives|University Archives and Records Center|UARC",
+          "Library at Katz Center for Advanced Judaic Studies|Katz|Katz Library|Katz Center|Katz Center Library|Judaic Studies Library|CAJS",
+        ],
+        [
+          "LIBRA|Penn Libraries Research Annex|Library Research Annex",
+          "du Pont Library|New Bolton|New Bolton Center|New Bolton Library|Jean Austin du Pont Library",
+          "Zilberman Family Center for Global Collections|Zilberman|Zilberman Center|Center for Global Collections",
+          "Demography Library|Population Studies Center Library",
+          "Pennsylvania Hospital Medical Library|Pennsylvania Hospital Library|Pennsylvania Hospital|PAH Library",
+          "Architectural Archives|Architecture Archives",
+          "Penn Museum Archives|Museum Archives",
+          "University Records Center|Records Center",
+          "Barbara Bates Center for the Study of the History of Nursing|Bates|Bates Center|Barbara Bates Center",
+          "Athenaeum of Philadelphia|Athenaeum",
+        ],
+      ],
+    },
+    // Penn SPEC and University Life's 50th anniversary retrospective.
+    // https://www.specevents.net/spring-fling-concerts/get-involved
+    // https://universitylife.upenn.edu/spring-fling-hits-the-stage-for-its-50-anniversary/
+    {
+      id: "fling",
+      subject: "Spring Fling act",
+      prompt: "Who’s played Spring Fling?",
+      hint: "Name an act from Penn’s concert. Openers count.",
+      answers: [
+        [
+          "Flo Rida|Flo",
+          "Metro Boomin|Metro|Metro Booming|Young Metro",
+          "Sexyy Red|Sexy Red|Sexxy Red|Sexxyy Red",
+          "Lil Yachty|Yachty|Lil Boat|Lil Yatchy",
+          "Zedd",
+          "Chance the Rapper|Chance|Chancelor Bennett",
+        ],
+        [
+          "Kygo",
+          "David Guetta|Guetta",
+          "Tiësto|DJ Tiesto",
+          "Flo Milli|Flow Milli|Flo Millie",
+          "Jay Sean",
+          "Daya",
+          "Gryffin|Griffin",
+          "Cheat Codes",
+          "Snoop Dogg|Snoop|Snoop Dog",
+          "Kid Cudi|Cudi",
+          "Louis the Child|LTC",
+          "Bea Miller|Beatrice Miller",
+        ],
+        [
+          "The All-American Rejects|All American Rejects|AAR",
+          "JoJo",
+          "Kesha|Ke$ha",
+          "Passion Pit",
+          "Tinashe",
+          "Chloe x Halle|Chloe and Halle|Chloe Halle",
+          "Akon",
+          "Ludacris|Luda",
+          "The Black Eyed Peas|BEP",
+          "Janelle Monáe|Janelle Monae",
+          "3LAU|Blau",
+          "The Roots",
+        ],
+        [
+          "Rina Sawayama|Rina",
+          "Lupe Fiasco|Lupe",
+          "Wale",
+          "Wizkid",
+          "Tyga",
+          "Girl Talk",
+          "Third Eye Blind|3EB",
+          "Gym Class Heroes",
+          "Sage the Gemini|Sage",
+          "CupcakKe|Cupcake",
+        ],
+        [
+          "Jerry Seinfeld|Seinfeld",
+          "Blues Traveler",
+          "Hall & Oates|Hall Oates|Daryl Hall and John Oates",
+          "Cherub",
+          "Ratatat",
+          "ShalaBeatz|Shala Beats",
+        ],
+      ],
+    },
   ];
+
+  // Old links predate the set parameter. Keep them on the original board
+  // so a five-answer score never competes against seven answers.
+  const params = new URLSearchParams(typeof location === "undefined" ? "" : location.hash.slice(1));
+  const legacy = params.get("set") === "1" ||
+    (!params.has("set") && /^[a-f0-9]{24}$/.test(params.get("crew")));
+  const issue = legacy ? "1" : "2";
+  const seconds = legacy ? 25 : 15;
 
   function key(id, raw) {
     let s = raw.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f.'’]/g, "")
@@ -563,12 +687,17 @@ const PennPicks = (() => {
       (a[i] === b[i+1] && b[i] === a[i+1] && a.slice(i+2) === b.slice(i+2));
   }
 
-  const rounds = set.map(({ id, subject, prompt, hint, answers }) => {
+  const rounds = (legacy ? set.slice(0,5) : set).map(({ id, subject, prompt, hint, answers }) => {
     const index = new Map();
     const entries = answers.flatMap((group, tier) => group.map(item => {
       const names = item.split("|");
       const answer = { name: names[0], ...tiers[tier] };
       if (id === "chem") names.push(answer.name.split(" ").pop());
+      if (id === "library") {
+        for (const name of [...names]) {
+          if (/ library$/i.test(name)) names.push(name.replace(/ library$/i,""));
+        }
+      }
       if (id === "building") {
         for (const name of [...names]) {
           if (/ (?:hall|college house|building)$/i.test(name)) {
@@ -596,6 +725,6 @@ const PennPicks = (() => {
     return { id, subject, prompt, hint, entries, match };
   });
 
-  return { rounds, tiers, metersPerPoint: 10 };
+  return { rounds, tiers, metersPerPoint: 10, issue, seconds, maxScore: rounds.length * tiers.at(-1).points };
 })();
 if (typeof module === "object") module.exports = PennPicks;

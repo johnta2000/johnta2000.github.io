@@ -81,6 +81,7 @@ h1.wordmark {
 .actions .plain { font-weight: 550; margin-top: 0; padding-inline: 13px }
 #invite-link { width: min(100%, 340px); padding: 6px; font-size: 16px }
 #home > * { flex-shrink: 0 }
+#home:has(#latest:not([hidden])) .issue { margin-top: 0 }
 #home .issue { margin-top: clamp(0px, 100svh - 650px, 22px) }
 @media (max-width: 365px) {
   #home #play { min-width: 82px; padding-inline: 12px; font-size: 15px }
@@ -104,7 +105,10 @@ h1.wordmark {
 header, .status, #tiers div, .result { display: flex; align-items: center; justify-content: space-between }
 header { padding: 18px 0; margin-inline: -8px }
 .icon, .submit { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
-#sound[aria-pressed="true"] .muted, #sound[aria-pressed="false"] .audible { display: none }
+#home-sound { position: absolute; top: max(7px,env(safe-area-inset-top)); right: -8px; color: var(--ink) }
+#home-sound:hover { background: #ffffff54 }
+#latest { color: white; font-size: 14px; line-height: 44px }
+[data-sound][aria-pressed="true"] .muted, [data-sound][aria-pressed="false"] .audible { display: none }
 #finisher { height: clamp(84px, 14svh, 140px) }
 h2 { font: bold clamp(31px, 7vw, 39px)/1.1 var(--serif); letter-spacing: -.04em; text-wrap: balance }
 #summary { color: var(--muted); font-size: 16px }
@@ -228,7 +232,7 @@ body[data-scene="play"] .icon:hover { background: #163451 }
   .meter strong { font-size: 18px }
   .status { width: calc(100% - 24px) }
   .track { font-size: 9px }
-  #steps i { width: 13px; height: 8px }
+  #steps i { width: clamp(7px, 3.25cqw, 13px); height: 8px }
   body[data-scene="play"] header { top: calc(max(var(--edge), env(safe-area-inset-top)) + 55px); inset-inline: 9px }
   body[data-scene="play"] .icon { background: #08172b99 }
   #question { padding: 20px; width: min(440px, 100% - 34px) }

@@ -1,20 +1,24 @@
 (() => {
   "use strict";
-  const { rounds, tiers, metersPerPoint } = PennPicks;
+  const { rounds, tiers, metersPerPoint, seconds, issue, maxScore } = PennPicks;
   const $ = id => document.getElementById(id);
   const node = (tag, text) => {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
     return el;
   };
-  const storageKey = "penn-picks.1.best";
-  const duration = 25000;
+  const storageKey = "penn-picks." + issue + ".best";
+  const duration = seconds * 1000;
+  $("intro").textContent = rounds.length + " Penn questions · " + seconds + " seconds each";
+  $("limit").textContent = seconds;
+  $("edition").textContent = "No. " + issue;
+  $("latest").hidden = issue !== "1";
   const rules = $("rules");
   const input = $("answer");
   let picks, round, deadline, frame, active = false, waiting = false;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const meters = points => (points * metersPerPoint).toLocaleString("en-US") + " m";
-  let sound = false, audio;
+
   const crew = PennCrew.open(document.querySelector('meta[name="penn-picks-convex"]')?.content);
   const nick = $("nickname");
   let player = "", practice = false;
@@ -64,6 +68,7 @@
     }
     nick.value = player;
     nick.blur();
+    PennSound.unlock();
     if (crew.mine()) {
       picks = PennCrew.decode(crew.mine().picks);
       $("home").hidden = true;
@@ -73,7 +78,8 @@
   };
   // Navigating to a different friend's result link can change just the hash.
   window.addEventListener("hashchange", () => {
-    if (location.hash.startsWith("#crew=") && ($("board").hidden || !$("home").hidden)) location.reload();
+    if (($("board").hidden || !$("home").hidden) &&
+        (!location.hash || /^#(?:crew|set)=/.test(location.hash))) location.reload();
   });
   window.addEventListener("storage", event => {
     if (!event.key?.endsWith(crew.room+".board")) return;
@@ -82,34 +88,6 @@
     else if (!$("home").hidden) welcome();
   });
 
-  function chime(up, tier = -1, final = true) {
-    if (!sound || !window.AudioContext) return;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state === "suspended") audio.resume();
-      const pitch = [392, 494, 587, 740, 880][tier] || 523;
-      const notes = up ? (final ? [pitch, pitch * 1.25, pitch * 1.5] : [pitch]) : [392, 330];
-      notes.forEach((hz, i) => {
-        const tone = audio.createOscillator();
-        const gain = audio.createGain();
-        const start = audio.currentTime + i * 0.075;
-        tone.frequency.value = hz;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.055, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
-        tone.connect(gain).connect(audio.destination);
-        tone.start(start);
-        tone.stop(start + 0.27);
-      });
-    } catch { /* Sound is optional. */ }
-  }
-
-  $("sound").onclick = () => {
-    sound = !sound;
-    $("sound").setAttribute("aria-pressed", String(sound));
-    chime(true);
-  };
-
   function score() {
     return picks.reduce((sum, pick) => sum + pick.points, 0);
   }
@@ -117,7 +95,10 @@
   function tick() {
     const remaining = Math.max(0, deadline - Date.now());
     const display = Math.ceil(remaining / 1000) + "s";
-    if ($("timer").textContent !== display) $("timer").textContent = display;
+    if ($("timer").textContent !== display) {
+      $("timer").textContent = display;
+      if (remaining > 0 && remaining <= 3000) PennSound.play("tick",Math.ceil(remaining/1000));
+    }
     $("board").classList.toggle("urgent", remaining <= 5000);
     $("timebar").style.transform = "scaleX(" + remaining / duration + ")";
     if (remaining === 0) finish(null, "Time’s up");
@@ -131,6 +112,7 @@
     $("countdown").hidden = true;
     $("form").hidden = false;
     active = true;
+    PennSound.play("ready");
     deadline = Date.now() + duration;
     input.focus({ preventScroll: true });
     tick();
@@ -188,12 +170,14 @@
     $("board").hidden = false;
     $("game").inert = true;
     window.scrollTo(0,0);
+    PennSound.play("launch",reduced.matches);
     Ocean.begin(() => {
       $("game").inert = false;
       ask();
     });
   }
   $("replay").onclick = () => {
+    PennSound.unlock();
     practice = true;
     clearTimeout(poll);
     start();
@@ -216,7 +200,8 @@
         { opacity: 1 }, { opacity: 0, transform: "translateY(-17vh)" },
       ], { duration: 740, easing: "ease-in", fill: "forwards" });
     }
-    Ocean.descend(total, answer?.name, index => chime(true, index, false), skipped => {
+    if (animated) PennSound.play("dive");
+    Ocean.descend(total, answer?.name, index => PennSound.play("gate",index), skipped => {
       $("question").hidden = true;
       fast.hidden = true;
       $("landed").hidden = false;
@@ -225,7 +210,9 @@
       $("rank").textContent = tier?.label || reason;
       $("gain").replaceChildren(node("strong","+" + points + " pts"), " · " + meters(points) + " deeper");
       steps[picks.length-1].className = "done";
-      chime(Boolean(answer), tiers.indexOf(tier));
+      if (skipped) PennSound.stop();
+      if (answer) PennSound.play("land",tiers.indexOf(tier));
+      else PennSound.play(reason === "Skipped" ? "skip" : "timeout");
       if (!rules.open) $("next").focus({ preventScroll: true });
       const start = performance.now();
       function tally(now) {
@@ -271,6 +258,7 @@
     if (!active || rules.open) return;
     const { answer, suggestion } = round.match(input.value);
     if (answer || Date.now() >= deadline) return finish(answer);
+    PennSound.play("retry");
     if (suggestion) {
       const confirm = node("button", "Did you mean " + suggestion.name + "?");
       confirm.type = "button";
@@ -290,7 +278,11 @@
     if (active || $("landed").hidden) return;
     cancelAnimationFrame(frame);
     if (picks.length < rounds.length) ask();
-    else results();
+    else {
+      PennSound.unlock();
+      PennSound.play("results");
+      results();
+    }
   };
 
   function resultRow(pick, index) {
@@ -368,7 +360,7 @@
     $("board-note").textContent = crew.persistent ? message : "Private session. This device won’t remember you. " + message;
   }
 
-  // No network activity before the fifth answer. Only refresh while the
+  // No network activity before the final answer. Only refresh while the
   // results are visible, and never interrupt the player's practice timer.
   let poll;
   async function refreshBoard() {
@@ -413,7 +405,7 @@
   $("share").onclick = async () => {
     const url = crew.url(true);
     const first = crew.players.find(p => p.me);
-    const text = first.name + " · Penn Picks #1 · " + first.score + "/500 pts · " + meters(first.score) + " deep\n" + first.picks.map(p => p.symbol).join("");
+    const text = first.name + " · Penn Picks #" + issue + " · " + first.score + "/" + maxScore + " pts · " + meters(first.score) + " deep\n" + first.picks.map(p => p.symbol).join("");
     if (navigator.share) {
       try {
         await navigator.share({ text, url });
@@ -442,6 +434,7 @@
   for (const help of document.querySelectorAll(".help")) {
     help.onclick = () => {
       opener = help;
+      PennSound.stop();
       if (active || waiting) {
         pausedAt = Date.now();
         if (active && pausedAt >= deadline) return finish(null, "Time’s up");

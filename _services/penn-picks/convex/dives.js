@@ -1,9 +1,10 @@
 import { mutationGeneric as mutation, queryGeneric as query } from "convex/server";
 import { fields } from "./schema.js";
 
-// Canonical answer offsets in issue 1. -1 is a skip and -2 a timeout.
+// Canonical answer offsets per issue. -1 is a skip and -2 a timeout.
 // The client computes scores from the same fixed lists, never submitted totals.
-const lengths = [57, 169, 43, 35, 133];
+const original = [57, 169, 43, 35, 133];
+const editions = { "1": original, "2": [...original,29,46] };
 const limit = 12;
 const { issue, room, id, token } = fields;
 const publicRow = ({ id, name, picks }) => ({ id, name, picks });
@@ -22,6 +23,7 @@ export const finish = mutation({
   args: fields,
   handler: async (ctx, input) => {
     const { name, picks } = input;
+    const lengths = editions[input.issue];
     if (name.length > 16 || name !== name.normalize("NFC").trim().replace(/\s+/gu," ") ||
         !/[\p{L}\p{N}\p{So}]/u.test(name) ||
         /[\p{Cc}\p{Cs}\p{Co}\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f<>]/u.test(name)) {

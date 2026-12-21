@@ -1,8 +1,7 @@
 // Each question set has its own board. Store only canonical entry indices,
 // never the text people typed while trying guesses.
 const PennCrew = (() => {
-  const { rounds } = typeof module === "object" ? require("./answers.js") : PennPicks;
-  const issue = "1";
+  const { rounds, issue } = typeof module === "object" ? require("./answers.js") : PennPicks;
   const prefix = "penn-picks." + issue + ".";
   const maxSize = 12;
   const validID = id => typeof id === "string" && /^[0-9a-f]{24}$/.test(id);
@@ -80,6 +79,15 @@ const PennCrew = (() => {
     function set(key, value) {
       try { localStorage.setItem(prefix + key,value); } catch { persistent = false; }
     }
+    function setSharedNickname(name) {
+      try { localStorage.setItem("penn-picks.nickname",name); } catch {}
+    }
+    function sharedNickname() {
+      try {
+        return nickname(localStorage.getItem("penn-picks.nickname")) ||
+          nickname(localStorage.getItem("penn-picks.1.nickname"));
+      } catch { return ""; }
+    }
     const params = new URLSearchParams(location.hash.slice(1));
     const invited = validID(params.get("crew"));
     const last = get("last");
@@ -136,6 +144,7 @@ const PennCrew = (() => {
       if (mine()?.name !== name && rows().some(p => p.id !== id && nameKey(p.name) === nameKey(name))) return "That nickname is taken. Try another.";
       set("last",room);
       set("nickname",name);
+      setSharedNickname(name);
       set(key+"name",name);
       // Someone may have played from the homepage before receiving an
       // invitation. Join with their original picks only after they opt in.
@@ -198,13 +207,13 @@ const PennCrew = (() => {
     }
     function url(results) {
       set("last",room);
-      const base = "https://www.john-ta.com/games/penn-picks/#crew=" + room;
+      const base = "https://www.john-ta.com/games/penn-picks/#crew=" + room + "&set=" + issue;
       return results && mine() && !registered ? base + "&scores=" + pack(rows()) : base;
     }
     return {
       join, record, url, mine, sync, online, get state() { return state; }, invited, room, id, malformed, previous,
       refresh() { restore(); },
-      get name() { return mine()?.name || nickname(get(key+"name")) || nickname(get("nickname")); },
+      get name() { return mine()?.name || nickname(get(key+"name")) || sharedNickname() || nickname(get("nickname")); },
       get persistent() { return persistent; },
       get count() { return board.size; },
       get players() { return mine() ? standings(rows(),id) : []; },
