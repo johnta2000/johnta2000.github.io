@@ -661,7 +661,7 @@ const PennPicks = (() => {
   const legacy = params.get("set") === "1" ||
     (!params.has("set") && /^[a-f0-9]{24}$/.test(params.get("crew")));
   const issue = legacy ? "1" : "2";
-  const seconds = legacy ? 25 : 15;
+  const seconds = 25;
 
   function key(id, raw) {
     let s = raw.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f.'’]/g, "")

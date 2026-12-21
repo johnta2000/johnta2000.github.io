@@ -122,6 +122,6 @@ test("a legacy result link opens the five-question edition and current invites p
   const live = select(new URL(browser()().url(false)).hash);
   assert.equal(live.issue,"2");
   assert.equal(live.rounds.length,7);
-  assert.equal(live.seconds,15);
+  assert.equal(live.seconds,25);
   assert.equal(live.maxScore,700);
 });
