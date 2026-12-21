@@ -49,6 +49,12 @@
     "title": "Corgi Days · Pocket Pet"
   },
   {
+    "path": "/games/penn-picks/",
+    "file": "games/penn-picks/index.html",
+    "analytics": false,
+    "title": "Penn Picks · UPenn Trivia"
+  },
+  {
     "path": "/games/picnic/",
     "file": "games/picnic/index.html",
     "analytics": false,

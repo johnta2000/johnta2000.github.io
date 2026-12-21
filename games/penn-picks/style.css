@@ -1,0 +1,153 @@
+:root {
+  --paper: #fcfbf7;
+  --ink: #102644;
+  --red: #a51628;
+  --muted: #596577;
+  --line: #dcdedc;
+  --serif: Georgia, 'Times New Roman', serif;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, h3, p { margin: 0 }
+button, input, textarea { color: inherit; font: inherit }
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, summary:focus-visible {
+  outline: 3px solid #477cb7;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+h2:focus, h3:focus { outline: none }
+button:active { transform: translateY(1px) }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round }
+main { width: min(500px, 100% - 40px); margin: auto }
+.center { text-align: center }
+.center img { display: block; margin: 0 auto }
+.wordmark {
+  font: bold 32px/1.05 var(--serif);
+  letter-spacing: -.065em;
+  white-space: nowrap;
+}
+.wordmark i { color: var(--red) }
+#home {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0 6vh;
+}
+.mascot { width: clamp(120px, 20vh, 174px); height: auto }
+h1.wordmark { margin: 13px 0 18px; font-size: clamp(48px, 14.5vw, 74px) }
+#home p { font-size: clamp(15px, 4vw, 18px); line-height: 1.52; letter-spacing: -.015em }
+.primary {
+  display: block;
+  margin: 30px auto 0;
+  min-width: 202px;
+  min-height: 52px;
+  padding: 11px 26px;
+  border-radius: 32px;
+  background: var(--ink);
+  color: white;
+  font-size: 17px;
+}
+.plain { color: var(--muted); font-size: 15px; padding: 8px 15px; margin-top: 6px }
+.issue { color: var(--muted); font-size: 13px; margin-top: clamp(20px, 5vh, 55px); font-variant-numeric: tabular-nums }
+.issue span { padding: 0 5px }
+header, .status, #tiers div, .result { display: flex; align-items: center; justify-content: space-between }
+header { padding: 18px 0; margin-inline: -8px }
+.icon, .submit { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
+#sound[aria-pressed="true"] .muted, #sound[aria-pressed="false"] .audible { display: none }
+#board { padding-top: clamp(24px, 10vh, 114px) }
+.status { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
+#progress { color: var(--muted) }
+.rail { background: #e7e6e1; height: 4px; border-radius: 5px; margin: 12px 0 0; overflow: hidden }
+#timebar { height: 100%; background: var(--red); transform-origin: left }
+#timer {
+  margin-top: clamp(26px, 6vh, 54px);
+  font-weight: 650;
+  font-size: 17px;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+h2 { font: bold clamp(31px, 7vw, 39px)/1.1 var(--serif); letter-spacing: -.04em; text-wrap: balance }
+#prompt { margin: 12px 0 }
+#hint, #other, #summary { color: var(--muted); font-size: 16px; text-wrap: pretty }
+.entry {
+  display: flex;
+  align-items: center;
+  height: 60px;
+  background: white;
+  border: 1.5px solid #9aa2ac;
+  border-radius: 14px;
+  padding: 6px 7px 6px 17px;
+  margin: 30px auto 0;
+}
+.entry:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
+input { min-width: 0; width: 100%; background: none; border: none; padding: 8px 0; font-size: 19px; outline: none }
+input::placeholder { color: #737d89 }
+.submit { flex: none; color: white; background: var(--ink); border-radius: 9px }
+#feedback { min-height: 44px; display: grid; place-items: center; font-size: 15px; color: var(--red) }
+#feedback button { text-decoration: underline; text-underline-offset: 3px }
+#pick { font-size: 23px; margin: 25px 0 5px; letter-spacing: -.03em; overflow-wrap: anywhere }
+#reveal, #results { padding-bottom: 35px }
+#results { padding-top: clamp(8px, 3vh, 36px) }
+#total { font-size: 48px; margin: 8px 0 4px }
+#total small { font-size: 26px; color: var(--muted); font-weight: normal }
+#breakdown { margin: 26px 0; border-top: 1px solid var(--line) }
+details { border-bottom: 1px solid var(--line) }
+summary { cursor: pointer; list-style: none; padding: 11px 0; font-size: 17px; font-weight: 600 }
+summary::-webkit-details-marker { display: none }
+.result { gap: 10px }
+.result::after { content: ""; width: 7px; height: 7px; flex: none; border: solid var(--muted); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); margin: 0 5px 4px 6px }
+details[open] .result::after { transform: rotate(225deg); margin-top: 9px }
+.result > span { flex: 1; line-height: 1.34 }
+.result small { display: block; font-size: 13px; font-weight: 450; color: var(--muted); margin-bottom: 2px }
+.result b { font-size: 16px; color: var(--red); white-space: nowrap }
+.examples { margin-bottom: 20px; font-size: 15px; color: var(--muted) }
+.examples h4 { margin: 13px 0 3px; color: var(--ink); font-size: 14px }
+#copy { margin-top: 10px; padding: 10px; width: 100%; height: 132px }
+#notice:not(:empty) { font-size: 14px; margin-top: 10px }
+dialog { position: relative; max-width: min(404px, 100% - 28px); max-height: 90svh; border: none; background: var(--paper); color: var(--ink); padding: 30px; border-radius: 18px; margin: auto }
+dialog::backdrop { background: #10264459 }
+body:has(dialog[open]) { overflow: hidden }
+dialog h2 { font-size: 30px }
+dialog p { margin-top: 14px }
+#tiers { margin: 20px 0; padding: 12px 0; border-block: 1px solid var(--line); line-height: 1.8 }
+#close { position: absolute; top: 14px; right: 12px }
+dialog .primary { margin-top: 20px }
+@media (hover: hover) {
+  .primary:hover, .submit:hover { background: #203e65 }
+  .plain:hover, summary:hover { color: var(--red) }
+  .icon:hover { background: #1026440d }
+}
+@media (max-width: 560px), (max-height: 620px) {
+  header { padding: 9px 0 }
+  #board { padding-top: 22px }
+  #timer { margin-top: 24px }
+  #prompt { margin: 8px 0 }
+  .entry { margin-top: 23px }
+  #hint, #other { font-size: 15px }
+  #results { padding-top: 4px }
+  #total { font-size: 42px }
+  #breakdown { margin: 18px 0 }
+  #share { margin-top: 18px }
+}
+@media (max-height: 480px) {
+  #game:has(#form:not([hidden])) header { display: none }
+  #board { padding-top: 12px }
+  #timer { margin-top: 12px }
+  .entry { margin-top: 14px }
+}

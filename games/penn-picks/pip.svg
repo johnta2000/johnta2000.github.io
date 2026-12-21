@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 150" fill="none" stroke="#102644" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+  <title>Pip, a campus squirrel wearing a red Penn sweater</title>
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      #eyes { transform-origin: 69px 65px; animation: blink 5s infinite }
+      @keyframes blink { 0%,45%,49%,100% { transform:scaleY(1) } 47% { transform:scaleY(.07) } }
+    }
+  </style>
+  <!-- Tail -->
+  <path fill="#EDAB68" d="M99 137c38 4 67-20 65-51-1-18-12-27-11-38 1-9 9-10 12-9C162 23 146 14 130 19c-19 5-26 28-15 49 10 20 16 29-4 39Z"/>
+  <path fill="#fff2d9" stroke="none" d="M120 128c25-15 24-38 11-63-9-18-3-35 10-38 6-1 14 1 18 7-7-2-19 3-17 16 1 14 15 27 13 44-2 18-18 31-35 34"/>
+  <path d="M121 55c-3-17 10-27 20-23m-5 81c11-12 6-29 0-39" stroke-width="2.7"/>
+  <!-- Feet and jumper -->
+  <path fill="#EDAB68" d="M45 126c-10-2-19 3-18 11 1 5 14 4 26 3l19-5 19 5c17 1 27 2 27-4 0-7-9-12-17-11l-21-11Z"/>
+  <path fill="#b51f32" d="M49 82c-8 6-14 17-13 35l5 15c21 7 46 7 66 0l3-20c0-15-7-25-15-30Z"/>
+  <path d="M46 127q28 7 57 0" stroke="#fff6e6" stroke-width="2.7"/>
+  <path fill="#FFFBF2" stroke="none" fill-rule="evenodd" d="M64 100h17l5 5v7l-5 5h-7v3h3v4H64v-4h3v-16h-3zm10 5v7h5v-7Z"/>
+  <path fill="#EDAB68" d="M106 109q9 6 2 13c-5 5-14 2-16-5l2-8Z"/>
+  <path fill="#b51f32" d="M110 101c1 6 0 11-3 14l-16-5 2-12"/>
+  <!-- Ears and face -->
+  <path fill="#EDAB68" d="M36 45c-7-10-7-25-1-28 7-4 20 6 25 15a52 52 0 0 1 21-1c5-9 18-20 24-15 6 5 6 19 0 29q7 9 7 20c10 16-6 32-41 31C36 96 19 80 29 65q0-12 7-20Z"/>
+  <path d="M40 36q-3-5-2-12 5 1 12 10m40-1q6-8 11-9 2 6-2 13" fill="#d77854" stroke="none"/>
+  <path d="M59 31q4-6 11-7l-1 5q6-5 12-5l-3 7" fill="#EDAB68"/>
+  <path d="M36 68c10-1 14 4 22 3 4-1 6-4 12-4s8 4 13 5c8 2 15-6 23-3 9 3 1 22-35 22-34 0-45-17-35-23Z" fill="#fff2d9" stroke="none"/>
+  <g id="eyes" fill="#102644" stroke="none">
+    <ellipse cx="49" cy="62" rx="4.6" ry="6.6"/><ellipse cx="89" cy="62" rx="4.6" ry="6.6"/>
+    <g fill="white"><circle cx="50" cy="60" r="1.45"/><circle cx="90" cy="60" r="1.45"/></g>
+  </g>
+  <path d="M38 71h6m51 0h6" stroke="#e68774" stroke-width="4"/>
+  <path d="M65 69q4-2 8 0 0 2-4 4-4-2-4-4" fill="#102644"/>
+  <path d="M62 76q3 4 7-1 4 5 8 1" stroke-width="2.6"/>
+  <!-- Acorn -->
+  <g transform="rotate(-22 34 102)">
+    <path d="M34 88q0-5-3-7"/>
+    <path fill="#ffc968" d="M21 99q-1 15 13 20 13-5 13-20Z"/>
+    <rect x="18" y="88" width="32" height="13" rx="6.5" fill="#a8583d"/>
+    <path d="M25 94h.2m8 1h.2m8-1h.2" stroke-width="2.6"/>
+  </g>
+  <path d="M55 115c-2 9-17 9-19 0s11-14 16-8q3 3 3 8Z" fill="#EDAB68"/>
+  <path d="m17 66-7-4m17-6-4-8" stroke="#b51f32" stroke-width="3.3"/>
+</svg>
