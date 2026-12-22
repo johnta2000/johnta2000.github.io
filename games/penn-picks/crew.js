@@ -1,7 +1,26 @@
 // Each question set has its own board. Store only canonical entry indices,
 // never the text people typed while trying guesses.
 const PennCrew = (() => {
-  const { rounds, issue } = typeof module === "object" ? require("./answers.js") : PennPicks;
+  const { rounds, issue, tiers } = typeof module === "object" ? require("./answers.js") : PennPicks;
+  // Convex's seven-answer format reserves a fixed number of positions
+  // for each point tier. Leave unused slots empty so preview and full
+  // results always agree, even on days with fewer possible answers.
+  const daily = Number(issue) >= 3;
+  const sizes = [
+    [5,14,13,18,7], [10,38,50,42,29], [4,7,12,12,8], [4,6,8,8,9],
+    [6,19,34,37,37], [2,4,7,6,10], [6,12,12,10,6],
+  ];
+  const slots = rounds.map((round,i) => {
+    if (!daily) return round.entries;
+    const answers = [];
+    for (const [j,tier] of tiers.entries()) {
+      const group = round.entries.filter(entry => entry.points === tier.points);
+      if (group.length > sizes[i][j]) throw Error("Too many answers for " + round.id);
+      answers.push(...group);
+      answers.length += sizes[i][j] - group.length;
+    }
+    return answers;
+  });
   const prefix = "penn-picks." + issue + ".";
   const maxSize = 12;
   // The normal URL is one board per set. Keep previously issued group
@@ -20,14 +39,14 @@ const PennCrew = (() => {
   }
   const nameKey = name => name.normalize("NFKC").toLowerCase().replace(/\p{Cf}/gu, "");
   function encode(picks) {
-    return picks.map((p,i) => p.points ? rounds[i].entries.indexOf(p) : p.name === "Skipped" ? -1 : -2);
+    return picks.map((p,i) => p.points ? slots[i].indexOf(p) : p.name === "Skipped" ? -1 : -2);
   }
   function validPicks(list) {
     return Array.isArray(list) && list.length === rounds.length &&
-      rounds.every((r,i) => Number.isInteger(list[i]) && list[i] >= -2 && list[i] < r.entries.length);
+      rounds.every((r,i) => Number.isInteger(list[i]) && (list[i] === -2 || list[i] === -1 || !!slots[i][list[i]]));
   }
   function decode(list) {
-    return list.map((n,i) => rounds[i].entries[n] ||
+    return list.map((n,i) => slots[i][n] ||
       {name: n === -1 ? "Skipped" : "Time’s up", points: 0, symbol: "⬜"});
   }
   function valid(row) {
@@ -100,6 +119,11 @@ const PennCrew = (() => {
     const invited = validID(params.get("crew"));
     const last = get("last");
     const room = invited ? params.get("crew") : common;
+    // One independent room per day, using the deployed seven-pick format.
+    // Keep the original room in invites and the day number in browser storage.
+    const boardKey = daily ? {
+      issue: "2", room: "da" + Number(issue).toString(16).padStart(6,"0") + room.slice(-16)
+    } : {issue,room};
     const malformed = params.has("crew") && !invited;
     const key = room + ".";
     // Keep the same identity when someone returns with an old score link.
@@ -205,14 +229,14 @@ const PennCrew = (() => {
     // The home page can show the order without revealing anyone's answers.
     async function preview() {
       if (!online) return standings(rows(),id).map(({name,score,me,rank})=>({name,score,me,rank}));
-      const leaders = await request("scores",{issue,room});
+      const leaders = await request("scores",boardKey);
       if (!Array.isArray(leaders) || leaders.length > maxSize ||
           !leaders.every(p => validID(p.id) && p.name && nickname(p.name)===p.name &&
             Number.isInteger(p.score) && p.score>=0 && p.score<=rounds.length*100)) throw Error("Invalid scores.");
       return rank(leaders,id);
     }
     async function update() {
-      const identity = {issue,room,id,token};
+      const identity = {...boardKey,id,token};
       const args = registered ? identity : {...identity,name:mine().name,picks:mine().picks};
       try {
         const value = await request(registered ? "list" : "finish",args);
@@ -260,7 +284,9 @@ const PennCrew = (() => {
     }
     function url(results) {
       set("last",room);
-      const base = "https://www.john-ta.com/games/penn-picks/#crew=" + room + "&set=" + issue;
+      const home = "https://www.john-ta.com/games/penn-picks/";
+      if (!results && daily && room === common && Number(issue) === PennWeek.today()) return home;
+      const base = home + "#crew=" + room + "&set=" + issue;
       return results && mine() && !registered ? base + "&scores=" + pack(rows()) : base;
     }
     return {

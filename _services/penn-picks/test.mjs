@@ -138,3 +138,55 @@ test("before playing, only names and totals are public, computed from every cano
   await assert.rejects(t.query(api.scores,{issue,room:"invalid"}));
   assert.deepEqual(await t.query(api.scores,{issue:"1",room}),[]);
 });
+
+
+test("daily browser clients share today's board and keep past dives separate", async () => {
+  const t = db();
+  const scripts = ["week","answers","crew"].map(n =>
+    readFileSync(new URL("../../games/penn-picks/"+n+".js",import.meta.url),"utf8")).join("\n");
+  const storage = new Map();
+  function player(day,hash="",store=storage) {
+    const now = Date.UTC(2026,11,22+day,12);
+    const { game,room } = runInNewContext(scripts +
+      '\n;({game:PennPicks,room:PennCrew.open("https://example.convex.cloud")})', {
+      URLSearchParams, location:{hash}, crypto:webcrypto, AbortController,setTimeout,clearTimeout,
+      Date:class extends Date { static now(){return now;} },
+      localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
+      fetch:async (_,options)=>{
+        const {path,args:[input]} = JSON.parse(options.body);
+        const op = path.split(":")[1];
+        const value = op === "finish" ? await t.mutation(api.finish,input) : await t.query(api[op],input);
+        return {ok:true,json:async()=>({status:"success",value})};
+      }
+    });
+    return {game,room};
+  }
+  const links = [];
+  for (let day=0;day<7;day++) {
+    const {game,room} = player(day);
+    assert.equal(room.previous(),null);
+    assert.equal((await room.preview()).length,0);
+    if (day) assert.equal(room.name,"Ben");
+    assert.equal(room.join("Ben"),"");
+    room.record("Ben",game.rounds.map(r=>r.entries.at(-1)));
+    await room.sync();
+    assert.equal(room.state,"live");
+    assert.equal(new URL(room.url(false)).hash,"");
+    links.push(new URL(room.url(true)).hash);
+    const friend = player(day,links[day],new Map());
+    assert.equal((await friend.room.preview())[0].score,700);
+    assert.equal(friend.room.join("Pip"),"");
+    friend.room.record("Pip",friend.game.rounds.map(r=>r.entries[0]));
+    await friend.room.sync();
+    await room.sync();
+    assert.equal(room.players.length,2);
+    assert.equal(room.players[1].score,70);
+    assert.equal(room.players[1].rank,2);
+  }
+  for (let day=0;day<7;day++) {
+    const {room,game} = player(8,links[day]);
+    assert.equal(game.issue,String(3+day));
+    assert.ok(room.previous());
+    assert.equal((await room.preview()).length,2);
+  }
+});

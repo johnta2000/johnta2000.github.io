@@ -660,7 +660,8 @@ const PennPicks = (() => {
   const params = new URLSearchParams(typeof location === "undefined" ? "" : location.hash.slice(1));
   const legacy = params.get("set") === "1" ||
     (!params.has("set") && /^[a-f0-9]{24}$/.test(params.get("crew")));
-  const issue = legacy ? "1" : "2";
+  const schedule = typeof PennWeek === "undefined" ? null : PennWeek.select(params);
+  const issue = legacy ? "1" : schedule?.issue || "2";
   const seconds = 25;
 
   function key(id, raw) {
@@ -668,8 +669,11 @@ const PennPicks = (() => {
       .replace(/&/g, " and ").replace(/[^a-z0-9α-ω]+/g, " ").trim().replace(/^the /, "");
     if (id === "chem") s = s.replace(/^(?:(?:professor|prof|dr|doctor) )+/, "").replace(/ (?:phd|jr|iii)$/, "").replace(/\b([a-z]+) [a-z] (\w+)$/, "$1 $2");
     if (id === "cart") s = s.replace(/ (?:food |lunch |breakfast )?(?:carts?|trucks?)$/, "");
-    if (id === "frat") {
-      s = s.replace(/ house$/, "").replace(/ (?:fraternity|frat|chapter)$/, "");
+    if (id === "bridge") s = s.replace(/ bridge$/, "").replace(/ (?:avenue|ave|street|st|boulevard|blvd)$/, "");
+    if (id === "houses" || id === "quad") s = s.replace(/ (?:college )?house$/, "");
+    if (id === "streets" || id === "philly" || id === "block") s = s.replace(/ station$/, "").replace(/ (?:street|st)$/, "").replace(/(\d)(?:th|st|nd|rd)$/, "$1");
+    if (id === "frat" || id === "sorority") {
+      s = s.replace(/ house$/, "").replace(/ (?:fraternity|frat|chapter|sorority)$/, "");
       const greek = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma sigma tau upsilon phi chi psi omega".split(" ");
       s = s.replace(/[α-ω]/g, c => greek[c.charCodeAt(0) - 945]);
     }
@@ -687,12 +691,14 @@ const PennPicks = (() => {
       (a[i] === b[i+1] && b[i] === a[i+1] && a.slice(i+2) === b.slice(i+2));
   }
 
-  const rounds = (legacy ? set.slice(0,5) : set).map(({ id, subject, prompt, hint, answers }) => {
+  const rounds = (legacy ? set.slice(0,5) : schedule?.set || set).map(({ id, subject, prompt, hint, answers }) => {
     const index = new Map();
     const entries = answers.flatMap((group, tier) => group.map(item => {
       const names = item.split("|");
       const answer = { name: names[0], ...tiers[tier] };
-      if (id === "chem") names.push(answer.name.split(" ").pop());
+      if (["chem","speaker","olympic","founder","president"].includes(id)) {
+        names.push(answer.name.replace(/ (Sr|Jr)$/, "").split(" ").pop());
+      }
       if (id === "library") {
         for (const name of [...names]) {
           if (/ library$/i.test(name)) names.push(name.replace(/ library$/i,""));
@@ -725,6 +731,6 @@ const PennPicks = (() => {
     return { id, subject, prompt, hint, entries, match };
   });
 
-  return { rounds, tiers, metersPerPoint: 10, issue, seconds, maxScore: rounds.length * tiers.at(-1).points };
+  return { pinned: legacy || !!schedule?.pinned, rounds, tiers, metersPerPoint: 10, issue, seconds, maxScore: rounds.length * tiers.at(-1).points };
 })();
 if (typeof module === "object") module.exports = PennPicks;

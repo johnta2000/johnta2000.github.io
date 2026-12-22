@@ -12,8 +12,26 @@
   $("intro").textContent = rounds.length + " Penn questions · " + seconds + " seconds each";
   $("limit").textContent = seconds;
   $("edition").textContent = "No. " + issue;
-  $("latest").hidden = issue !== "1";
   const rules = $("rules");
+  // Let a dive that crossed midnight finish on its original board. Shared
+  // results stay pinned, while an idle home screen follows Philadelphia time.
+  function checkDay() {
+    const newer = Number(issue) < PennWeek.today();
+    $("latest").hidden = !newer;
+    $("back-home").textContent = newer ? "Play today’s game" : "Home";
+    if (newer && !PennPicks.pinned && !$("home").hidden && !rules.open) {
+      location.reload();
+      return true;
+    }
+    return false;
+  }
+  function followDay() {
+    checkDay();
+    setTimeout(followDay, 3600000 - Date.now() % 3600000 + 50);
+  }
+  followDay();
+  window.addEventListener("pageshow", checkDay);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDay(); });
   const input = $("answer");
   let picks, round, deadline, frame, active = false, waiting = false;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -87,7 +105,7 @@
   };
   $("join").onsubmit = event => {
     event.preventDefault();
-    if ($("home").hidden || !$("preview").hidden) return;
+    if ($("home").hidden || !$("preview").hidden || checkDay()) return;
     player = PennCrew.nickname(nick.value);
     const error = crew.join(player);
     if (error) {
@@ -219,6 +237,10 @@
     start();
   };
   $("back-home").onclick = () => {
+    if (Number(issue) < PennWeek.today()) {
+      location.assign("./");
+      return;
+    }
     if (crew.incoming) history.replaceState(null,"",new URL(crew.url(false)).hash);
     location.reload();
   };
