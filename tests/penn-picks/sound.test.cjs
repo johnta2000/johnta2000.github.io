@@ -34,7 +34,7 @@ function audioRig(storage = new Map(),supported = true) {
   const audio=vm.runInNewContext(source+"\nPennSound",{window,document,localStorage});
   return {audio,controls,sounds,document,handlers,get created(){return created;}, get resumed(){return resumed;}};
 }
-test("no autoplay, then a splash in time with Pip and a longer finish",()=>{
+test("no autoplay, then a splash in time with Ben and a longer finish",()=>{
   const r=audioRig();
   assert.equal(r.created,0);
   assert.ok(r.controls.every(b=>b["aria-pressed"]==="true"));

@@ -7,11 +7,12 @@ const PennPicks = require("../../games/penn-picks/answers.js");
 const { tiers } = PennPicks;
 
 // Run the actual animation loop on a manual clock, with no display or GPU.
-function ocean(reduced = false) {
+function ocean(reduced = false, autoStart = true) {
   let now = 0, frame;
   const noop = () => {};
   const gradient = () => ({ addColorStop: noop });
-  const ctx = new Proxy({ createLinearGradient: gradient, createRadialGradient: gradient },
+  const labels = [];
+  const ctx = new Proxy({ fillText: name => labels.push(name), createLinearGradient: gradient, createRadialGradient: gradient },
     { get: (obj, name) => obj[name] ?? noop });
   const elements = {
     ocean: { clientHeight: 667, clientWidth: 375, getContext: () => ctx },
@@ -33,10 +34,34 @@ function ocean(reduced = false) {
   const source = fs.readFileSync(require.resolve("../../games/penn-picks/ocean.js"), "utf8");
   const scene = vm.runInNewContext(source + "\nOcean", env);
   const tick = ms => { now += ms; frame(now); };
-  scene.begin(noop);
-  tick(1600);
-  return { scene, tick, depth: elements.depth, cargo: elements.cargo };
+  if (autoStart) {
+    scene.begin(noop);
+    tick(1600);
+  }
+  return { scene, tick, labels, body:env.document.body, depth: elements.depth, cargo: elements.cargo };
 }
+
+test("Ben leaves the Locust Walk bench before the first prompt opens", () => {
+  for (const reduced of [false,true]) {
+    const {scene,tick,labels,body} = ocean(reduced,false);
+    tick(16);
+    assert.ok(labels.includes("Locust Walk"));
+    assert.ok(labels.includes("Gazette"));
+    let starts = 0;
+    scene.begin(() => starts++);
+    scene.begin(() => starts++);
+    labels.length = 0;
+    if (!reduced) {
+      tick(690);
+      assert.equal(starts,0);
+      assert.equal(body.dataset.scene,"launch");
+      assert.ok(!labels.includes("Locust Walk"));
+      tick(860);
+    } else tick(16);
+    assert.equal(starts,1);
+    assert.equal(body.dataset.scene,"play");
+  }
+});
 
 test("the answer sinks and crosses every earlier gate before the score lands", () => {
   const { scene, tick, depth, cargo } = ocean();

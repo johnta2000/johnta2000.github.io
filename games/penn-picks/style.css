@@ -62,7 +62,7 @@ main { width: min(500px, 100% - 40px); margin: auto }
 }
 h1.wordmark {
   position: absolute;
-  top: 16%;
+  top: 13.75%;
   transform: translateY(-50%);
   font-size: clamp(46px, min(15vw, 10.6svh), 82px);
   color: var(--ink);

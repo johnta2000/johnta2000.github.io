@@ -1,4 +1,4 @@
-// A single camera follows Pip. Scenery moves in world space as answers add depth.
+// A single camera follows Ben. Scenery moves in world space as answers add depth.
 const Ocean = (() => {
   const $ = id => document.getElementById(id);
   const canvas = $("ocean");
@@ -17,7 +17,7 @@ const Ocean = (() => {
   const cargo = $("cargo");
   let w, h, ratio, horizon, scale, flight, launchTime, entered;
   let depth = 0, descent, pixels, anchor = .27, promptTime = 0, startLine = .27;
-  let swimmer, origin, reward, card, finalPip;
+  let swimmer, origin, reward, card, finalBen;
   const mono = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
   let frame, splash = [], clock = 0, last, phase = "surface";
   const paths = new Map();
@@ -54,8 +54,8 @@ const Ocean = (() => {
     return g;
   }
 
-  // Independent joints keep the fins paddling, with a small lag in the tail.
-  function pip(x, y, size, angle, t, stroke, onRing, wave) {
+  // Ben swings his feet on the bench, then kicks as he swims.
+  function ben(x, y, size, angle, t, stroke, seated, wave) {
     local(x, y, size, angle);
     local(26, 26, 1, .09 * sin(t*2.6-.7) + stroke*.48);
     shape("M-5 14C45 23 72-9 61-45Q46-79 65-79C46-106 9-91 13-60C15-35 38-26-6-13Z",fur);
@@ -63,7 +63,8 @@ const Ocean = (() => {
     shape("M24-58Q22-75 36-78M42-9Q52-19 45-40",null,ink,2.2);
     ctx.restore();
     for (const side of [-1,1]) {
-      local(14*side, 34, 1, -side*.21+.32*sin(t*5+side*1.6)*(1-onRing));
+      local(14*side, 34, 1, -side*.21+.32*sin(t*5+side*1.6)*(1-seated)+.14*seated*sin(t*4+side));
+      ctx.scale(1,1-.1*seated);
       ctx.scale(side,1);
       shape("M-5 0L-6 17L11 17L8 0Z",fur);
       shape("M-6 12Q4 16 11 10L24 22Q12 31-6 28Q-11 22-6 12Z","#244374");
@@ -75,7 +76,7 @@ const Ocean = (() => {
     shape("M-10 9H5L10 14V20L5 25H-1V28H2V31H-10V27H-7V13H-10ZM-1 14V20H4V14Z",cream,null);
     for (const side of [-1,1]) {
       const paddle = .43 + sin(t*4+side)*.31;
-      local(25*side,9,1,-side*(paddle*(1-onRing)+onRing*.13+1.87*stroke+(side<0?wave:0)));
+      local(25*side,9,1,-side*(paddle*(1-seated)+seated*.13+1.87*stroke+(side<0?wave:0)));
       ctx.scale(side,1);
       shape("M-3 14Q-5 26 4 26Q14 25 10 14Z",fur);
       shape("M-4-7Q10-8 11 13L-5 16L-8 8",red);
@@ -83,7 +84,7 @@ const Ocean = (() => {
       ctx.restore();
     }
 
-    local(0, 0, 1, .045*sin(t*2.9)+.1*onRing*sin(t*1.7));
+    local(0, 0, 1, .045*sin(t*2.9)+.1*seated*sin(t*1.7));
     shape("M-34-43Q-45-63-36-67Q-28-70-15-55Q0-60 15-55Q28-70 36-67Q45-63 34-43Q41-35 41-25C54 13-54 13-41-25Q-41-35-34-43Z",fur);
     shape("M-32-50Q-36-55-35-61L-24-54M24-54L35-61Q36-55 32-50","#df7857",null);
     shape("M-12-56Q-8-62 0-63L-1-58Q7-63 12-61L9-56",fur);
@@ -92,7 +93,7 @@ const Ocean = (() => {
     shape("M-41-35L40-35L40-25L-41-25Z",red);
     shape("M-36-36Q-35-44-26-44Q0-48 26-44Q35-44 36-36L35-25Q34-16 22-16H11Q4-17 0-22Q-4-17-11-16H-22Q-34-16-35-25Z","#66dced");
     shape("M-31-35Q-29-41-9-40H9Q29-41 31-35Q34-21 22-20H11Q4-21 0-26Q-4-21-11-20H-22Q-34-21-31-35","#ceeff0",null);
-    const blink = Math.abs(sin(t*.96)) < .06 ? .12 : 1;
+    const blink = !motion.matches && Math.abs(sin(t*.96)) < .06 ? .12 : 1;
     for (const side of [-1,1]) {
       oval(17*side,-30,4.3,6.2*blink,ink);
       if (blink===1) oval(17*side+1,-32,1.5,1.5,"#fff");
@@ -105,23 +106,90 @@ const Ocean = (() => {
     ctx.restore();
   }
 
-  function tube(x,y,s,angle,front) {
-    local(x,y,s,angle);
-    // Ellipse in two passes so Pip actually sits inside the ring.
-    const start = front ? 0 : Math.PI;
-    for (const [width,color] of [[23,ink],[17,"#fff7e7"],[17,"#e34048"]]) {
-      ctx.lineWidth = width;
-      ctx.strokeStyle = color;
-      ctx.lineCap = "butt";
-      ctx.beginPath();
-      if (color === "#e34048") {
-        for (const a of [0,Math.PI/2,Math.PI]) {
-          const p = start+Math.max(0,a-.36);
-          ctx.moveTo(52*cos(p),13*sin(p));
-          ctx.ellipse(0,0,52,13,0,p,start+Math.min(Math.PI,a+.36));
-        }
-      } else ctx.ellipse(0,0,52,13,0,start,start+Math.PI);
-      ctx.stroke();
+  // Locust Walk slides out of frame as the camera tracks the leap.
+  // Coordinates are relative to the middle of the bank at water level.
+  function locustWalk(x,y,s,t) {
+    local(x,y,s);
+    const left=-Math.ceil(w/s);
+    const edge=85;
+    // The last stretch of red brick path, with a sandstone cap and a
+    // reflection that breaks into short horizontal ripples.
+    ctx.fillStyle="#0d35576b";
+    ctx.fillRect(left,6,edge-left,17);
+    ctx.fillStyle="#934442";
+    ctx.fillRect(left,-9,edge-left,25);
+    for (let row=0;row<2;row++) {
+      for (let i=0;i<(edge-left)/29;i++) {
+        const end=edge-i*29-(row&&i ? 14 : 0);
+        ctx.fillStyle=["#c16452","#d87b61","#b35349","#cf6954"][(i+row*2)%4];
+        const width=row && !i ? 13 : 28;
+        ctx.fillRect(end-width,row*9-2,width,8);
+      }
+    }
+    ctx.fillStyle="#efac7a";ctx.fillRect(left,-19,edge-left,11);
+    ctx.fillStyle="#623c41";ctx.fillRect(left,-5,edge-left,3);
+    ctx.fillStyle="#ffda9e";ctx.fillRect(left,-10,edge-left+3,5);
+    ctx.fillStyle="#f0ffff";
+    for (let j=0;j<4;j++) ctx.fillRect(edge-21-j*29+4*sin(t*2+j),16+3*(j%2),14+j*3,1.8);
+
+    // Cast iron lamp and street blade.
+    local(-133,-12,1);
+    shape("M-9 0V-5L-5-8L-3-24V-113H3V-24L5-8L9-5V0Z","#27405a",ink,2);
+    shape("M-1-106V-26M-4-5H4",null,"#68869a",1.6);
+    shape("M-7-110L-12-134H12L7-110Z","#ffebac",ink,3);
+    shape("M-9-131H7L-4-118Z","#fffbe0",null);
+    shape("M-14-134Q-10-141 0-142Q10-141 14-134ZM-8-110H8L4-105H-4Z",ink,ink,2);
+    oval(0,-144,2.6,3.2,ink);
+    shape("M-10-101H82L87-91L82-81H-10Z","#162e51",ink,1.6);
+    shape("M-8-99H81L85-91L81-83H-8Z",null,"#f5ca7b",1);
+    ctx.fillStyle="#fff4d9";ctx.font="bold 13px Georgia, serif";ctx.textAlign="center";
+    ctx.fillText("Locust Walk",37,-86.8,82);
+    ctx.restore();
+
+    // Iron bench, curved feet and individually beveled wooden slats.
+    local(-20,-12,1);
+    oval(0,-1,95,4,"#75303159");
+    for (const side of [-1,1]) {
+      local(side*70,0,1);
+      ctx.scale(side,1);
+      shape("M-1-60V-24Q0-9 8-3H12V0H1L-9-23V-60Z","#203847",ink,2);
+      shape("M-29-22Q-2-22-17-2H-12L-2-23",ink,ink,2);
+      ctx.restore();
+    }
+    for (let j=0;j<3;j++) {
+      local(0,-62+j*11,1);
+      shape("M-83 0H83Q85 0 85 2V8Q85 10 83 10H-83Q-85 10-85 8V2Q-85 0-83 0Z","#ab5735","#5c3330",1.6);
+      shape("M-83 2H83",null,"#edab64",2);
+      for (const x of [-70,70]) oval(x,5,1.4,1.4,"#523129");
+      ctx.restore();
+    }
+    shape("M-83-30H83L89-21H-89Z","#de8c4b","#5c3330",2);
+    shape("M-89-21H89V-15H-89Z","#90472f","#512e2e",2);
+    shape("M-84-26H84",null,"#a95c39",1.5);
+    for(const side of [-1,1]){
+      local(side*77,-24,1);
+      ctx.scale(side,1);
+      shape("M-5 0C-3-35 19-18 7-11Q3-9 4-14M12 0L10-14",null,ink,4);
+      ctx.restore();
+    }
+    // A folded Gazette saved Ben's seat.
+    local(-43,-31,1,-.13);
+    shape("M-20-14H18L22 5H-17Z","#f6ebcf","#684632",1.5);
+    ctx.textAlign="center";ctx.font="bold 8px Georgia, serif";ctx.fillStyle=ink;
+    ctx.fillText("Gazette",0,-6);
+    shape("M-14-4H16M-13-1H1M-13 1H2M-12 3H2",null,"#76746b",1);
+    ctx.fillRect(5,-2,11,5);
+    ctx.restore();
+    ctx.restore();
+
+    // Two windblown leaves echo the autumn colors on the walk.
+    for (let i=0;i<2;i++){
+      const k=(t*.16+i*.48)%1;
+      local(-159+i*36+16*k+10*sin(k*11),-104+87*k,.87,.6+sin(k*13));
+      ctx.globalAlpha=sin(k*Math.PI);
+      shape("M-9 0Q-3-9 7-3Q6 6-9 0Z",i?"#ffac36":"#d55432",null);
+      shape("M-6 0L9-3",null,"#9e4930",1.2);
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -136,7 +204,7 @@ const Ocean = (() => {
       ctx.restore();
     }
     for (let i=0;i<3;i++) {
-      local(w*(.73+i*.032)+sin(t*.18)*14,y*.32+i%2*13+4*sin(t+i),s*(1-i*.14),-.18);
+      local(w*(.73+i*.032)+sin(t*.18)*14,y*.53+i%2*13+4*sin(t+i),s*(1-i*.14),-.18);
       const a=5+sin(t*2.4+i)*2.6;
       ctx.beginPath();ctx.moveTo(-10,-a);ctx.quadraticCurveTo(-3,-a,0,0);ctx.quadraticCurveTo(3,-a,10,-a);paint(null,"#4c809b",2);
       ctx.restore();
@@ -194,7 +262,12 @@ const Ocean = (() => {
     }
     ctx.restore();
     // A red and blue four rows beneath the skyline.
-    local(w*(.76+.09*sin(t*.27)),y-3+2*sin(t*1.6),Math.min(1,w/520));
+    const dock=w/2+88*scale;
+    const boatScale=Math.min(1,(w-dock)/237);
+    const course=Math.max(0,w-dock-218*boatScale);
+    const boatX=dock+103*boatScale+course*(.5+.48*sin(t*.27));
+    const swell=6*(sin(boatX*.025+t*1.45+1)+.56*sin(boatX*.039-t*1.8));
+    local(boatX,y-5+swell*(1-boatScale),boatScale);
     shape("M-99-5Q0-1 99-5L72 4H-73Z",ink,null);
     shape("M-89-4H89",null,"#d6254a",3);
     for(let i=0;i<4;i++){
@@ -263,9 +336,9 @@ const Ocean = (() => {
         ctx.fillStyle=red;ctx.fillRect(-34,-7,68,3);
         ctx.fillStyle="#fff";ctx.font="bold 10px sans-serif";ctx.fillText("PennCard",-30,-9);
         local(-22,8,.119);
-        pip(0,0,1,0,t,0,0,0);
+        ben(0,0,1,0,t,0,0,0);
         ctx.restore();
-        ctx.fillStyle=ink;ctx.font="bold 11px "+mono;ctx.fillText("PIP",-7,8);
+        ctx.fillStyle=ink;ctx.font="bold 11px "+mono;ctx.fillText("BEN",-7,8);
         for (let j=0;j<17;j++) ctx.fillRect(-7+2*j,11,1+j%2,5);
       } else if (item==="scooter") {
         for(const dx of [-30,30]) oval(dx,25,8,8,ink,"#adc8db",3);
@@ -416,7 +489,7 @@ const Ocean = (() => {
     run.travel=run.points*metersPerPoint*progress;
     depth=run.from+run.travel;
     run.landed=run.elapsed-run.duration;
-    // Move the tracking point down as Pip gathers speed, then lock the
+    // Move the tracking point down as Ben gathers speed, then lock the
     // camera to the answer so the marker and the depth readout agree.
     anchor=run.points===10 ? mix(run.start,.41,ease(u)) : mix(run.start,.46,ease(run.travel/185));
     const whole=Math.floor(depth);
@@ -562,14 +635,14 @@ const Ocean = (() => {
       }
       ctx.restore();
     }
-    pip(x-10*size,y,size,angle,t,stroke,0,waveArm);
+    ben(x-10*size,y,size,angle,t,stroke,0,waveArm);
   }
 
   function swim(t) {
     const s=Math.min(.56,w/840,h/896);
     const bob=sin(t*2.2)*6;
     if (phase==="end") {
-      swimmerAt(w/2,finalPip.top+finalPip.height*.5+bob,finalPip.height/169,.12*sin(t),t,0,1.9+.24*sin(t*7));
+      swimmerAt(w/2,finalBen.top+finalBen.height*.5+bob,finalBen.height/169,.12*sin(t),t,0,1.9+.24*sin(t*7));
       return;
     }
     const run=descent;
@@ -594,27 +667,22 @@ const Ocean = (() => {
   }
 
   function surface(t, age, y) {
-    const u=clamp((age-.12)/.7);
-    const bob=sin(t*2.3)*4;
-    const center=w/2, kick=sin(u*Math.PI);
-    const ringX=center-22*ease((age-.2)/.55);
-    const ringY=y+bob-7*scale+kick*6;
-    const tilt=.045*sin(t*2.3-.6)+.18*kick;
-    oval(ringX,ringY+13*scale,82*scale,6*scale,"#004b7940");
-    tube(ringX,ringY,scale,tilt,false);
+    const center=w/2;
+    const u=clamp((age-.14)/.68);
+    // Track the jump horizontally, leaving the bench behind on the bank.
+    const pan=(center+112*scale)*ease(u/.90);
+    if (pan<center+88*scale) locustWalk(center-pan,y,scale,t);
     if (age<.82) {
-      const px=center-10*scale + flight*ease(u);
-      const py=ringY+scale*(-30 + 10*sin(Math.PI*clamp(age/.19))-88*kick+102*u*u);
-      // Occlude the feet behind the surface while Pip is still floating.
-      ctx.save();
-      ctx.beginPath();ctx.rect(0,0,w,ringY+16*scale+ease(u*3)*h);ctx.clip();
+      const crouch=sin(Math.PI*clamp(age/.18));
+      const seated=1-ease(u*4);
+      const reach=ease((u-.12)/.48);
       const waveArm=Math.max(0,sin(t*1.1))*(1.75+.28*sin(9*t));
-      pip(px,py,scale,tilt+u*u*3.6,t,ease(u*2),1-ease(3*u),waveArm*(1-ease(u*4)));
-      ctx.restore();
+      const size=scale*mix(.73,1,ease((u-.2)/.8));
+      const px=center-10*size + flight*ease(u);
+      const py=y+scale*(-67+9*crouch+133*u-552*u*(1-u));
+      const tilt=-.1*crouch+3.58*ease((u-.08)/.94);
+      ben(px,py,size,tilt,t,reach*.75,seated,waveArm*seated);
     }
-    tube(ringX,ringY,scale,tilt,true);
-    oval(ringX-69*scale,ringY+10*scale,16*scale,1.8,"#dbffff");
-    oval(ringX+66*scale,ringY+7*scale,13*scale,1.8,"#dbffff");
     if (age<.68) return;
     const dt=age-.68;
     for (const {v,r,s} of splash) {
@@ -642,11 +710,11 @@ const Ocean = (() => {
       canvas.height=Math.round(h*ratio);
     }
     pixels=Math.max(.5,h/450);
-    const homeHeight=phase==="surface" ? $("home").offsetHeight : Math.max(540,h);
+    const homeHeight=phase==="surface" ? $("home").offsetHeight : Math.max(558,h);
     horizon=homeHeight*.46-window.scrollY;
-    flight=Math.min(w*.25,144);
-    scale=Math.min(1.44,w/320,homeHeight/558);
-    if (phase==="end") finalPip=$("finisher").getBoundingClientRect();
+    flight=Math.min(w*.22,144);
+    scale=Math.min(1.52,w/336,homeHeight/610);
+    if (phase==="end") finalBen=$("finisher").getBoundingClientRect();
     if (descent) {
       if (descent.done) card={width:cargo.offsetWidth,height:cargo.offsetHeight};
       else reward=$("emblem").getBoundingClientRect();
