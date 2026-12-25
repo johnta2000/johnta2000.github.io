@@ -313,6 +313,9 @@ dialog .sold-badge { margin-block: 0.65rem; }
   margin-top: 0.35rem;
   font-size: 0.9rem;
 }
+.board-footer a:first-child:not(:only-child) {
+  margin-right: auto;
+}
 .toolbar input {
   max-width: 24rem;
 }
@@ -355,6 +358,48 @@ form label {
   display: block;
   margin: 0.8rem 0;
   font-weight: 590;
+}
+.email-options {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.email-options:first-child {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  padding-bottom: 0.65rem;
+}
+.email-options legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.email-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0 -0.5rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.45rem;
+  cursor: pointer;
+}
+.email-options label:hover {
+  background: var(--site-panel);
+}
+.email-options input {
+  accent-color: var(--site-cobalt);
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.16rem 0 0;
+  padding: 0;
+  cursor: pointer;
+}
+.email-options small {
+  display: block;
+  font-weight: 400;
 }
 input,
 textarea,

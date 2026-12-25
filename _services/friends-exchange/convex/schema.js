@@ -14,6 +14,13 @@ export default defineSchema({
     inviteEmailKey: v.optional(str),
     inviteEmailLeaseUntil: v.optional(num),
     inviteEmailSentAt: v.optional(num),
+    notifications: v.optional(v.object({
+      deals: v.union(v.literal("off"), v.literal("instant"), v.literal("weekly")),
+      replies: v.boolean(),
+      transactions: v.boolean(),
+      expirations: v.boolean(),
+    })),
+    dealSubscription: v.optional(v.id("notificationJobs")),
     state: str,
   })
     .index("email", ["email"])
@@ -32,7 +39,22 @@ export default defineSchema({
     state: str,
     plan: v.optional(plan),
     sample: v.optional(v.boolean()),
+    soldAt: v.optional(num),
   }),
+  notificationService: defineTable({ ready: v.boolean() }),
+  notificationJobs: defineTable({
+    person,
+    key: str,
+    kind: v.union(...["instant", "weekly", "reply", "transaction", "expiration", "subscription"].map((s) => v.literal(s))),
+    post: v.optional(post),
+    receipt: v.optional(v.id("receipts")),
+    status: v.optional(str),
+    date: v.optional(str),
+    state: v.union(...["pending", "accepted", "skipped", "failed"].map((s) => v.literal(s))),
+    at: num,
+    attempts: num,
+    responseCode: v.optional(num),
+  }).index("key", ["key"]).index("ready", ["state", "at"]),
   replies: defineTable({ post, person, message: str }).index("post", ["post"]),
   receipts: defineTable({
     post,

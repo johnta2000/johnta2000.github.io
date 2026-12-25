@@ -171,7 +171,10 @@
       </div><div id="list">${results.html}</div></section>` +
       (mine
         ? ""
-        : `<div class="board-footer">${past ? link("board", {}, "Back to all listings", "back") : link("board", { scope: "past" }, "Past listings", "back")}</div>`);
+        : `<div class="board-footer">${past
+            ? link("board", {}, "Back to all listings", "back")
+            : link("edit/notifications", {}, "Email notifications", "back") +
+              link("board", { scope: "past" }, "Past listings", "back")}</div>`);
     const type = $("listing-type");
     boardPicker = SearchableSelect.enhance(type);
     let searching = false;
@@ -489,6 +492,31 @@
     throw Error("Choose a smaller image.");
   }
 
+  function notificationFields(prefs) {
+    const choice = (name, value, title, detail) => {
+      const radio = name === "deals";
+      const checked = radio ? prefs.deals === value : prefs[name];
+      return `<label>
+        <input type="${radio ? "radio" : "checkbox"}" name="${name}" value="${value}"${checked ? " checked" : ""}>
+        <span>${title}<small>${detail}</small></span>
+      </label>`;
+    };
+    return `<fieldset class="email-options">
+      <legend>New offers and requests</legend>
+      ${data.me.emailConfigured !== false && data.me.dealEmailReady === false ? "<small>You can save a choice now. Deal emails will start once the mailing list is live.</small>" : ""}
+      ${data.me.dealSync === "failed" ? '<p class="error" role="alert">Your choice was saved, but the mailing list didn’t update. Save again to retry.</p>' : ""}
+      ${choice("deals", "instant", "Instant", "An email each time a friend posts a listing.")}
+      ${choice("deals", "weekly", "Weekly roundup", "Sundays at 6 pm Pacific when there are new listings or sales.")}
+      ${choice("deals", "off", "Off", "No emails about new listings.")}
+    </fieldset>
+    <fieldset class="email-options">
+      <legend>Your activity</legend>
+      ${choice("replies", "on", "Private replies", "When someone replies to your listing.")}
+      ${choice("transactions", "on", "Transaction updates", "When the other person shares, confirms, declines or withdraws a receipt.")}
+      ${choice("expirations", "on", "Expiration reminders", "Two days before your listing expires.")}
+    </fieldset>`;
+  }
+
   function editor(op, q) {
     const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
@@ -589,6 +617,12 @@
     } else if (op === "profile") {
       title = "Your display name";
       field("name", "Name shown to friends", "text", data.me.name);
+    } else if (op === "notifications") {
+      title = "Email notifications";
+      cta = "Save preferences";
+      if (data.me.emailConfigured === false)
+        hint = "Email delivery is awaiting setup. You can save your preferences now.";
+      target = () => "#edit/notifications";
     } else if (op === "receipt") {
       if (listing.person !== data.me.id || listing.type !== "offer" || listing.state !== "Sold")
         return unavailable();
@@ -652,7 +686,11 @@
       };
     }
     mem.set(key, draft);
-    const inputs = fields
+    const savedPrefs = op === "notifications" && {
+      deals: "off", replies: true, transactions: true, expirations: true,
+      ...data.me.notifications,
+    };
+    const inputs = savedPrefs ? notificationFields({ ...savedPrefs, ...draft.values }) : fields
       .map((f) => {
         const value = draft.values[f.name] ?? f.value,
           name = esc(f.name),
@@ -670,7 +708,7 @@
       })
       .join("");
     main.innerHTML =
-      `<a class="back" href="${esc(parent)}">Back</a>` +
+      `<a class="back" href="${esc(parent)}">${savedPrefs ? "Back to board" : "Back"}</a>` +
       h(title) +
       (op === "post"
         ? `<nav class="listing-types" aria-label="Choose listing type">${[
@@ -683,10 +721,34 @@
             )
             .join("")}</nav>`
         : "") +
-      `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>`;
+      `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>` +
+      (op === "profile" ? link("edit/notifications", {}, "Email notifications", "back") : "");
     const form = $("editor");
     form.querySelectorAll("select").forEach((el) => window.SearchableSelect?.enhance(el));
-    const collect = () => Object.fromEntries(new FormData(form));
+    const collect = () => {
+      const values = new FormData(form);
+      if (op === "notifications") return {
+        deals: values.get("deals"),
+        replies: values.has("replies"),
+        transactions: values.has("transactions"),
+        expirations: values.has("expirations"),
+      };
+      return Object.fromEntries(values);
+    };
+    if (savedPrefs) {
+      const status = document.createElement("small");
+      status.setAttribute("role", "status");
+      form.querySelector(".actions").append(status);
+      const showChanges = () => {
+        const changed = Object.entries(collect()).some(([name, value]) => value !== savedPrefs[name]);
+        status.textContent = changed ? "Unsaved changes" : notice;
+      };
+      showChanges();
+      notice = "";
+      form.addEventListener("change", showChanges);
+      // The link can be far down the board. Start the settings view at its heading.
+      if (main.getBoundingClientRect().top < 0) main.scrollIntoView();
+    }
     const keep = () => {
       draft.values = collect();
       try {
@@ -754,6 +816,7 @@
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (form.dataset.busy || form.querySelector('button[type="submit"]').disabled) return;
+      form.querySelector(".form-error").textContent = "";
       keep();
       form.dataset.busy = "yes";
       const gen = serial,
@@ -761,6 +824,7 @@
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
       button.textContent = "Saving…";
+      form.querySelectorAll(".email-options").forEach((group) => group.disabled = true);
       let saved = false;
       try {
         const values = editingPost
@@ -816,7 +880,7 @@
                   : "Invitation email sent."
                 : editingPost
                   ? "Listing updated."
-                  : "Saved.";
+                  : op === "notifications" ? "Email preferences saved." : "Saved.";
         const dest = target(result);
         if (dest === location.hash) draw();
         else location.hash = dest;
@@ -831,6 +895,7 @@
           delete form.dataset.busy;
           button.disabled = false;
           button.textContent = cta;
+          form.querySelectorAll(".email-options").forEach((group) => group.disabled = false);
         }
       }
     };

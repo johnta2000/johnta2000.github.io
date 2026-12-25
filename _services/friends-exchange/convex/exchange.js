@@ -6,6 +6,7 @@ import {
   internalMutationGeneric as internalMutation,
 } from "convex/server";
 import { v, ConvexError } from "convex/values";
+import { preferencesFor, savePreferences, queueActivity, syncSubscription } from "./notifications.js";
 
 const fail = (message) => {
   throw new ConvexError(message);
@@ -132,7 +133,12 @@ export const board = query({
     const posts = await ctx.db.query("posts").order("desc").collect(),
       replies = await ctx.db.query("replies").collect();
     return {
-      me: { id: me._id, name: me.name, admin: me.admin },
+      me: {
+        id: me._id, name: me.name, admin: me.admin, notifications: preferencesFor(me),
+        dealSync: me.dealSubscription ? (await ctx.db.get(me.dealSubscription))?.state : undefined,
+        emailConfigured: Boolean(process.env.LOOPS_API_KEY),
+        dealEmailReady: Boolean(process.env.LOOPS_API_KEY && (await ctx.db.query("notificationService").unique())?.ready),
+      },
       receipts: await myReceipts(ctx, me._id),
       inviteEmailReady: me.admin && Boolean(process.env.LOOPS_API_KEY),
       people: people
@@ -236,6 +242,7 @@ async function recordSale(ctx, me, d) {
   return receipt;
 }
 async function change(ctx, me, op, d) {
+  if (op === "notifications") return savePreferences(ctx, me, d);
   if (op === "receipt") return recordSale(ctx, me, d);
   if (op === "resolveReceipt") {
     const r = await record(ctx, "receipts", d.receipt);
@@ -279,6 +286,7 @@ async function change(ctx, me, op, d) {
     else {
       if (target.email === ownerEmail) fail("The organizer must retain access.");
       await ctx.db.patch(target._id, { state: "blocked" });
+      if (preferencesFor(target).deals !== "off") await syncSubscription(ctx, target._id);
     }
     return target._id;
   }
@@ -319,7 +327,8 @@ async function change(ctx, me, op, d) {
       if (p.person !== me._id && !me.admin) fail("Only the seller or organizer can change this status.");
       if (op === "sold" && p.type !== "offer") fail("Only offers can be marked as sold.");
       if (op === "close" && p.state === "Sold") fail("This listing has already sold.");
-      await ctx.db.patch(p._id, { state: op === "sold" ? "Sold" : "Closed" });
+      if (p.state !== "Sold")
+        await ctx.db.patch(p._id, op === "sold" ? { state: "Sold", soldAt: Date.now() } : { state: "Closed" });
       return p._id;
     }
     if (stateOf(p) !== "Open" || p.person === me._id)
@@ -356,6 +365,7 @@ export const save = mutation({
       return prior.result;
     }
     const result = await change(ctx, me, op, data);
+    await queueActivity(ctx, op, result);
     await ctx.db.insert("commands", { key, person: me._id, op, result, fingerprint });
     return result;
   },
