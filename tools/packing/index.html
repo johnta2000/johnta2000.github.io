@@ -11,9 +11,10 @@
   <meta name="theme-color" content="#ffffff">
   <title>Packing — John Ta</title>
   <link rel="icon" href="../../assets/img/jt-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=white-cobalt-2">
-  <script defer src="app.js?v=20261009-1"></script>
-  <script defer src="auth.js?v=20261212-session-1"></script>
+  <link rel="stylesheet" href="styles.css?v=20261228-1">
+  <script defer src="sharing.js?v=20261228-1"></script>
+  <script defer src="app.js?v=20261228-1"></script>
+  <script defer src="auth.js?v=20261228-1"></script>
   <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
 <body>
@@ -46,6 +47,23 @@
     </div>
     <noscript><p>Enable JavaScript to sign in and use your private packing lists.</p></noscript>
   </main>
+  <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-description">
+    <div class="share-heading">
+      <h2 id="share-title">Share packing list</h2>
+      <button type="button" id="share-close" aria-label="Close" autofocus>×</button>
+    </div>
+    <strong id="share-name"></strong>
+    <p id="share-description">Anyone with the link can view this trip’s items and checkmarks without signing in. They’ll see your saved changes, but can’t edit or see other lists.</p>
+    <div id="share-controls" hidden>
+      <input id="share-url" readonly aria-label="Link to this packing list" autocomplete="off" spellcheck="false">
+      <div class="dialog-actions">
+        <button id="share-revoke" type="button">Stop sharing</button>
+        <button id="share-copy" class="primary" type="button">Copy link</button>
+      </div>
+    </div>
+    <button id="share-create" class="primary" type="button" hidden>Create link</button>
+    <p id="share-status" role="status"></p>
+  </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form method="dialog">
       <h2 id="delete-title">Delete this trip?</h2>

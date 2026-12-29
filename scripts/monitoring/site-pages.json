@@ -258,6 +258,12 @@
     "title": "Packing — John Ta"
   },
   {
+    "path": "/tools/packing/shared/",
+    "file": "tools/packing/shared/index.html",
+    "analytics": false,
+    "title": "Shared packing list"
+  },
+  {
     "path": "/tools/payment/questions/",
     "file": "tools/payment/questions/index.html",
     "analytics": false,

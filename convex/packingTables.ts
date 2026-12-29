@@ -11,6 +11,12 @@ export const packingState = v.object({
 });
 
 export const packingTables = {
+  // Links live outside the editable state so a stale save cannot restore access.
+  packingShares: defineTable({
+    owner: v.string(),
+    tripId: v.string(),
+    token: v.string(),
+  }).index("by_owner_trip", ["owner", "tripId"]).index("by_token", ["token"]),
   packingWorkspaces: defineTable({
     owner: v.string(),
     state: packingState,

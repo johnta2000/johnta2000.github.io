@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../auth.js'), 'utf8');
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-function fixture({ signedIn = false, denied = false, failure = false, deferredRead, deferredSave } = {}) {
+function fixture({ signedIn = false, denied = false, failure = false, deferredRead, deferredSave, sharedTripIds = [] } = {}) {
   const elements = new Map(), requests = [], events = {};
   const el = id => {
     if (!elements.has(id)) elements.set(id, { hidden: false, textContent: '', listeners: {}, addEventListener(name, callback) { this.listeners[name] = callback; } });
@@ -35,7 +35,7 @@ function fixture({ signedIn = false, denied = false, failure = false, deferredRe
       if (request.path === 'packing:save' && deferredSave) await deferredSave;
       if (request.path === 'packing:save' && failure) throw Error('offline');
       if (denied) return { ok: true, json: async () => ({ status: 'error', errorMessage: 'This account is not authorized for packing.' }) };
-      const value = request.path === 'packing:read' ? { state: null, version: currentVersion } : { version: ++currentVersion };
+      const value = request.path === 'packing:read' ? { state: null, version: currentVersion, sharedTripIds } : { version: ++currentVersion };
       return { ok: true, json: async () => ({ status: 'success', value }) };
     },
   };
@@ -93,4 +93,38 @@ test('a late save acknowledgement cannot restore private content after sign-out'
   app.change({ session: null }); release(); await settle();
   assert.equal(app.opened, null); assert.equal(app.el('app').hidden, true);
   assert.equal(app.el('save-status').textContent, '');
+});
+
+test('creating a share waits for all queued edits and uses their final version', async () => {
+  let release;
+  const app = fixture({ signedIn: true, deferredSave: new Promise(resolve => { release = resolve; }) });
+  await settle();
+  app.opened.saveState({ name: 'First edit' });
+  app.opened.saveState({ name: 'Second edit' });
+  const creating = app.opened.manageShare('createShare', { tripId: 'one' });
+  await settle();
+  assert.equal(app.requests.at(-1).path, 'packing:save');
+  release();
+  await creating;
+  assert.equal(app.requests.at(-1).path, 'packing:createShare');
+  assert.equal(app.requests.at(-1).args.expectedVersion, 2);
+});
+
+test('a failed save blocks creating a link but does not block stopping sharing', async () => {
+  const app = fixture({ signedIn: true, failure: true });
+  await settle();
+  app.opened.saveState({ name: 'Unsaved edit' });
+  await assert.rejects(app.opened.manageShare('createShare', {}), /Unsaved/);
+  await app.opened.manageShare('revokeShare', { tripId: 'one' });
+  assert.deepEqual(app.requests.map(request => request.path), ['packing:read', 'packing:save', 'packing:revokeShare']);
+});
+
+test('a server without the new share routes keeps the owner checklist usable during deployment', async () => {
+  const app = fixture({ signedIn: true, sharedTripIds: null });
+  await settle();
+  assert.equal(app.opened.manageShare, undefined);
+  assert.equal(app.el('app').hidden, false);
+  app.opened.saveState({ name: 'Still editable' });
+  await settle();
+  assert.equal(app.requests.at(-1).path, 'packing:save');
 });

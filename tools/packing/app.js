@@ -15,6 +15,7 @@
   let state;
   let initialState;
   let persistState;
+  let sharing;
   let migrated = false;
   let remainingOnly = false;
   let pendingDelete = null;
@@ -345,12 +346,16 @@
       const remove = node('button', 'delete-trip', 'Delete trip');
       remove.type = 'button';
       remove.addEventListener('click', () => {
+        remove.focus({ preventScroll: true });
         pendingDelete = trip.id;
         $('delete-dialog').returnValue = 'cancel';
-        $('delete-detail').textContent = `“${trip.name}” and its checklist will be removed. Your default list and other trips will stay.`;
+        $('delete-detail').textContent = `“${trip.name}” and its checklist will be removed. Any shared link will stop working.`;
         $('delete-dialog').showModal();
       });
-      header.append(remove);
+      const actions = node('div', 'trip-actions');
+      if (sharing && !storageUnreadable) actions.append(sharing.button(trip));
+      actions.append(remove);
+      header.append(actions);
     }
     workspace.append(header);
     if (isDefault) {
@@ -380,6 +385,22 @@
     renderSections();
   }
 
+  // A drag from the content onto the backdrop must not dismiss a dialog.
+  for (const dialog of [$('share-dialog'), $('delete-dialog')]) {
+    if (!dialog) continue;
+    const outside = event => {
+      const rect = dialog.getBoundingClientRect();
+      return event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom);
+    };
+    let backdrop = false;
+    dialog.addEventListener('pointerdown', event => { backdrop = event.button === 0 && outside(event); });
+    dialog.addEventListener('click', event => {
+      if (backdrop && outside(event)) dialog.close('cancel');
+      backdrop = false;
+    });
+  }
+
   $('add-trip').addEventListener('click', addTrip);
   $('edit-default').addEventListener('click', () => openView(DEFAULT_VIEW));
   $('delete-dialog').addEventListener('close', () => {
@@ -395,9 +416,10 @@
     pendingDelete = null;
   });
   window.PackingApp = {
-    open({ state: saved, saveState }) {
+    open({ state: saved, saveState, sharedTripIds, manageShare }) {
       initialState = saved;
       persistState = saveState;
+      sharing = manageShare && window.PackingSharing?.(sharedTripIds, manageShare);
       migrated = false;
       storageUnreadable = false;
       remainingOnly = false;
@@ -406,6 +428,8 @@
       render();
     },
     lock() {
+      sharing?.lock();
+      sharing = null;
       state = null;
       initialState = null;
       persistState = null;

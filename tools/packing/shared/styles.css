@@ -1,0 +1,36 @@
+:root {
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
+  color: #202329;
+  --ink: #2349ce;
+  --muted: #575f6c;
+  --line: #d6dce6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { margin: auto; width: min(100% - 40px, 640px); padding: clamp(24px, 6vw, 64px) 0; overflow-wrap: anywhere; }
+header, .summary, h2, li { display: flex; align-items: center; gap: 12px; }
+header { font-weight: 600; color: var(--ink); margin-bottom: 30px; }
+header span { margin-left: auto; color: var(--muted); background: #f5f7fb; border-radius: 20px; padding: 5px 12px; font-size: 13px; font-weight: 500; }
+h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.15; letter-spacing: -.04em; font-weight: 600; margin: 0 0 20px; }
+.summary, h2 { justify-content: space-between; }
+.summary { font-size: 14px; }
+button { font: 500 13px system-ui, sans-serif; background: white; border: 1px solid #a5afbf; border-radius: 9px; color: var(--ink); min-height: 44px; padding: 8px 12px; cursor: pointer; }
+button:hover { background: #eef2fc; }
+button[aria-pressed=true] { color: white; background: var(--ink); border-color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+progress { display: block; appearance: none; border: none; border-radius: 10px; background: #eef2fc; width: 100%; height: 8px; margin: 12px 0 32px; overflow: hidden; }
+progress::-webkit-progress-bar { background: #eef2fc; }
+progress::-webkit-progress-value { background: var(--ink); border-radius: 10px; }
+progress::-moz-progress-bar { background: var(--ink); border-radius: 10px; }
+section { margin-top: 28px; }
+h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+small { color: var(--muted); font-weight: 400; flex-shrink: 0; }
+ul { margin: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; }
+li { min-height: 50px; padding: 12px 0; font-size: 15px; }
+li + li { border-top: 1px solid #e7eaf1; }
+input { appearance: none; width: 19px; height: 19px; border: 1.5px solid #a5afbf; border-radius: 5px; margin: 0; flex-shrink: 0; opacity: 1; }
+input:checked { background: var(--ink); border-color: var(--ink); }
+input:checked::after { content: ''; display: block; width: 8px; height: 4px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg); margin: 4px 3px; }
+input:checked + span { text-decoration: line-through; color: var(--muted); }
+#status:empty { display: none; }
+.note { color: var(--muted); font-size: 13px; margin: 26px 0; }

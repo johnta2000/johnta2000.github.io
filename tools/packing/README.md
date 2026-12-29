@@ -6,14 +6,24 @@ Private packing checklist at `/tools/packing/`, linked from the authenticated ap
 
 **Default checklist** edits the starting list for future trips. Existing trips keep their own copies, and new trips always start unchecked.
 
-The backend permits only `johnta2018@gmail.com` through the existing `https://clerk.john-ta.com` identity provider. Every query and mutation checks the owner before reading or writing data. Explicitly unverified identities, other issuers, unapproved accounts, and signed-out visitors are denied. The pinned issuer’s email-code verification flow can omit the optional verification claim, consistent with the existing personal tools.
+The backend permits only `johnta2018@gmail.com` through the existing `https://clerk.john-ta.com` identity provider. Every workspace and link management operation verifies the owner before reading or writing data. Explicitly unverified identities, other issuers, unapproved accounts, and signed-out visitors are denied. The pinned issuer’s email-code verification flow can omit the optional verification claim, consistent with the existing personal tools.
 
 Lists save to the private `packingWorkspaces` table on the existing `rapid-shark-565` Convex deployment. Saves are serialized and versioned to prevent overwriting another device’s changes. Failed saves retain the latest pending draft in memory and show Retry save and Download unsaved list controls. A conflict requires reviewing the saved version instead of overwriting it. Sign-out clears rendered lists and drafts; late network responses cannot reopen the tool. No trip data or browser tokens are published in the repository.
+
+## Sharing one trip
+
+Open a trip and choose **Share → Create link → Copy link**. Anyone with the link can view the trip name, sections, items and packing progress without signing in. The view refreshes every 30 seconds while visible and on return to the tab. **Remaining only** filters the guest view locally. The default checklist cannot be shared.
+
+Choose **Shared → Stop sharing** to disable the link for everyone. One link per trip stays active until revoked or the trip is deleted. Deleting a trip removes its share in the same transaction. The next guest request will fail, including the next automatic refresh. Recipients can still retain copies of anything they already saw.
+
+The owner’s browser generates a 256-bit random token. Links use `/tools/packing/shared/#TOKEN` and the guest page sends the token only in the `X-Packing-Token` header to `GET /packing-share`. The endpoint reads the current trip through an internal query with an explicit list of returned fields. The page uses no Clerk, analytics or external scripts. The private `packingShares` table keeps links separate from editable state and downloaded drafts.
+
+## Development
 
 The earlier file preview’s `jt-packing-v1` browser storage is left untouched. File-preview data does not automatically transfer to the production origin.
 
 Serve the static files from the repository root. Production Clerk sign-in requires the configured `john-ta.com` origin. There is no authentication bypass for file or localhost previews. No frontend build or dependency changes are needed.
 
-Run `node --test tools/packing/tests/*.test.cjs login/tests/access.test.cjs`. The tests cover checklist interactions, exact-owner authorization, private reads and writes, stale versions, failed-save retry, and session-change races using synthetic records. They do not modify real packing data.
+Run `node --test tools/packing/tests/*.test.cjs login/tests/access.test.cjs tests/analytics.test.cjs`. The tests cover checklist interactions, owner authorization, guest access, link revocation, stale versions, failed saves and session changes using synthetic records. They do not modify real packing data.
 
-Deploy backend updates from a current deployed baseline: this checkout serves multiple services and can contain unrelated changes. Preserve existing functions, HTTP routes, and schema tables, and add only Packing’s modules and table. The initial release uses an isolated production Git checkout and a deployment snapshot. The broader local TypeScript check retains three existing errors in `rally.ts` and `standups.ts`, with no Packing errors.
+Deploy the Packing backend before the static pages. Use a current deployed baseline and preserve unrelated functions, routes and tables. The sharing change requires `packing.ts`, `packingTables.ts`, `packingShareHttp.ts` and the GET and OPTIONS routes in `http.ts`. The existing schema already includes `packingTables`.

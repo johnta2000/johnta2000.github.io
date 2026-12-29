@@ -4,11 +4,11 @@
   const $ = id => document.getElementById(id);
   let session, sessionId, mounted = false;
   let epoch = 0, version = 0, ready = false;
-  let queued = null, saving = false, paused = false, lastDraft = null;
+  let queued = null, saving = null, paused = false, lastDraft = null;
 
   function message(id, text) { $(id).textContent = text; }
   function clearPrivate() {
-    ready = false; queued = null; saving = false; paused = false; lastDraft = null;
+    ready = false; queued = null; saving = null; paused = false; lastDraft = null;
     window.PackingApp.lock();
     $('app').hidden = true; $('add-trip').hidden = true;
     $('save-actions').hidden = true;
@@ -45,10 +45,14 @@
     if (!paused) void flush();
   }
 
-  async function flush() {
+  function flush() {
     if (saving || !ready || !session || !queued) return;
+    saving = saveQueue();
+  }
+
+  async function saveQueue() {
     const generation = epoch, activeSession = session;
-    saving = true; paused = false;
+    paused = false;
     $('save-actions').hidden = true; $('storage-error').hidden = true;
     try {
       while (queued && generation === epoch) {
@@ -75,7 +79,19 @@
         lastDraft = null;
         message('save-status', 'All changes saved. Available on your other devices.');
       }
-    } finally { if (generation === epoch) saving = false; }
+    } finally { if (generation === epoch) saving = null; }
+  }
+
+  async function manageShare(name, args) {
+    const generation = epoch;
+    if (name === 'createShare') {
+      // Wait for the trip and its latest edits, even if another save was in flight.
+      await saving;
+      if (queued || paused) throw Error('Unsaved changes');
+      args = { ...args, expectedVersion: version };
+    }
+    if (!ready || !session || generation !== epoch) throw Error('Signed out');
+    return call(name === 'getShare' ? 'query' : 'mutation', name, args, session);
   }
 
   async function sessionChanged(state) {
@@ -110,7 +126,11 @@
       if (generation !== epoch) return;
       version = result.version; ready = true;
       message('save-status', 'All changes saved. Available on your other devices.');
-      window.PackingApp.open({ state: result.state, saveState: enqueue });
+      // Older deployments lack the share routes. Keep normal packing available during rollout.
+      window.PackingApp.open({
+        state: result.state, saveState: enqueue, sharedTripIds: result.sharedTripIds,
+        manageShare: Array.isArray(result.sharedTripIds) ? manageShare : undefined,
+      });
       $('gate').hidden = true; $('app').hidden = false; $('add-trip').hidden = false;
     } catch (error) {
       if (generation !== epoch) return;

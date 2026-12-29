@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { v, type Infer } from "convex/values";
 import { packingState } from "./packingTables";
@@ -47,10 +47,19 @@ export const verify = query({ args: {}, handler: async ctx => {
   return { email };
 } });
 
+function workspace(ctx: QueryCtx, owner: string) {
+  return ctx.db.query("packingWorkspaces").withIndex("by_owner", q => q.eq("owner", owner)).unique();
+}
+
+function tripShare(ctx: QueryCtx, owner: string, tripId: string) {
+  return ctx.db.query("packingShares").withIndex("by_owner_trip", q => q.eq("owner", owner).eq("tripId", tripId)).unique();
+}
+
 export const read = query({ args: {}, handler: async ctx => {
   const owner = await requirePackingOwner(ctx);
-  const record = await ctx.db.query("packingWorkspaces").withIndex("by_owner", q => q.eq("owner", owner)).unique();
-  return { state: record?.state ?? null, version: record?.version ?? 0 };
+  const record = await workspace(ctx, owner);
+  const shares = await ctx.db.query("packingShares").withIndex("by_owner_trip", q => q.eq("owner", owner)).collect();
+  return { state: record?.state ?? null, version: record?.version ?? 0, sharedTripIds: shares.map(link => link.tripId) };
 } });
 
 export const save = mutation({
@@ -59,12 +68,77 @@ export const save = mutation({
     const owner = await requirePackingOwner(ctx);
     if (!Number.isSafeInteger(args.expectedVersion) || args.expectedVersion < 0) throw Error("Invalid checklist version.");
     validateState(args.state);
-    const record = await ctx.db.query("packingWorkspaces").withIndex("by_owner", q => q.eq("owner", owner)).unique();
+    const record = await workspace(ctx, owner);
     if ((record?.version ?? 0) !== args.expectedVersion) throw Error("Your checklist changed on another device. Reload to review the saved version.");
     const version = args.expectedVersion + 1;
     const values = { state: args.state, version, updatedAt: Date.now() };
-    if (record) await ctx.db.patch(record._id, values);
-    else await ctx.db.insert("packingWorkspaces", { owner, ...values });
+    if (record) {
+      const kept = new Set(args.state.trips.map(trip => trip.id));
+      for (const trip of record.state.trips) {
+        if (kept.has(trip.id)) continue;
+        const link = await tripShare(ctx, owner, trip.id);
+        if (link) await ctx.db.delete(link._id);
+      }
+      await ctx.db.patch(record._id, values);
+    } else await ctx.db.insert("packingWorkspaces", { owner, ...values });
     return { version };
+  },
+});
+
+const validToken = (token: string) => /^[a-f0-9]{64}$/.test(token);
+
+export const getShare = query({
+  args: { tripId: v.string() },
+  handler: async (ctx, { tripId }) => {
+    const owner = await requirePackingOwner(ctx);
+    return (await tripShare(ctx, owner, tripId))?.token ?? null;
+  },
+});
+
+export const createShare = mutation({
+  args: { tripId: v.string(), token: v.string(), expectedVersion: v.number() },
+  handler: async (ctx, { tripId, token, expectedVersion }) => {
+    const owner = await requirePackingOwner(ctx);
+    const record = await workspace(ctx, owner);
+    if (!record || record.version !== expectedVersion) throw Error("Your checklist changed on another device.");
+    if (tripId === "default" || !record.state.trips.some(trip => trip.id === tripId)) throw Error("Trip not found.");
+    const existing = await tripShare(ctx, owner, tripId);
+    if (existing) return existing.token;
+    if (!validToken(token) || await ctx.db.query("packingShares").withIndex("by_token", q => q.eq("token", token)).unique()) {
+      throw Error("Invalid share link.");
+    }
+    await ctx.db.insert("packingShares", { owner, tripId, token });
+    return token;
+  },
+});
+
+export const revokeShare = mutation({
+  args: { tripId: v.string(), token: v.string() },
+  handler: async (ctx, { tripId, token }) => {
+    const owner = await requirePackingOwner(ctx);
+    const link = await tripShare(ctx, owner, tripId);
+    if (link && link.token !== token) throw Error("Sharing changed on another device.");
+    if (link) await ctx.db.delete(link._id);
+    return null;
+  },
+});
+
+// The public HTTP endpoint can only resolve a link to this projection.
+export const sharedTrip = internalQuery({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    if (!validToken(token)) return null;
+    const link = await ctx.db.query("packingShares").withIndex("by_token", q => q.eq("token", token)).unique();
+    if (!link || link.owner !== OWNER_EMAIL) return null;
+    const record = await workspace(ctx, link.owner);
+    const trip = record?.state.trips.find(trip => trip.id === link.tripId);
+    if (!trip) return null;
+    return {
+      name: trip.name,
+      sections: trip.sections.map(section => ({
+        name: section.name,
+        items: section.items.map(({ label, packed }) => ({ label, packed })),
+      })),
+    };
   },
 });
