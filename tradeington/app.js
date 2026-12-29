@@ -537,9 +537,14 @@
       <legend>New offers and requests</legend>
       ${data.me.emailConfigured !== false && data.me.dealEmailReady === false ? "<small>You can save a choice now. Deal emails will start once the mailing list is live.</small>" : ""}
       ${data.me.dealSync === "failed" ? '<p class="error" role="alert">Your choice was saved, but the mailing list didn’t update. Save again to retry.</p>' : ""}
-      ${choice("deals", "instant", "Instant", "An email each time a friend posts a listing.")}
-      ${choice("deals", "weekly", "Weekly roundup", "Sundays at 6 pm Pacific when there are new listings or sales.")}
+      ${choice("deals", "instant", "Instant", "One email per new listing. You can filter by tag.")}
+      ${choice("deals", "weekly", "Weekly roundup", "Open listings on Sundays at 6 pm Pacific when there’s matching activity.")}
       ${choice("deals", "off", "Off", "No emails about new listings.")}
+    </fieldset>
+    <fieldset class="tag-editor" id="deal-tags" hidden>
+      <legend>Filter by tag</legend>
+      <div>${tagChoices("dealTags", prefs.dealTags)}</div>
+      <small class="muted" aria-live="polite"></small>
     </fieldset>
     <fieldset class="email-options">
       <legend>Your activity</legend>
@@ -549,12 +554,14 @@
     </fieldset>`;
   }
 
+  function tagChoices(field, selected) {
+    return [...tags.values()].map(name =>
+      `<label class="tag-choice"><input type="checkbox" name="${field}" value="${name}"${selected.includes(name) ? " checked" : ""}><span>${name}</span></label>`
+    ).join("");
+  }
   function tagEditor(values) {
-    const selected = visibleTags(values);
     return `<fieldset class="tag-editor"><legend>Tags <small>(up to 2)</small></legend>
-      <div id="tag-options">${[...tags.values()].map(name =>
-        `<label class="tag-choice"><input type="checkbox" name="tags" value="${name}"${selected.includes(name) ? " checked" : ""}><span>${name}</span></label>`
-      ).join("")}</div>
+      <div id="tag-options">${tagChoices("tags", visibleTags(values))}</div>
     </fieldset>`;
   }
   function editor(op, q) {
@@ -733,7 +740,7 @@
     }
     mem.set(key, draft);
     const savedPrefs = op === "notifications" && {
-      deals: "off", replies: true, transactions: true, expirations: true,
+      deals: "off", dealTags: [], replies: true, transactions: true, expirations: true,
       ...data.me.notifications,
     };
     const inputs = savedPrefs ? notificationFields({ ...savedPrefs, ...draft.values }) : fields
@@ -786,6 +793,7 @@
       const values = new FormData(form);
       if (op === "notifications") return {
         deals: values.get("deals"),
+        dealTags: values.getAll("dealTags"),
         replies: values.has("replies"),
         transactions: values.has("transactions"),
         expirations: values.has("expirations"),
@@ -799,7 +807,16 @@
       status.setAttribute("role", "status");
       form.querySelector(".actions").append(status);
       const showChanges = () => {
-        const changed = Object.entries(collect()).some(([name, value]) => value !== savedPrefs[name]);
+        const current = collect();
+        const filter = $("deal-tags");
+        filter.hidden = current.deals === "off";
+        filter.querySelector("small").textContent = current.dealTags.length === 1
+          ? "Only listings tagged " + current.dealTags[0] + "."
+          : current.dealTags.length
+            ? "Only listings with at least one selected tag."
+            : "Leave blank for all listings, including those without tags.";
+        const changed = Object.entries(current).some(([name, value]) =>
+          JSON.stringify(value) !== JSON.stringify(savedPrefs[name]));
         status.textContent = changed ? "Unsaved changes" : notice;
       };
       showChanges();

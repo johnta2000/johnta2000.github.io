@@ -5,6 +5,7 @@ import {
 } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { boardUrl as base, dealEmail } from "./dealEmail.js";
+import { tagOptions, tagsFor } from "./tags.js";
 
 const ref = (name) => makeFunctionReference("notifications:" + name);
 const hour = 3600000;
@@ -28,6 +29,8 @@ const plusDays = (date, days) =>
 const available = (post, date) => post && !post.plan && post.state === "Open" &&
   (!post.expires || post.expires >= date);
 const other = (p, id) => p.person !== id && p.creator !== id;
+const matchesTags = (post, prefs) =>
+  !prefs.dealTags?.length || tagsFor(post).some(tag => prefs.dealTags.includes(tag));
 
 // Write the job in the same transaction as the board change. Keep content, proof,
 // and email addresses out of the queue. Resolve them only when needed for delivery.
@@ -53,8 +56,16 @@ export async function savePreferences(ctx, me, data) {
       ![replies, transactions, expirations].every((value) => typeof value === "boolean"))
     throw new ConvexError("Choose a frequency and check your email preferences.");
   const current = preferencesFor(me);
+  // Older clients omit this field. Only an explicit empty list clears a filter.
+  const selected = data.dealTags === undefined ? current.dealTags ?? [] : data.dealTags;
+  if (!Array.isArray(selected) || selected.length > tagOptions.length ||
+      selected.some(tag => !tagOptions.includes(tag)))
+    throw new ConvexError("Choose deal tags from the list.");
+  const dealTags = tagOptions.filter(tag => selected.includes(tag));
   const failed = me.dealSubscription && (await ctx.db.get(me.dealSubscription))?.state === "failed";
-  await ctx.db.patch(me._id, { notifications: { deals, replies, transactions, expirations } });
+  await ctx.db.patch(me._id, { notifications: {
+    deals, replies, transactions, expirations, ...(dealTags.length ? { dealTags } : {}),
+  } });
   // Never re-subscribe someone on an ordinary save or a frequency change.
   if ((current.deals === "off") !== (deals === "off") || failed)
     await syncSubscription(ctx, me._id);
@@ -67,7 +78,8 @@ export async function queueActivity(ctx, op, id) {
     const post = await ctx.db.get(id);
     let delay = 0;
     for (const p of await ctx.db.query("people").collect()) {
-      if (active(p) && other(post, p._id) && preferencesFor(p).deals === "instant") {
+      const prefs = preferencesFor(p);
+      if (active(p) && other(post, p._id) && prefs.deals === "instant" && matchesTags(post, prefs)) {
         await enqueue(ctx, p._id, "instant", id, { post: id }, delay);
         delay += 500;
       }
@@ -91,14 +103,20 @@ function sundayStart(sunday) {
   const utc = Date.parse(sunday) + 25 * hour;
   return pacific(utc).h === 18 ? utc : utc + hour;
 }
-function summary(posts, person, date, today = date) {
+function summary(posts, member, date, today = date) {
   const start = sundayStart(plusDays(date, -7)), end = sundayStart(date);
-  const visible = posts.filter((p) => !p.plan && !p.sample && other(p, person));
+  const prefs = preferencesFor(member);
+  const visible = posts.filter((p) =>
+    !p.plan && !p.sample && other(p, member._id) && matchesTags(p, prefs));
   const open = visible.filter((p) => available(p, today) && p._creationTime < end);
   // Keep the existing weekly activity trigger, but only show available listings.
   const changed = open.some((p) => p._creationTime >= start) ||
     visible.some((p) => p.state === "Sold" && p.soldAt >= start && p.soldAt < end);
-  return changed ? dealEmail(open, today) : null;
+  if (!changed) return null;
+  const email = dealEmail(open, today);
+  if (email && prefs.dealTags?.length === 1)
+    email.link += "&tag=" + encodeURIComponent(prefs.dealTags[0].toLowerCase().replaceAll(" ", "-"));
+  return email;
 }
 
 export const schedule = internalMutation({
@@ -114,7 +132,7 @@ export const schedule = internalMutation({
     for (const p of members) {
       if (!active(p)) continue;
       const prefs = preferencesFor(p);
-      if (sunday && prefs.deals === "weekly" && summary(posts, p._id, date)) {
+      if (sunday && prefs.deals === "weekly" && summary(posts, p, date)) {
         await enqueue(ctx, p._id, "weekly", date, { date }, delay);
         delay += 500;
       }
@@ -189,11 +207,12 @@ async function payload(ctx, job, member, now) {
   if (subscription?.state !== "accepted") return null;
   let eventProperties;
   if (job.kind === "instant") {
-    if (!available(post, date) || post.sample || !other(post, member._id)) return null;
+    if (!available(post, date) || post.sample || !other(post, member._id) || !matchesTags(post, prefs))
+      return null;
     eventProperties = dealEmail([post], date, true);
   } else {
     const posts = await ctx.db.query("posts").order("desc").collect();
-    eventProperties = summary(posts, member._id, job.date, date);
+    eventProperties = summary(posts, member, job.date, date);
   }
   if (!eventProperties) return null;
   // Omitting subscription flags here preserves opt-outs made through the email footer.

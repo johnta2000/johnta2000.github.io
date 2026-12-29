@@ -224,7 +224,7 @@ p {
 .listing-open::after { content: ""; position: absolute; inset: 0; }
 .listing-open:focus-visible { outline: none; }
 .listing-open:focus-visible::after { outline: 2px solid var(--green); outline-offset: 1px; }
-.listing-meta, .listing-tags, #tag-options {
+.listing-meta, .listing-tags, #tag-options, #deal-tags > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -429,10 +429,13 @@ form label {
   min-width: 0;
   border: 0;
 }
-.email-options:first-child {
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1rem;
-  padding-bottom: 0.65rem;
+.email-options ~ .email-options {
+  margin-top: 1rem;
+}
+.email-options ~ .email-options legend {
+  border-top: 1px solid var(--line);
+  width: 100%;
+  padding-top: 1rem;
 }
 .email-options legend {
   padding: 0;

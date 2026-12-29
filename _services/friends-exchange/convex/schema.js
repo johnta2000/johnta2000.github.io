@@ -16,6 +16,7 @@ export default defineSchema({
     inviteEmailSentAt: v.optional(num),
     notifications: v.optional(v.object({
       deals: v.union(v.literal("off"), v.literal("instant"), v.literal("weekly")),
+      dealTags: v.optional(v.array(str)),
       replies: v.boolean(),
       transactions: v.boolean(),
       expirations: v.boolean(),

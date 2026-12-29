@@ -75,6 +75,77 @@ test("only explicit opt-in updates the list, and deal events preserve footer uns
   assert.deepEqual(Object.values(calls.at(-1).body.mailingLists), [false]);
 });
 
+test("tag preferences are private, validated and editable without renewing consent", async (t) => {
+  const { buyer, seller, view, issue, jobs, subscribe } = await fixture(t);
+  await subscribe("instant");
+  const save = dealTags => issue(buyer, "notifications", { ...prefs("instant"), dealTags });
+  await save(["Hotels", "Airlines", "Credit cards"]);
+  assert.deepEqual((await view(buyer)).me.notifications.dealTags, ["Credit cards", "Airlines", "Hotels"]);
+  await save(["Airlines"]);
+  await issue(buyer, "notifications", prefs("weekly")); // an older client
+  for (const invalid of [null, "Airlines", ["Invalid"], ["Airlines", 5]])
+    await assert.rejects(save(invalid), /Choose deal tags/);
+  assert.deepEqual((await view(buyer)).me.notifications, { ...prefs("weekly"), dealTags: ["Airlines"] });
+  assert.ok(!(await view(seller)).people.some(p => p.notifications || p.dealTags));
+  await save([]);
+  assert.deepEqual((await view(buyer)).me.notifications, prefs("instant"));
+  await issue(seller, "post", { ...offer, tags: [] });
+  assert.equal(jobs("instant").length, 1);
+  assert.equal(jobs("subscription").length, 1);
+});
+
+test("instant emails match any selected tag once and recheck listings and settings before sending", async (t) => {
+  const { buyer, seller, issue, jobs, subscribe, send, calls } = await fixture(t);
+  await subscribe("instant");
+  await issue(buyer, "notifications", { ...prefs("instant"), dealTags: ["Credit cards", "Airlines"] });
+  await issue(seller, "post", { ...offer, tags: ["Hotels"] });
+  await issue(seller, "post", { ...offer, title: "Flight", tags: [] });
+  const both = await issue(seller, "post", { ...offer, tags: ["Credit cards", "Airlines"] });
+  const edit = await issue(seller, "post", { ...offer, tags: ["Airlines"] });
+  const legacy = await issue(seller, "post", { type: "request", title: "Air Canada upgrade" });
+  assert.deepEqual(jobs("instant").map(j => j.post), [both, edit, legacy]);
+  await send(jobs("instant")[0]);
+  assert.equal(calls.at(-1).body.eventProperties.link, boardUrl + "post/" + both);
+  await issue(seller, "editPost", { post: edit, tags: ["Hotels"] });
+  await send(jobs("instant")[1]);
+  await issue(buyer, "notifications", { ...prefs("instant"), dealTags: ["Hotels"] });
+  await send(jobs("instant")[2]);
+  assert.deepEqual(jobs("instant").map(j => j.state), ["accepted", "skipped", "skipped"]);
+  assert.equal(calls.length, 2);
+});
+
+test("weekly tag filters apply to activity, counts, rows, links and pending deliveries", async (t) => {
+  const { buyer, seller, issue, jobs, subscribe, schedule, send, setTime, calls } = await fixture(t);
+  await subscribe("weekly");
+  await issue(buyer, "notifications", { ...prefs("weekly"), dealTags: ["Airlines"] });
+  await issue(seller, "post", { ...offer, title: "Flight credit", tags: ["Airlines", "Credit cards"] });
+  await issue(seller, "post", { type: "request", title: "Upgrade", tags: ["Airlines"] });
+  for (let i = 0; i < tableRows; i++)
+    await issue(seller, "post", { ...offer, title: "Unrelated", tags: ["Hotels"] });
+  setTime("2027-01-04T02:00:00Z");
+  await schedule();
+  await send(jobs("weekly")[0]);
+  const email = calls.at(-1).body.eventProperties;
+  assert.equal(email.heading, "1 active offer · 1 request");
+  assert.equal(email.offer1, "Flight credit");
+  assert.equal(email.offer3, "Upgrade");
+  assert.equal(email.link, boardUrl + "board?scope=open&tag=airlines");
+  assert.doesNotMatch(JSON.stringify(email), /Unrelated/);
+  const sale = await issue(seller, "post", { ...offer, tags: ["Hotels"] });
+  await issue(seller, "sold", { post: sale });
+  await issue(seller, "post", offer);
+  setTime("2027-01-11T02:00:00Z");
+  await schedule();
+  assert.equal(jobs("weekly").length, 1, "unrelated changes cannot trigger a roundup");
+  await issue(seller, "post", { ...offer, tags: ["Airlines"] });
+  setTime("2027-01-18T02:00:00Z");
+  await schedule();
+  await issue(buyer, "notifications", { ...prefs("weekly"), dealTags: ["Hotels"] });
+  await send(jobs("weekly")[1]);
+  assert.equal(jobs("weekly")[1].state, "skipped");
+  assert.equal(calls.length, 2);
+});
+
 test("deal waits for subscription and delivers a request only once", async (t) => {
   const { calls, jobs, issue, seller, buyer, send, advance } = await fixture(t);
   await issue(buyer, "notifications", prefs("instant"));
