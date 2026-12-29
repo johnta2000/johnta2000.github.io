@@ -27,25 +27,27 @@ nav a{text-decoration:none;min-height:44px}
 #copy{border:var(--line);background:#cdb5ff;box-shadow:3px 3px var(--ink);border-radius:9px;padding:0 17px}
 #copy:hover{background:#d9c8ff;color:var(--ink)}
 #copy:active,.counter button:active{box-shadow:none;transform:translate(2px,2px)}
-.intro{padding:clamp(52px,8vh,100px) 0 34px;width:56%}
+.intro{padding:clamp(36px,6vh,80px) 0 28px;width:56%}
 h1{font:clamp(52px,6.4vw,78px)/.91 Jersey,monospace}
-.intro p{font-size:17px;line-height:1.5;color:#574e69;margin-top:11px;max-width:550px;text-wrap:balance}
-.calculator{display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(30px,4.5vw,60px);align-items:start}
-.controls,.receipt,aside{background:#fffefd;border:var(--line);box-shadow:var(--shadow);border-radius:18px;padding:24px 30px 29px}
+.intro p{font-size:17px;line-height:1.5;color:#574e69;margin-top:11px;max-width:490px;text-wrap:balance}
+.calculator{--gap:clamp(30px,4.5vw,60px);position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.controls,.receipt,aside{background:#fffefd;border:var(--line);box-shadow:var(--shadow);border-radius:18px;padding:19px 28px 24px}
 .row,dl div,footer,.total{justify-content:space-between;gap:10px}
 h2{font:40px/1 Jersey,monospace;gap:13px}
-.pixel{width:25px;height:auto;stroke:none;fill:currentColor}
+
 #reset{font-size:14px;color:#605670}
 #reset:hover{color:var(--purple)}
 #reset svg{width:16px}
-.plans{display:flex;border:var(--line);border-radius:10px;background:#f5f3f8;overflow:hidden;margin-top:19px}
-.plans button{flex:auto;gap:5px;min-height:48px;font-size:15px}
+.plans{display:flex;border:var(--line);border-radius:10px;background:#f5f3f8;overflow:hidden;margin-top:14px}
+.plans button{flex:1;flex-direction:column;gap:1px;min-height:56px;font-size:13px;font-weight:550}
+.plans strong{font-size:16px;font-weight:740}
+.plans [data-plan=custom]{font-weight:650}
 .plans button:focus-visible{outline-offset:-4px}
-.plans button:first-child{border-right:var(--line)}
+.plans button:not(:last-child){border-right:var(--line)}
 .plans button[aria-pressed=true]{background:#d8c5ff;color:var(--ink)}
 .plans button[aria-pressed=false]:hover{background:#ece6fa}
 label{font-weight:680;letter-spacing:-.3px}
-.meter,#customRow{margin-top:24px}
+.meter,#customRow{margin-top:17px}
 .preview{display:none}
 .percent{font:39px/1 Jersey,monospace;color:var(--purple)}
 .percent input{text-align:right;width:85px;height:44px}
@@ -57,9 +59,9 @@ input{min-width:0;font-variant-numeric:tabular-nums}
 }
 #usage::-webkit-slider-runnable-track{height:22px;border:var(--line);border-radius:5px;background:var(--ticks),var(--fill)}
 #usage::-moz-range-track{height:18px;border:var(--line);border-radius:5px;background:var(--ticks),var(--fill)}
-#usage::-webkit-slider-thumb{appearance:none;margin-top:-8px;width:18px;height:34px;background:#fff;border:var(--line);box-shadow:2px 2px var(--ink);border-radius:4px}
-#usage::-moz-range-thumb{width:14px;height:30px;background:#fff;border:var(--line);box-shadow:2px 2px var(--ink);border-radius:4px}
-.scale{display:flex;justify-content:space-between;font:13px ui-monospace,monospace;color:var(--muted);margin:-2px 0 27px}
+#usage::-webkit-slider-thumb{appearance:none;margin-top:-7px;width:32px;height:32px;background:white url(paw.svg) center/18px no-repeat;border:var(--line);box-shadow:2px 2px var(--ink);border-radius:8px}
+#usage::-moz-range-thumb{width:28px;height:28px;background:white url(paw.svg) center/18px no-repeat;border:var(--line);box-shadow:2px 2px var(--ink);border-radius:8px}
+.scale{display:flex;justify-content:space-between;font:13px ui-monospace,monospace;color:var(--muted);margin:-2px 0 20px}
 small{display:block;font-weight:450;font-size:13px;line-height:1.5;letter-spacing:0;margin-top:4px;color:var(--muted)}
 .counter,.money{width:138px;flex:none;border:var(--line);border-radius:9px;min-height:48px;background:white;font-size:17px;font-weight:650}
 .counter button{width:44px;font-size:25px;flex:none;font-weight:500}
@@ -67,18 +69,41 @@ small{display:block;font-weight:450;font-size:13px;line-height:1.5;letter-spacin
 .counter input{width:100%;height:44px;text-align:center}
 .money{padding:0 12px;gap:4px}
 .money input{text-align:right;width:100%;height:44px}
-.rates{border-top:1px dashed #c5bcd3;padding-top:22px;margin-top:23px}
-#error{margin-top:14px;color:#a5143c;font-size:14px}
+.money:has(input[readonly]){background:#f5f3f8}
+input[readonly]{cursor:default}
+#rate.large{font-size:14px}
+#rate:placeholder-shown{font-size:14px}
+.rates{border-top:1px dashed #c5bcd3;padding-top:18px;margin-top:19px}
+#error{margin-top:14px;color:#a5143c;font-size:14px;line-height:1.45}
+#error.prompt{color:var(--muted)}
 .paper{position:relative;filter:drop-shadow(5px 5px var(--ink))}
-.goblin{width:80%;height:auto;position:absolute;right:10%;bottom:100%;transform:translateY(12.5%);z-index:1;pointer-events:none}
+.corgis{position:absolute;right:0;bottom:100%;width:calc((100% - var(--gap)) / 2.08);transform:translateY(12.5%);height:auto;z-index:1;pointer-events:none;filter:drop-shadow(4px 4px var(--ink))}
+.choices{display:flex;gap:7px;margin-top:14px}
+.choices button{flex:1 0 auto;gap:3px;font-size:13px;background:#f7f4fc;border:1px solid #bcb3cb;border-radius:8px}
+.choices button[aria-pressed=true]{background:#e9ddff;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.choices button:hover{border-color:var(--purple)}
+#sample{border-top:1px dashed #c5bcd3;margin-top:18px;line-height:1.5}
+h3{font-size:18px;margin:20px 0 8px}
+#sample p,.sample-result{margin:8px 0;font-size:14px;color:#514862}
+#modelPrices{font-weight:650;font-variant-numeric:tabular-nums}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:18px 0}
+.fields label{font-size:14px}
+.fields input{display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;border:var(--line);border-radius:8px;font-size:16px;font-weight:500}
+input[aria-invalid=true]{color:#a5143c}
+.sample-result{margin:12px 0 0;flex-wrap:wrap}
+.sample-result strong{color:var(--ink);font-size:16px}
+#example,#sample a{color:var(--purple);text-decoration:underline;text-underline-offset:3px}
+#example{font-size:13px}
+
 .receipt{
   --teeth:polygon(0 0,100% 0,100% calc(100% - 10px),97.5% 100%,95% calc(100% - 10px),92.5% 100%,90% calc(100% - 10px),87.5% 100%,85% calc(100% - 10px),82.5% 100%,80% calc(100% - 10px),77.5% 100%,75% calc(100% - 10px),72.5% 100%,70% calc(100% - 10px),67.5% 100%,65% calc(100% - 10px),62.5% 100%,60% calc(100% - 10px),57.5% 100%,55% calc(100% - 10px),52.5% 100%,50% calc(100% - 10px),47.5% 100%,45% calc(100% - 10px),42.5% 100%,40% calc(100% - 10px),37.5% 100%,35% calc(100% - 10px),32.5% 100%,30% calc(100% - 10px),27.5% 100%,25% calc(100% - 10px),22.5% 100%,20% calc(100% - 10px),17.5% 100%,15% calc(100% - 10px),12.5% 100%,10% calc(100% - 10px),7.5% 100%,5% calc(100% - 10px),2.5% 100%,0 calc(100% - 10px));
   position:relative;isolation:isolate;clip-path:var(--teeth);background:var(--ink);border:0;border-radius:10px 10px 0 0;
-  padding:34px 32px 35px;box-shadow:none;font:15px/1.4 "SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  padding:39px 32px 35px;box-shadow:none;font:15px/1.4 "SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 .receipt::before{content:"";position:absolute;inset:2px 2px 3px;border-radius:8px;clip-path:var(--teeth);z-index:-1;background:var(--paper)}
 .receipt h2{display:block;line-height:1.5;font-family:inherit;font-size:15px;font-weight:bold;text-transform:uppercase;letter-spacing:1.1px}
-.total{margin:8px 0 18px;min-height:85px}
+.total{margin:6px 0 14px;min-height:85px;gap:20px}
+#total span{font-size:.64em}
 #total{font:clamp(70px,8vw,96px)/.95 Jersey,monospace;white-space:nowrap;min-width:0}
 .stamp{transform:rotate(9deg);color:#7036b8;text-align:center;border:3px solid;border-radius:7px;padding:4px 8px 5px;font:bold 12px/1 monospace;text-transform:uppercase;flex:none;white-space:nowrap}
 .stamp strong{display:block;font:41px/.92 Jersey,monospace}
@@ -86,24 +111,31 @@ dl{border-block:2px dashed #76694e;padding:12px 0}
 dl div{padding:5px 0;flex-wrap:wrap}
 dd{font-weight:bold;margin-left:auto}
 .difference{font-weight:bold}
-#joke{font:italic 620 15px/1.45 Inter,Arial,sans-serif;text-align:center;margin:20px auto 18px;max-width:345px;text-wrap:balance;min-height:44px;display:grid;align-items:center}
+#joke{font:italic 620 15px/1.45 Inter,Arial,sans-serif;text-align:center;margin:18px auto 16px;max-width:345px;text-wrap:balance;min-height:44px;display:grid;align-items:center}
 .barcode{height:35px;width:56%;margin:auto;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 11px,transparent 11px 12px,currentColor 12px 14px,transparent 14px 18px,currentColor 18px 19px,transparent 19px 21px,currentColor 21px 24px,transparent 24px 25px,currentColor 25px 26px,transparent 26px 29px)}
 .disclaimer{text-transform:uppercase;letter-spacing:.6px;text-align:center;font-size:11px;margin-top:10px}
 aside{margin-top:36px;scroll-margin-top:24px;line-height:1.6}
 aside a{color:var(--purple)}
 aside p{margin-top:14px}
+table{width:min(100%,650px);margin:20px 0;border-collapse:collapse;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-size:14px;color:#514862;margin-bottom:10px}
+th:first-child{text-align:left}
+th,td{border-bottom:1px solid #d5cce0;padding:0 6px;height:44px}
+td a{display:inline-flex;align-items:center;min-height:44px}
 #close{display:grid;place-items:center;width:44px;height:44px;font-size:28px;text-decoration:none}
 footer{font-size:13px;color:#685d7c;padding:30px 0 40px;flex-wrap:wrap}
 #notice{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);padding:13px 20px;border-radius:10px;color:white;font-size:14px;width:max-content;max-width:90%;z-index:2}
 @media(max-width:970px){
   nav,main{width:calc(100% - 48px)}
   .controls,.receipt{padding-inline:21px}
-  .calculator{gap:24px}
-  .plans button{font-size:14px}
+  .calculator{--gap:24px}
+  .choices button span{display:none}
+  .choices{gap:5px}
+  .choices button{font-size:12px}
   .counter,.money{width:130px}
   .money{padding-inline:7px}
   .receipt{font-size:14px}
-  .total{min-height:68px}
+  .total{min-height:68px;gap:16px}
   .stamp{font-size:10px}
   .stamp strong{font-size:34px}
   label{font-size:15px}
@@ -114,19 +146,20 @@ footer{font-size:13px;color:#685d7c;padding:30px 0 40px;flex-wrap:wrap}
   .brand{font-size:28px;gap:6px}
   .brand img{width:22px;height:22px}
   #copy{padding:0 11px;gap:5px}
-  .intro{width:auto;padding:36px 0 23px}
+  .intro{width:auto;padding:30px 0 18px}
   .intro p{font-size:15px;margin-top:9px}
   h1{font-size:clamp(38px,12vw,64px)}
-  .calculator{display:block}
-  .controls{padding:16px 20px 23px}
+  .calculator{display:block;margin-top:min(30vw,150px)}
+  .corgis{width:88%;right:6%;filter:drop-shadow(3px 3px var(--ink))}
+  .controls{padding:24px 20px 22px}
   h2{font-size:35px}
   .plans,.meter,#customRow{margin-top:14px}
   .scale{margin-bottom:12px}
   .preview{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-bottom:18px;background:#f3edff;border-radius:6px;padding:9px 11px;font-size:13px;font-weight:550}
   .preview strong{font-size:16px;color:var(--purple)}
   .rates{padding-top:18px;margin-top:18px}
-  .paper{margin-top:min(40vw,193px)}
-  .receipt{padding:36px 24px}
+  .paper{margin-top:26px}
+  .receipt{padding:26px 24px 36px}
   #total{font-size:clamp(61px,17vw,94px)}
   .counter input,.money{font-size:16px}
   aside{padding:18px; font-size:15px}
@@ -134,20 +167,37 @@ footer{font-size:13px;color:#685d7c;padding:30px 0 40px;flex-wrap:wrap}
 @media(max-width:450px){
   #copy span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #copy{width:44px}
-  .plans button{font-size:13px;gap:3px}
+  .plans button{font-size:12px}
+  .plans strong{font-size:15px}
+  .plans [data-plan=custom]{flex:1.19}
+  .choices button{font-size:12px}
+  .fields{gap:10px}
+  .fields label{font-size:13px}
+  th,td{padding:0 2px;font-size:13px}
+  .counter,.money{width:126px}
   small{font-size:12px}
   .receipt{font-size:13px;padding-inline:19px}
+  .total{gap:17px}
   .receipt h2{font-size:13px}
   .disclaimer{font-size:10px}
   footer{justify-content:center}
 }
 @media(max-width:370px){
   nav{gap:9px}
+  h2{font-size:30px;gap:7px}
+  h2 img{width:22px;height:auto}
   .brand{font-size:24px}
-  .plans button{font-size:12px}
+  .plans button,.choices button{font-size:11px}
+  .plans strong{font-size:14px}
   .controls,.receipt{padding-inline:14px}
   .stamp strong{font-size:28px}
   .counter,.money{width:130px}
   .receipt{font-size:12px}
   .rates,.row:has(.counter),#customRow{gap:6px}
+  .choices{gap:4px}
+  .choices button{min-width:44px}
+  .row label{font-size:14px}
+  .meter .row{gap:0}
+  .percent{font-size:33px}
+  .percent input{width:65px}
 }

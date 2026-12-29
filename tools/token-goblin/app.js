@@ -1,89 +1,175 @@
-'use strict';
+import { plans, models, fromTokens, estimate } from './pricing.mjs';
 
 const el = id => document.getElementById(id);
-const defaults = { amount: '50', bonus: '0', price: '200', rate: '2400' };
-const formats = {
-  amount: /^\d{1,3}(?:\.\d?)?$/,
-  bonus: /^\d{1,3}$/,
-  price: /^\d{1,6}(?:\.\d{0,2})?$/,
-  rate: /^\d{1,6}(?:\.\d{0,2})?$/,
-};
-const usd = new Intl.NumberFormat('en-US', {
+const all = selector => document.querySelectorAll(selector);
+const sampleIds = ['input', 'cached', 'output', 'share'];
+const sharedIds = ['amount', 'bonus', 'price'];
+const numeric = [...sharedIds, 'rate', ...sampleIds];
+const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
-
-function verdict(ratio) {
-  if (!ratio) return '“You paid for a gym membership for your laptop.”';
-  if (ratio < 1) return '“The servers miss you. They made a little sign.”';
-  if (ratio < 2) return '“One more ‘make it pop’ should do it.”';
-  if (ratio < 10) return '“Finally, a subscription you actually use.”';
-  if (ratio < 20) return '“You could have Googled it. But where’s the fun in that?”';
-  if (ratio < 40) return '“You’re the reason they added rate limits.”';
-  if (ratio < 52) return '“Somewhere, a GPU just asked for PTO.”';
-  if (ratio < 70) return '“All that compute and the button is still two pixels off.”';
-  return '“The data center has a framed photo of you.”';
+function usd(value) {
+  if (value == null) return '—';
+  if (value > 0 && value < .01) return '<$0.01';
+  return dollars.format(value);
 }
 
-let custom, info, editing, otherRate;
-const results = ['preview', 'total', 'multiple', 'weekly', 'count', 'fee', 'gap'];
+function verdict(ratio) {
+  if (!ratio) return '“We sat. We stayed. You never threw the prompt.”';
+  if (ratio < 1) return '“You’re paying us to nap. Big fans of this arrangement.”';
+  if (ratio < 2) return '“You earned a biscuit. We ate it for you.”';
+  if (ratio < 10) return '“One of us is a good boy. The other enabled auto-approve.”';
+  if (ratio < 20) return '“You said fetch. You didn’t say the entire internet.”';
+  if (ratio < 30) return '“That’s a lot of tokens for two dogs who can’t read.”';
+  if (ratio < 45) return '“We herded all your bugs into one very large file.”';
+  if (ratio < 60) return '“Your context window is longer than both of us combined.”';
+  return '“The servers are panting. We left them a bowl of water.”';
+}
+
+function newDraft(plan, basis) {
+  return {
+    basis: plan === 'custom' ? 'manual' : basis === 'mix' && plans[plan].mix ? 'mix' : 'astra',
+    rate: '', model: 'astra', input: '', cached: '', output: '', share: '',
+  };
+}
+
+function readLink() {
+  const params = new URLSearchParams(location.search);
+  const plan = Object.hasOwn(plans, params.get('plan')) ? params.get('plan') : 'pro200';
+  const draft = newDraft(plan, params.get('basis'));
+  const view = { plan, info: params.get('info') === '1', amount: '50', bonus: '0', price: '200', drafts: { [plan]: draft } };
+  function number(id, fallback) {
+    const raw = params.get(id) ?? fallback;
+    return /^-?[.\d]*$/.test(raw) && raw.length <= el(id).maxLength ? raw : '';
+  }
+  for (const id of sharedIds) view[id] = number(id, view[id]);
+
+  // Older receipts omitted the original $2,400 rate and often the plan.
+  const legacy = !params.has('basis') && (!params.has('plan') || plan === 'custom')
+    && [...sharedIds, 'rate', 'otherRate', 'plan'].some(k => params.has(k));
+  if (params.get('basis') === 'tokens') {
+    draft.basis = 'tokens';
+    if (Object.hasOwn(models, params.get('model'))) draft.model = params.get('model');
+    for (const id of sampleIds) draft[id] = number(id, '');
+  } else if (legacy || params.has('rate') || params.get('basis') === 'manual') {
+    draft.basis = 'manual';
+    draft.rate = number('rate', legacy ? '2400' : '');
+  }
+  if (legacy && params.has('otherRate')) {
+    const other = plan === 'custom' ? 'pro200' : 'custom';
+    const previous = params.get('otherRate');
+    if (/^[-.\d]{0,9}$/.test(previous)) view.drafts[other] = { ...newDraft(other), basis: 'manual', rate: previous };
+  }
+  return view;
+}
+
+let state, editing;
+const current = () => state.drafts[state.plan];
+
+// Only the active scenario is shared. History also keeps drafts for the other plans.
+function address(showInfo) {
+  const url = new URL(location.pathname, location.origin);
+  const params = url.searchParams;
+  const draft = current();
+  params.set('plan', state.plan);
+  params.set('basis', draft.basis);
+  if (state.amount !== '50') params.set('amount', state.amount);
+  if (state.bonus !== '0') params.set('bonus', state.bonus);
+  if (state.plan === 'custom') params.set('price', state.price);
+  if (draft.basis === 'manual') params.set('rate', draft.rate);
+  if (draft.basis === 'tokens') {
+    params.set('model', draft.model);
+    for (const id of sampleIds) if (draft[id]) params.set(id, draft[id]);
+  }
+  if (showInfo) params.set('info', '1');
+  return url;
+}
+
+function showReceipt(result, price) {
+  const { total, ratio, perPoint, weekly, delta, error } = result;
+  const bill = usd(total);
+  el('preview').textContent = bill;
+  const [whole, cents] = bill.split('.');
+  el('total').textContent = whole;
+  if (cents) {
+    const fraction = document.createElement('span');
+    fraction.textContent = '.' + cents;
+    el('total').append(fraction);
+  }
+  el('perPoint').textContent = usd(perPoint);
+  el('weekly').textContent = usd(weekly);
+  el('plan').textContent = plans[state.plan].name + ' / month';
+  el('fee').textContent = result.field === 'price' ? '—' : usd(price);
+  el('weeklyLabel').textContent = result.field === 'amount' ? 'API per week' : 'API per week (' + Number(state.amount) + '%)';
+  el('count').textContent = result.field === 'bonus' ? '—' : '4⅓ + ' + state.bonus;
+  el('comparison').textContent = error ? 'Price difference' : delta < 0 ? 'API cheaper by' : delta > 0 ? 'API costs more by' : 'Same price';
+  el('gap').textContent = error ? '—' : usd(Math.abs(delta));
+  el('multiple').textContent = error ? '—' : (ratio > 0 && ratio < .1 ? '<0.1' :
+    ratio.toLocaleString('en-US', { maximumFractionDigits: 1, notation: ratio >= 1000 ? 'compact' : 'standard' })) + '×';
+  el('joke').textContent = error ? '“We’re good at fetch. You’ll have to throw us some numbers.”' : verdict(ratio);
+  fitTotal();
+}
 
 function render() {
-  el('customRow').hidden = !custom;
-  el('pro').setAttribute('aria-pressed', !custom);
-  el('custom').setAttribute('aria-pressed', custom);
-  el('hint').textContent = custom ? 'Enter your own full-week estimate' :
-    el('rate').value === defaults.rate ? 'GPT-6.3 Astra estimate' : 'Your adjusted estimate';
-  el('method').hidden = !info;
-  el('help').setAttribute('aria-expanded', info);
+  const draft = current();
+  const { basis, model } = draft;
+  const plan = plans[state.plan];
+  const price = plan.price ?? state.price;
+  const tokens = basis === 'tokens';
+  const sample = tokens ? fromTokens(draft) : null;
+  const rate = tokens ? sample.rate : basis === 'manual' ? draft.rate : plan[basis];
+  const result = estimate({ rate, price, amount: state.amount, bonus: state.bonus });
 
-  const used = Number(el('amount').value);
-  const resets = Number(el('bonus').value);
-  const fee = custom ? Number(el('price').value) : 200;
-  const rate = Number(el('rate').value);
-  const errors = {
-    amount: used > 100 && 'Enter usage between 0% and 100% with up to one decimal place.',
-    bonus: false,
-    price: fee <= 0 && 'Enter a monthly price greater than $0.',
-    rate: rate <= 0 && 'Enter a weekly cost greater than $0.',
-  };
-  for (const id of Object.keys(defaults)) {
-    if ((custom || id !== 'price') && !formats[id].test(el(id).value)) {
-      errors[id] = { amount: 'Use a percentage with up to one decimal place.', bonus: 'Enter a whole number of resets from 0 to 999.',
-        price: 'Enter a monthly price up to $999,999.99.', rate: 'Enter a weekly cost up to $999,999.99.' }[id];
-    }
-    el(id).setAttribute('aria-invalid', Boolean(errors[id]));
+  for (const button of all('[data-plan]')) button.setAttribute('aria-pressed', state.plan === button.dataset.plan);
+  for (const button of all('[data-basis]')) {
+    const choice = button.dataset.basis;
+    button.hidden = ['mix', 'astra'].includes(choice) && !plan[choice];
+    button.setAttribute('aria-pressed', choice === basis);
   }
-  const error = Object.values(errors).find(Boolean);
-  el('error').hidden = !error;
-  el('error').textContent = error || '';
-  el('less').disabled = !resets || !!errors.bonus;
-  el('more').disabled = resets >= 999 || !!errors.bonus;
-  if (el('usage').valueAsNumber !== used) el('usage').value = errors.amount ? 0 : used;
-  el('usage').style.setProperty('--used', el('usage').value + '%');
-  el('usage').setAttribute('aria-valuetext', el('usage').value + '% used');
-  el('plan').textContent = custom ? 'Custom plan / month' : 'ChatGPT Pro / month';
-  el('weeklyLabel').textContent = errors.amount ? 'API per week' : 'API per week (' + used + '%)';
-  if (error) {
-    for (const id of results) el(id).textContent = '—';
-    el('joke').textContent = '“The goblin needs a number.”';
-    return;
+  el('customRow').hidden = state.plan !== 'custom';
+  el('sample').hidden = !tokens;
+  el('rate').readOnly = tokens;
+  el('rate').placeholder = tokens ? '—' : 'Enter cost';
+  const shownRate = tokens ? usd(rate) : String(rate);
+  el('rate').classList.toggle('large', shownRate.length >= 10);
+  el('currency').hidden = tokens;
+  if (el('rate').value !== shownRate) el('rate').value = shownRate;
+  el('hint').textContent = {
+    astra: state.plan === 'pro200' ? 'AI Limits Board · Dec 2026' : 'Provisional · Dec 2026',
+    mix: 'Wokey median · Dec 2026',
+    manual: state.plan === 'pro200' && rate === '2400' ? 'Original high estimate · Dec 2026' : 'Your own estimate in USD',
+    tokens: 'From your sample below',
+  }[basis];
+  if (tokens) {
+    for (const button of all('[data-model]')) button.setAttribute('aria-pressed', model === button.dataset.model);
+    const prices = models[model];
+    el('modelPrices').textContent = usd(prices.input) + ' input · ' + usd(prices.cached) + ' cached · ' + usd(prices.output) + ' output';
+    el('sampleCost').textContent = usd(sample.cost);
   }
 
-  const weekly = rate * used / 100;
-  const periods = 52 / 12 + resets;
-  const total = Math.round(weekly * periods * 100) / 100;
-  const ratio = total / fee;
-  const delta = Math.round((total - fee) * 100) / 100;
-  el('preview').textContent = el('total').textContent = usd.format(total);
-  el('multiple').textContent = (ratio > 0 && ratio < .1 ? '<0.1' :
-    ratio.toLocaleString('en-US', { maximumFractionDigits: 1, notation: ratio >= 1000 ? 'compact' : 'standard' })) + '×';
-  el('weekly').textContent = usd.format(weekly);
-  el('count').textContent = '4⅓ + ' + resets;
-  el('fee').textContent = usd.format(fee);
-  el('comparison').textContent = delta < 0 ? 'API cheaper by' : delta > 0 ? 'API costs more by' : 'Same price';
-  el('gap').textContent = usd.format(Math.abs(delta));
-  el('joke').textContent = verdict(ratio);
-  fitTotal();
+  for (const id of [...sharedIds, ...sampleIds]) {
+    const value = sharedIds.includes(id) ? state[id] : draft[id];
+    if (el(id).value !== value) el(id).value = value;
+  }
+  const field = result.field === 'rate' && tokens ? sample.field : result.field;
+  for (const id of numeric) el(id).setAttribute('aria-invalid', id === field);
+  el('error').classList.toggle('prompt', result.field === 'rate' && (tokens ? !sample.field : !rate));
+  el('error').hidden = !result.error;
+  el('error').textContent = result.field === 'rate' && tokens ? sample.error : result.error || '';
+  const validBonus = /^\d{1,3}$/.test(state.bonus);
+  el('less').disabled = !validBonus || +state.bonus === 0;
+  el('more').disabled = !validBonus || +state.bonus === 999;
+  const used = result.field === 'amount' ? 0 : Number(state.amount);
+  if (el('usage').valueAsNumber !== used) el('usage').value = used;
+  el('usage').style.setProperty('--used', used + '%');
+  el('usage').setAttribute('aria-valuetext', used + '% used');
+  el('method').hidden = !state.info;
+  for (const link of all('.help')) {
+    link.setAttribute('aria-expanded', state.info);
+    link.href = address(true);
+  }
+  el('close').href = address(false);
+  showReceipt(result, price);
 }
 
 function fitTotal() {
@@ -95,87 +181,81 @@ function fitTotal() {
   }
 }
 
-function address(showInfo) {
-  const url = new URL(location.pathname, location.origin);
-  if (custom) url.searchParams.set('plan', 'custom');
-  for (const [id, initial] of Object.entries(defaults)) {
-    const value = el(id).value;
-    if (value !== initial) url.searchParams.set(id, value);
-  }
-  if (otherRate !== defaults.rate) url.searchParams.set('otherRate', otherRate);
-  if (showInfo) url.searchParams.set('info', '1');
-  return url;
-}
-
 function update(replace = false) {
+  const url = address(state.info);
+  history[replace || url.href === location.href ? 'replaceState' : 'pushState']({ receipt: state }, '', url);
   render();
-  el('help').href = address(true);
-  el('close').href = address(false);
-  const url = address(info);
-  if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url);
 }
 
 function restore() {
   editing = null;
-  const params = new URLSearchParams(location.search);
-  custom = params.get('plan') === 'custom';
-  info = params.get('info') === '1';
-  const saved = params.get('otherRate') ?? defaults.rate;
-  otherRate = /^-?[.\d]{0,9}$/.test(saved) ? saved : defaults.rate;
-  for (const [id, initial] of Object.entries(defaults)) {
-    const value = params.get(id) ?? initial;
-    el(id).value = /^-?[.\d]*$/.test(value) && value.length <= el(id).maxLength ? value : '';
-  }
-  update(true);
+  state = history.state?.receipt ?? readLink();
+  render();
 }
 
-for (const id of [...Object.keys(defaults), 'usage']) {
-  el(id).oninput = () => {
-    const input = el(id);
-    if (id === 'usage') el('amount').value = input.value;
-    else input.value = input.value.replace(/[^.\d-]/g, '');
+for (const id of [...numeric, 'usage']) {
+  const field = el(id);
+  field.oninput = () => {
+    const value = field.value.replace(/[^.\d-]/g, '');
+    if (id === 'usage') state.amount = value;
+    else if (sharedIds.includes(id)) state[id] = value;
+    else {
+      if (id === 'rate') current().basis = 'manual';
+      current()[id] = value;
+    }
     update(editing === id);
     editing = id;
   };
-  el(id).onchange = el(id).onblur = () => { editing = null; };
+  field.onchange = field.onblur = () => { editing = null; };
   if (id !== 'usage') {
-    el(id).onfocus = () => el(id).select();
-    el(id).onkeydown = e => { if (e.key === 'Enter') el(id).blur(); };
+    field.onfocus = () => field.select();
+    field.onkeydown = e => { if (e.key === 'Enter') field.blur(); };
   }
 }
 
-el('more').onclick = () => { el('bonus').value++; update(); };
-el('less').onclick = () => { el('bonus').value--; update(); };
-function changePlan(useCustom) {
-  if (custom === useCustom) return;
-  custom = useCustom;
-  [el('rate').value, otherRate] = [otherRate, el('rate').value];
+el('more').onclick = () => { state.bonus = String(+state.bonus + 1); update(); };
+el('less').onclick = () => { state.bonus = String(+state.bonus - 1); update(); };
+for (const button of all('[data-plan]')) button.onclick = () => {
+  const id = button.dataset.plan;
+  state.drafts[id] ??= newDraft(id, current().basis);
+  state.plan = id;
   update();
-}
-el('pro').onclick = () => changePlan(false);
-el('custom').onclick = () => changePlan(true);
+};
+for (const button of all('[data-basis]')) button.onclick = () => {
+  const draft = current();
+  const next = button.dataset.basis;
+  if (next === 'manual' && draft.rate === '' && !el('rate').readOnly) draft.rate = el('rate').value;
+  draft.basis = next;
+  update();
+  if (next === 'manual') el('rate').focus();
+  if (next === 'tokens') el('sample').scrollIntoView({ block: 'nearest' });
+};
+for (const button of all('[data-model]')) button.onclick = () => {
+  current().model = button.dataset.model;
+  update();
+};
+el('example').onclick = () => {
+  Object.assign(current(), { input: '6000000', cached: '2500000', output: '775000', share: '10' });
+  update();
+};
 el('reset').onclick = () => {
-  custom = false;
-  otherRate = defaults.rate;
-  for (const [id, value] of Object.entries(defaults)) el(id).value = value;
+  state = { plan: 'pro200', info: state.info, amount: '50', bonus: '0', price: '200', drafts: { pro200: newDraft('pro200') } };
   update();
 };
 
-for (const id of ['help', 'close']) {
-  el(id).onclick = e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    info = id === 'help';
-    update();
-    el(info ? 'math' : 'help').focus();
-    (info ? el('method') : document.body).scrollIntoView();
-  };
-}
+for (const link of all('.help, #close')) link.onclick = e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  state.info = link.id !== 'close';
+  update();
+  el(state.info ? 'math' : 'help').focus();
+  (state.info ? el('method') : document.body).scrollIntoView();
+};
 
 let timeout;
 el('copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(address(state.info).href);
     el('notice').textContent = 'Receipt link copied!';
   } catch {
     el('notice').textContent = 'Couldn’t copy. Share the URL from your address bar.';
@@ -185,8 +265,26 @@ el('copy').onclick = async () => {
   timeout = setTimeout(() => { el('notice').hidden = true; }, 3200);
 };
 
+for (const plan of Object.values(plans)) {
+  if (!plan.price) continue;
+  const row = el('benchmarks').insertRow();
+  const name = document.createElement('th');
+  name.scope = 'row';
+  name.textContent = plan.name;
+  row.append(name);
+  row.insertCell().textContent = usd(plan.price);
+  for (const type of ['astra', 'mix']) {
+    const cell = row.insertCell();
+    if (!plan[type]) { cell.textContent = '—'; continue; }
+    const source = document.createElement('a');
+    source.href = type === 'astra' ? 'https://ai.lib00.com/en/quota/' + plan.slug + '/weekly' : 'https://wokey.ai/codex-usage-limits';
+    source.textContent = usd(plan[type]);
+    cell.append(source);
+  }
+}
+
 window.addEventListener('popstate', restore);
 window.addEventListener('resize', fitTotal);
 restore();
-if (info) el('method').scrollIntoView();
+if (state.info) el('method').scrollIntoView();
 document.fonts.ready.then(fitTotal);

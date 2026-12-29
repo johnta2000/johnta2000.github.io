@@ -4,36 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f1ff">
-  <title>Token Goblin · AI plan to API cost calculator</title>
-  <meta name="description" content="What would your ChatGPT Pro usage cost at API prices? Get an imaginary receipt for your weekly usage, bonus resets and questionable prompting habits.">
+  <title>Token Corgis · ChatGPT plan to API cost calculator</title>
+  <meta name="description" content="Fetch an imaginary API receipt from Pepsi and Pepper. Compare ChatGPT Plus and Pro plans, adjust weekly usage or price your own Codex token sample.">
   <link rel="canonical" href="https://www.john-ta.com/tools/token-goblin/">
-  <link rel="icon" href="coin.svg" type="image/svg+xml">
+  <link rel="icon" href="coin.svg?v=2" type="image/svg+xml">
   <link rel="preload" href="jersey-10.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script type="module" src="app.js?v=2"></script>
 </head>
 <body>
   <header>
     <nav aria-label="Calculator">
-      <a class="brand" href="./"><img src="coin.svg" width="29" height="29" alt="">Token Goblin</a>
-      <a href="?info=1" id="help" aria-controls="method">How it works</a>
+      <a class="brand" href="./"><img src="coin.svg?v=2" width="31" height="31" alt="">Token Corgis</a>
+      <a href="?info=1" class="help" aria-controls="method" id="help">How it works</a>
       <button id="copy" title="Copy receipt link" aria-label="Copy link to this receipt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5m2 6a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg><span>Copy link</span></button>
     </nav>
   </header>
   <main>
     <div class="intro">
-      <h1>What's the damage?</h1>
-      <p>See what your AI subscription usage might cost at API prices.</p>
+      <h1>Fetch my API bill!</h1>
+      <p>Pepsi &amp; Pepper estimate what your ChatGPT usage would cost at API prices.</p>
     </div>
     <div class="calculator">
+      <img class="corgis" src="corgis.svg" alt="Pepsi and Pepper, a tan corgi and a winking gray corgi, peeking over stacks of coins" width="432" height="168">
       <section class="controls" aria-labelledby="settings">
         <div class="row">
-          <h2 id="settings"><svg class="pixel" viewBox="0 0 20 18" aria-hidden="true"><path d="M0 2h4V0h6v2h10v2H10v2H4V4H0zm0 6h11V6h6v2h3v2h-3v2h-6v-2H0zm0 6h5v-2h6v2h9v2h-9v2H5v-2H0z"/><path fill="#b99aff" d="M6 2h2v2H6zm7 6h2v2h-2zm-6 6h2v2H7z"/></svg>Your usage</h2>
+          <h2 id="settings"><img src="paw.svg" width="28" height="26" alt="">Monthly plan</h2>
           <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reset</button>
         </div>
-        <div class="plans" role="group" aria-label="Monthly plan">
-          <button id="pro" aria-pressed="true">ChatGPT Pro <span>· $200/mo</span></button>
-          <button id="custom" aria-pressed="false">Custom</button>
+        <div class="plans" role="group" aria-label="ChatGPT plan and monthly price in US dollars">
+          <button data-plan="plus">Plus <strong>$20</strong></button>
+          <button data-plan="pro100">Pro <strong>$100</strong></button>
+          <button data-plan="pro200" aria-pressed="true">Pro <strong>$200</strong></button>
+          <button data-plan="pro500">Pro <strong>$500</strong></button>
+          <button data-plan="custom">Custom</button>
         </div>
         <div id="customRow" class="row" hidden>
           <label for="price">Monthly plan price</label>
@@ -49,7 +53,7 @@
           <div class="preview">Est. API cost / month <strong id="preview"></strong></div>
         </div>
         <div class="row">
-          <label for="bonus">Extra resets <small>Per month, at the same usage</small></label>
+          <label for="bonus">Extra weekly resets<small>Per month, at the same usage</small></label>
           <div class="counter">
             <button id="less" aria-label="Remove one extra reset">−</button>
             <input id="bonus" type="text" inputmode="numeric" value="0" maxlength="3">
@@ -57,22 +61,47 @@
           </div>
         </div>
         <div class="row rates">
-          <label for="rate">API cost per full week<small id="hint">GPT-6.3 Astra estimate</small></label>
-          <div class="money">$<input id="rate" type="text" inputmode="decimal" value="2400" aria-describedby="hint" maxlength="9"></div>
+          <label for="rate">API cost per full week<small id="hint"></small></label>
+          <div class="money"><span id="currency">$</span><input id="rate" type="text" inputmode="decimal" placeholder="Enter cost" aria-describedby="hint" maxlength="12"></div>
+        </div>
+        <div class="choices" role="group" aria-label="Source for the weekly estimate">
+          <button data-basis="astra"><span>GPT-6.3</span> Astra</button>
+          <button data-basis="mix">Codex mix</button>
+          <button data-basis="manual">Manual</button>
+          <button data-basis="tokens" aria-controls="sample">My tokens</button>
+        </div>
+        <div id="sample" hidden>
+          <h3>Price a token sample</h3>
+          <p>Use counts from one model and the percentage of your weekly allowance those same requests used.</p>
+          <div class="plans" role="group" aria-label="Model used for the sample">
+            <button data-model="astra">GPT-6.3 <strong>Astra</strong></button>
+            <button data-model="sol">GPT-6.2 <strong>Sol</strong></button>
+            <button data-model="terra">GPT-6.1 <strong>Terra</strong></button>
+            <button data-model="luna">GPT-6 <strong>Luna</strong></button>
+          </div>
+          <div class="fields">
+            <label>Total input tokens<input type="text" id="input" maxlength="15" inputmode="numeric" placeholder="0"></label>
+            <label>Of those, cached<input type="text" id="cached" maxlength="15" inputmode="numeric" placeholder="0"></label>
+            <label>Output tokens<input type="text" id="output" maxlength="15" inputmode="numeric" placeholder="0"></label>
+            <label>Week used (%)<input type="text" id="share" maxlength="6" inputmode="decimal" placeholder="e.g. 10"></label>
+          </div>
+          <p><a href="https://developers.openai.com/api/docs/pricing">Standard API rates</a> per 1M tokens<br><span id="modelPrices"></span></p>
+          <p>For requests up to 272,000 input tokens each. Excludes cache writes, tools and add-ons.</p>
+          <div class="row sample-result"><span>Sample cost <strong id="sampleCost">—</strong></span><button id="example">Try an example</button></div>
         </div>
         <p id="error" role="alert" hidden></p>
       </section>
       <section class="paper" aria-labelledby="bill">
-        <img class="goblin" src="goblin.svg" alt="A grinning pixel goblin guarding piles of gold coins" width="336" height="144">
         <div class="receipt">
           <h2 id="bill">Estimated monthly API bill</h2>
           <div class="total" aria-live="polite" aria-atomic="true">
-            <output id="total" aria-label="Estimated monthly API cost">$5,200</output>
-            <div class="stamp"><strong id="multiple">26×</strong>plan price</div>
+            <output id="total" aria-label="Estimated monthly API cost">—</output>
+            <div class="stamp"><strong id="multiple">—</strong>plan price</div>
           </div>
           <dl>
+            <div><dt>API cost per 1% used</dt><dd id="perPoint"></dd></div>
             <div><dt id="weeklyLabel">API per week</dt><dd id="weekly"></dd></div>
-            <div><dt id="windows">Weeks + resets</dt><dd id="count"></dd></div>
+            <div><dt>Weeks + resets</dt><dd id="count"></dd></div>
             <div><dt id="plan">ChatGPT Pro / month</dt><dd id="fee"></dd></div>
             <div class="difference"><dt id="comparison">API costs more by</dt><dd id="gap"></dd></div>
           </dl>
@@ -83,14 +112,23 @@
       </section>
     </div>
     <aside id="method" aria-labelledby="math" hidden>
-      <div class="row"><h2 id="math" tabindex="-1">Goblin math</h2><a id="close" href="./" aria-label="Close explanation">×</a></div>
-      <p>Enter the percentage you typically <strong>use</strong> each week. If your meter says 30% remaining, enter 70%. For a partial week, the weekly line estimates what you’ve used so far. The monthly total assumes you repeat that usage.</p>
-      <p><strong>Monthly API estimate</strong> = full week at API rates × share used × (52 ÷ 12 + extra resets). We use 4⅓ weeks per month. Each extra reset assumes another round at the same percentage. Count only extra rounds you actually use. <a href="https://help.openai.com/en/articles/20001498-how-resets-work-in-codex">Unused capacity doesn’t stack.</a></p>
-      <p>The $2,400 starting value is the high end of a <a href="https://ai.lib00.com/en/quota/chatgpt-pro-200/weekly">December 2026 third-party Codex estimate</a> of $2,200–$2,400 for a full week of Pro 200 usage. <a href="https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers">OpenAI’s shared weekly limit</a> varies in value with the model, caching, speed and workload. Your estimate could be far lower.</p>
-      <p>To calibrate your own plan, price a sample of your tokens at the <a href="https://developers.openai.com/api/docs/pricing">API rates</a> and divide by the fraction of a week’s allowance you used. For example, $60 of tokens using 10% means $600 for a full week. Custom starts with the same example numbers until you change them.</p>
-      <p>The multiplier compares estimated monthly API spend with your monthly subscription price. All amounts are in USD. You get no spendable API credits from this calculation.</p>
+      <div class="row"><h2 id="math" tabindex="-1">Behind the bill</h2><a id="close" href="./" aria-label="Close explanation">×</a></div>
+      <p>Use the <strong>weekly</strong> meter in Settings → Usage. If it shows 30% remaining, enter 70% used. For <a href="https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus">Plus</a>, ignore the separate five-hour meter.</p>
+      <h3>How much is a full week worth?</h3>
+      <p>OpenAI publishes <a href="https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers">Pro prices and limits</a> and <a href="https://developers.openai.com/api/docs/pricing">API prices per million tokens</a>. A week has no fixed dollar value. The model, speed, task and share of cached input all matter. Pick a benchmark or type your own weekly cost.</p>
+      <table>
+        <caption>December 2026 estimates in USD. Tap a weekly figure for its source.</caption>
+        <thead><tr><th scope="col">Plan</th><th scope="col">Monthly fee</th><th scope="col">Astra / week</th><th scope="col">Mix / week</th></tr></thead>
+        <tbody id="benchmarks"></tbody>
+      </table>
+      <p><strong>GPT-6.3 Astra</strong> uses AI Limits Board’s Dec 11 Codex figures. The Pro 200 estimate of $2,300 is the midpoint of a reported $2,200–$2,400 range. The other tiers are provisional projections. Older receipt links can show the original $2,400 high estimate.</p>
+      <p><strong>Codex mix</strong> uses <a href="https://wokey.ai/codex-usage-limits">Wokey’s Dec 14–21 medians</a> for a mix of workloads across 407 Plus, 11 Pro 100 and 36 Pro 200 accounts. The middle half of Pro 200 accounts ranged from $1,013 to $1,469. Wokey flagged Plus and Pro 200 for rechecking and had no Pro 500 figure.</p>
+      <h3>Using your own numbers</h3>
+      <p><strong>My tokens</strong> prices the uncached portion of the input, cached input and output separately. Include reasoning tokens in the output total once. Divide that cost by the number of percentage points your weekly meter moved. A $60 sample that used 10% means $6 per point, or $600 for a full week at the same mix. A larger sample helps with rounding.</p>
+      <p><strong>Monthly API cost</strong> = cost per 1% × percentage used × (52 ÷ 12 + extra weekly resets). Each extra reset assumes another round at the same usage. Count only the extra rounds you use. <a href="https://help.openai.com/en/articles/20001498-how-resets-work-in-codex">Unused capacity doesn’t stack.</a> The stamp compares the estimate to your monthly plan price.</p>
+      <p>These are hypothetical API prices in USD. <a href="https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business">ChatGPT credits</a> have separate rates. This calculator has no connection to your account. Shared links include the entered numbers.</p>
     </aside>
-    <footer>Estimates only. No actual API credits. <span>Made by <a href="/">John Ta</a></span></footer>
+    <footer><span>Estimates only. <a href="?info=1" class="help" aria-controls="method">See math &amp; sources</a></span><span>Made by <a href="/">John Ta</a></span></footer>
     <p id="notice" role="status" hidden></p>
   </main>
 </body>
