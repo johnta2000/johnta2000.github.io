@@ -30,6 +30,7 @@ export default defineSchema({
     creator: v.optional(person),
     type: str,
     title: str,
+    tags: v.optional(v.array(str)),
     terms: str,
     value: v.optional(str),
     askingPrice: v.optional(str),

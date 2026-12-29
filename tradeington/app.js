@@ -17,13 +17,21 @@
     serial = 0,
     notice = "",
     originControl = null,
-    boardPicker = null,
     mountedAuth = "",
     dialogParent = "",
     opened = "",
     ready = false,
     loading = false;
   const mem = new Map();
+  const pickers = [];
+  function picker(select, options) {
+    const instance = SearchableSelect.enhance(select, options);
+    pickers.push(instance);
+    return instance;
+  }
+  function clearPickers() {
+    for (const instance of pickers.splice(0)) instance.destroy();
+  }
   const today = () =>
     new Intl.DateTimeFormat("sv-SE", {
       timeZone: "America/Los_Angeles",
@@ -66,6 +74,20 @@
       : [["Max budget", p.maxBudget]]
     ).filter(([, value]) => value);
   const listingNotes = (p) => [p.terms, p.details].filter(Boolean).join("\n\n");
+  const tagKey = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/-$/, "");
+  function tagChoices() {
+    const choices = new Map();
+    const labels = data.posts.flatMap(p => p.tags || []).sort((a, b) => a.localeCompare(b));
+    for (const label of [...(data.tagOptions || []), ...labels]) {
+      if (!choices.has(tagKey(label))) choices.set(tagKey(label), label);
+    }
+    return choices;
+  }
+  const tagLinks = (p, q) => !p.tags?.length ? "" :
+    `<span class="listing-tags">${p.tags.map((name) => {
+      const tag = tagKey(name);
+      return `<a class="tag-link" data-tag="${esc(tag)}" aria-label="Filter by ${esc(name)}" href="${esc(hash("board", { ...q, tag }))}"><span>${esc(name)}</span></a>`;
+    }).join("")}</span>`;
   const soldBadge = '<span class="sold-badge">Sold</span>';
   const canMarkSold = (p) => p.managed && p.type === "offer" && p.state !== "Sold";
   const receipts = () => data.receipts || [];
@@ -85,7 +107,7 @@
     } else {
       detail = status === "Sold" ? soldBadge : `<span class="past-badge">${esc(status)}</span>`;
     }
-    return `<a class="row" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><span><strong>${esc(p.title)}</strong><small>${esc(subtitle.join(" · "))}</small></span>${detail}</a>`;
+    return `<div class="row listing-row"><span class="listing-copy"><a class="listing-open" href="${esc(hash("post/" + p._id, q))}" aria-haspopup="dialog"><strong>${esc(p.title)}</strong></a><span class="listing-meta"><small>${esc(subtitle.join(" · "))}</small>${tagLinks(p, q)}</span></span>${detail}</div>`;
   };
   const back = (path, q, label) => link(path, q, label, "back");
   const person = (id) => data.people.find((p) => p.id === id);
@@ -108,11 +130,12 @@
     const open = [], sold = [], closed = [];
     for (const p of data.posts) {
       if ((q.type && p.type !== q.type) || (mine && !isMyListing(p))) continue;
+      if (q.tag && !p.tags?.some(name => tagKey(name) === q.tag)) continue;
       const status = state(p);
       if (past && status === "Open") continue;
       if (q.scope === "open" && status !== "Open") continue;
       if (words.length) {
-        const text = [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, status]
+        const text = [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, status, ...(p.tags || [])]
           .join(" ").toLowerCase();
         if (!words.every((word) => text.includes(word))) continue;
       }
@@ -123,7 +146,7 @@
     const html =
       matches.join("") ||
       summary(
-        words.length || q.type
+        words.length || q.type || q.tag
           ? "No listings match these filters."
           : mine
             ? "You haven’t posted or replied to a listing yet."
@@ -138,7 +161,9 @@
   function board(q) {
     const mine = q.scope === "mine",
       past = q.scope === "past";
-    const clear = { ...q, q: "", type: "" };
+    const clear = { ...q, q: "", type: "", tag: "" };
+    const tags = tagChoices();
+    if (q.tag && !tags.has(q.tag)) tags.set(q.tag, q.tag);
     const results = boardRows(q);
     const openOnly = q.scope === "open";
     const scopeUrl = (filters) =>
@@ -150,7 +175,7 @@
           ? h("Past listings", "Sold, closed, and expired listings.")
           : '<h1 class="board-title">Exchange board</h1>') +
       `<section class="board-results" aria-label="Listings"><div class="toolbar board-filters" role="search" aria-label="Filter listings">
-        <div><label for="search">Search</label><input id="search" type="search" placeholder="Search listings" maxlength="120" value="${esc(q.q)}"></div>
+        <div><label for="search">Search</label><input id="search" type="search" placeholder="Search listings and tags" maxlength="120" value="${esc(q.q)}"></div>
         <div><label for="listing-type" id="listing-type-label">Listing type</label><select id="listing-type" aria-labelledby="listing-type-label">
           ${[
             ["", "All listings"],
@@ -163,11 +188,15 @@
             )
             .join("")}
         </select></div>
+        <div><label for="listing-tag" id="listing-tag-label">Tag</label><select id="listing-tag" aria-labelledby="listing-tag-label">
+          <option value="">All tags</option>
+          ${[...tags].map(([id, name]) => `<option value="${esc(id)}"${id === q.tag ? " selected" : ""}>${esc(name)}</option>`).join("")}
+        </select></div>
       </div><div class="board-tools">
         <div><span id="listing-count" role="status">${results.label}</span>
           ${!mine && !past ? `<a id="listing-scope" href="${esc(scopeUrl(q))}">${openOnly ? "Show all" : "Open only"}</a>` : ""}
-          <a id="clear-listings" href="${esc(hash("board", clear))}"${q.q || q.type ? "" : " hidden"}>Clear filters</a></div>
-        ${!mine && !past ? link("edit/post", {}, "New listing", "new-listing") : ""}
+          <a id="clear-listings" href="${esc(hash("board", clear))}"${q.q || q.type || q.tag ? "" : " hidden"}>Clear filters</a></div>
+        ${!mine && !past ? link("edit/post", { tag: q.tag }, "New listing", "new-listing") : ""}
       </div><div id="list">${results.html}</div></section>` +
       (mine
         ? ""
@@ -175,11 +204,11 @@
             ? link("board", {}, "Back to all listings", "back")
             : link("edit/notifications", {}, "Email notifications", "back") +
               link("board", { scope: "past" }, "Past listings", "back")}</div>`);
-    const type = $("listing-type");
-    boardPicker = SearchableSelect.enhance(type);
+    const type = $("listing-type"), tag = $("listing-tag");
+    const typePicker = picker(type), tagPicker = picker(tag);
     let searching = false;
     function applyFilters(replace) {
-      const next = { ...q, q: $("search").value, type: type.value };
+      const next = { ...q, q: $("search").value, type: type.value, tag: tag.value };
       const destination = hash("board", next);
       if (destination !== location.hash) {
         history[replace ? "replaceState" : "pushState"](null, "", destination);
@@ -188,7 +217,9 @@
       $("list").innerHTML = results.html;
       $("listing-count").textContent = results.label;
       if ($("listing-scope")) $("listing-scope").href = scopeUrl(next);
-      $("clear-listings").hidden = !next.q && !next.type;
+      const create = main.querySelector(".new-listing");
+      if (create) create.href = hash("edit/post", { tag: next.tag });
+      $("clear-listings").hidden = !next.q && !next.type && !next.tag;
     }
     $("search").oninput = () => {
       applyFilters(searching);
@@ -197,12 +228,13 @@
     $("search").onblur = () => {
       searching = false;
     };
-    type.onchange = () => applyFilters(false);
+    type.onchange = tag.onchange = () => applyFilters(false);
     $("clear-listings").onclick = (event) => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      $("search").value = type.value = "";
-      boardPicker.sync();
+      $("search").value = type.value = tag.value = "";
+      typePicker.sync();
+      tagPicker.sync();
       applyFilters(false);
       $("search").focus();
     };
@@ -282,7 +314,7 @@
     ].join("");
     modal(
       p.title,
-      `<p>${esc(p.type === "offer" ? "Offered by" : "Requested by")} <strong>${esc(p.seller)}</strong>${p.sample ? " · Sample listing" : ""}</p>${sold ? soldBadge : facts(
+      `<p>${esc(p.type === "offer" ? "Offered by" : "Requested by")} <strong>${esc(p.seller)}</strong>${p.sample ? " · Sample listing" : ""}</p>${tagLinks(p, q)}${sold ? soldBadge : facts(
         [
           ...listingAmounts(p),
           ["Availability", state(p)],
@@ -384,8 +416,7 @@
   }
   function draw() {
     if (!data) return;
-    boardPicker?.destroy();
-    boardPicker = null;
+    clearPickers();
     let { view, id, q } = route();
     const pastEditor =
       view === "edit" &&
@@ -517,6 +548,52 @@
     </fieldset>`;
   }
 
+  function tagEditor(form, selected) {
+    const choices = tagChoices();
+    const select = $("add-tag"), box = $("tag-options"), status = $("tag-status");
+    const picked = new Map(selected.map(name => [tagKey(name), name]));
+    const topics = data.tagOptions || [];
+    function render() {
+      const full = picked.size >= 4;
+      const available = new Set([...topics, ...picked.values()]);
+      box.innerHTML = [...available].map(name => {
+        const key = tagKey(name), checked = picked.has(key);
+        return `<label class="tag-choice" data-tag="${esc(key)}"><input type="checkbox" name="tags" value="${esc(name)}"${checked ? " checked" : full ? " disabled" : ""}><span>${esc(name)}</span></label>`;
+      }).join("");
+      select.replaceChildren(new Option("Add a tag…", ""));
+      for (const [id, name] of choices) {
+        if (!picked.has(id)) select.add(new Option(name, name));
+      }
+      select.disabled = full;
+      control.sync();
+      status.textContent = full ? "Four tags selected. Remove one to add another." : "";
+    }
+    function add(raw) {
+      const label = raw.normalize("NFKC").trim().replace(/\s+/g, " ");
+      if (label.length > 24 || !/^[\p{L}\p{N}][\p{L}\p{N} &’'.+-]*$/u.test(label)) {
+        status.textContent = "Use a short tag with letters or numbers, up to 24 characters.";
+        return;
+      }
+      const id = tagKey(label);
+      picked.set(id, choices.get(id) || label);
+      render();
+      box.querySelectorAll("input:checked").forEach(input => {
+        if (tagKey(input.value) === id) input.focus({ preventScroll: true });
+      });
+      form.dispatchEvent(new Event("input"));
+    }
+    const control = picker(select, { onCreate: add, customMaxLength: 24 });
+    select.onchange = () => { if (select.value) add(select.value); };
+    box.onchange = ({ target }) => {
+      const id = tagKey(target.value);
+      if (target.checked) picked.set(id, target.value);
+      else picked.delete(id);
+      render();
+      const focus = [...box.querySelectorAll("input")].find(el => tagKey(el.value) === id);
+      (focus || $("add-tag-trigger")).focus({ preventScroll: true });
+    };
+    render();
+  }
   function editor(op, q) {
     const listing = q.post ? post(q.post) : null,
       guest = person(q.person);
@@ -542,7 +619,10 @@
       if (editingPost && !listing.managed) return unavailable();
       const existing = editingPost ? listing : {};
       const offer = (editingPost ? existing.type : q.type) !== "request";
-      if (!editingPost) fixed.type = offer ? "offer" : "request";
+      if (!editingPost) {
+        fixed.type = offer ? "offer" : "request";
+        parent = hash("board", { tag: q.tag });
+      }
       title = editingPost ? "Edit listing" : "New listing";
       cta = editingPost ? "Save changes" : "Post listing";
       if (data.me.admin && !editingPost)
@@ -560,6 +640,8 @@
         "text",
         existing.title,
       );
+      const initial = tagChoices().get(q.tag);
+      field("tags", "Tags", "tags", editingPost ? existing.tags || [] : initial ? [initial] : [], false);
       if (offer) {
         field("value", "Value", "amount", existing.value, false);
         field("askingPrice", "Asking price", "amount", existing.askingPrice, false);
@@ -696,6 +778,13 @@
           name = esc(f.name),
           attrs = `id="f-${name}" name="${name}" ${f.required ? "required" : ""}`;
         let input;
+        if (f.type === "tags")
+          return `<fieldset class="tag-editor"><legend>Tags <small>(optional, up to 4)</small></legend>
+            <div id="tag-options"></div>
+            <label for="add-tag" id="add-tag-label">Find or create a tag</label>
+            <select id="add-tag" aria-labelledby="add-tag-label"></select>
+            <small id="tag-status" role="status"></small>
+          </fieldset>`;
         if (f.type === "select")
           input = `<select ${attrs} aria-label="${esc(f.label)}" aria-labelledby="label-${name}"><option value="">Choose…</option>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
         else if (f.type === "textarea")
@@ -717,14 +806,15 @@
           ]
             .map(
               ([type, label]) =>
-                `<a class="button" href="${esc(hash("edit/post", { type }))}"${type === fixed.type ? ' aria-current="page"' : ""}>${label}</a>`,
+                `<a class="button" href="${esc(hash("edit/post", { type: type === "request" ? type : "", tag: q.tag }))}"${type === fixed.type ? ' aria-current="page"' : ""}>${label}</a>`,
             )
             .join("")}</nav>`
         : "") +
       `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>` +
       (op === "profile" ? link("edit/notifications", {}, "Email notifications", "back") : "");
     const form = $("editor");
-    form.querySelectorAll("select").forEach((el) => window.SearchableSelect?.enhance(el));
+    form.querySelectorAll("select:not(#add-tag)").forEach(el => picker(el));
+    if ($("add-tag")) tagEditor(form, draft.values.tags ?? fields.find(f => f.name === "tags").value);
     const collect = () => {
       const values = new FormData(form);
       if (op === "notifications") return {
@@ -733,7 +823,9 @@
         transactions: values.has("transactions"),
         expirations: values.has("expirations"),
       };
-      return Object.fromEntries(values);
+      const result = Object.fromEntries(values);
+      if (form.querySelector(".tag-editor")) result.tags = values.getAll("tags");
+      return result;
     };
     if (savedPrefs) {
       const status = document.createElement("small");
@@ -824,13 +916,15 @@
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
       button.textContent = "Saving…";
-      form.querySelectorAll(".email-options").forEach((group) => group.disabled = true);
+      form.querySelectorAll(".email-options, .tag-editor").forEach((group) => group.disabled = true);
       let saved = false;
       try {
         const values = editingPost
           ? Object.fromEntries(
               Object.entries(draft.values).filter(
-                ([field, value]) => value !== draft.original[field],
+                ([field, value]) => field === "tags"
+                  ? JSON.stringify([...value].sort()) !== JSON.stringify([...draft.original.tags].sort())
+                  : value !== draft.original[field],
               ),
             )
           : draft.values;
@@ -895,7 +989,7 @@
           delete form.dataset.busy;
           button.disabled = false;
           button.textContent = cta;
-          form.querySelectorAll(".email-options").forEach((group) => group.disabled = false);
+          form.querySelectorAll(".email-options, .tag-editor").forEach((group) => group.disabled = false);
         }
       }
     };
@@ -961,8 +1055,7 @@
     return rpc(s, "query", "board", {});
   }
   function reset() {
-    boardPicker?.destroy();
-    boardPicker = null;
+    clearPickers();
     data = null;
     notice = "";
     $("nav").hidden = true;

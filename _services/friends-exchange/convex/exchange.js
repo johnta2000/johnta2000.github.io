@@ -7,6 +7,7 @@ import {
 } from "convex/server";
 import { v, ConvexError } from "convex/values";
 import { preferencesFor, savePreferences, queueActivity, syncSubscription } from "./notifications.js";
+import { cleanTags, tagOptions, tagsFor } from "./tags.js";
 
 const fail = (message) => {
   throw new ConvexError(message);
@@ -156,10 +157,12 @@ export const board = query({
             : { id: p._id, name: p.name },
         ),
       plans: [], // Older clients expect this field when opening the board.
+      tagOptions,
       posts: posts
         .filter((p) => !p.plan)
         .map((p) => ({
           ...listingForViewer(p, p.person === me._id || me.admin),
+          tags: tagsFor(p),
           state: stateOf(p),
           seller: names[p.person],
           managed: p.person === me._id || me.admin,
@@ -201,6 +204,7 @@ function listing(d, originalDeadline = "") {
     type,
     expires,
     title: clean(d.title, 100),
+    ...(d.tags === undefined ? {} : { tags: cleanTags(d.tags) }),
     terms: clean(d.terms || "", 120, false),
     details: clean(d.details || "", 1200, false),
     ...(type === "offer"

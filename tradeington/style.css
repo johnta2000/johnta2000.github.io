@@ -179,7 +179,7 @@ p {
 }
 .board-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px);
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(144px, 20%));
   gap: 10px;
   padding: 0;
   align-items: end;
@@ -219,6 +219,78 @@ p {
 .board-tools .new-listing:hover { text-decoration: underline; }
 .board-results .row { padding-inline: 0; }
 .board-results .row:after { content: "›"; color: var(--muted); }
+.listing-row { position: relative; }
+.listing-open { color: inherit; text-decoration: none; }
+.listing-open::after { content: ""; position: absolute; inset: 0; }
+.listing-open:focus-visible { outline: none; }
+.listing-open:focus-visible::after { outline: 2px solid var(--green); outline-offset: 1px; }
+.listing-meta, .listing-tags, #tag-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.listing-meta { gap: 0 10px; }
+.listing-tags { margin-block: -8px; }
+.listing-meta:has(.listing-tags) { margin-top: 2px; }
+.tag-link {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  min-height: 44px;
+  padding-block: 10px;
+  background: none;
+  text-decoration: none;
+}
+[data-tag] { --tint: #eef1f6; --ink: #45516a; }
+[data-tag="credit-cards"] { --tint: #ede9fa; --ink: #64419b; }
+[data-tag="airlines"] { --tint: #e5f1ff; --ink: #16579b; }
+[data-tag="hotels"] { --tint: #def4ed; --ink: #17654f; }
+[data-tag="lounges"] { --tint: #fff0d8; --ink: #885311; }
+[data-tag="events"] { --tint: #fce8ec; --ink: #973650; }
+[data-tag="subscriptions"] { --tint: #e1f4f6; --ink: #176472; }
+.tag-link > span {
+  display: block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: .76rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.tag-link:is(:hover, :focus-visible) > span { box-shadow: inset 0 0 0 1px currentColor; }
+.tag-editor { min-width: 0; padding: 0; border: 0; margin: 1rem 0; }
+.tag-editor legend { padding: 0; font-weight: 600; margin-bottom: .3rem; }
+.tag-editor .tag-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+.tag-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tag-choice span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: .87rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tag-choice:hover span { border-color: var(--ink); }
+.tag-choice input:checked + span { background: var(--tint); color: var(--ink); border-color: currentColor; }
+.tag-choice input:checked + span::before { content: "✓"; font-weight: 700; }
+.tag-choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+.tag-choice input:disabled + span { opacity: .58; cursor: default; }
+#add-tag-label { font-size: .86rem; color: var(--muted); margin: .55rem 0 .35rem; font-weight: 500; }
+#add-tag + .search-select { max-width: 20rem; }
+#tag-status:not(:empty) { display: block; margin-top: .4rem; }
 .listing-amounts {
   display: flex;
   margin-left: auto;
@@ -297,13 +369,15 @@ dialog .sold-badge { margin-block: 0.65rem; }
 .member-status[data-state="invited"] { background: #ffedc2; color: #6f4100; }
 .member-status[data-state="blocked"] { background: #ffe0e4; color: #8d2341; }
 @media (max-width: 600px) {
+  .board-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-filters > div:first-child { grid-column: 1 / -1; }
+  .listing-meta { flex-direction: column; align-items: flex-start; gap: 4px; }
   .member-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .member-list .row { display: grid; gap: 0.55rem; }
 }
 @media (max-width: 480px) {
   nav { gap: 0 1rem; }
   nav a { font-size: .94rem; }
-  .board-filters { grid-template-columns: minmax(0, 1.45fr) minmax(116px, 1fr); }
   .board-results .row { gap: .55rem; }
   .listing-amounts { flex-direction: column; white-space: nowrap; }
 }
