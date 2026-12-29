@@ -1,0 +1,190 @@
+#daybookTasks {
+  min-width: 0;
+  color: var(--db-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#daybookTasks .plan-heading,
+#daybookTasks .plan-receipt,
+#daybookTasks .plan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#daybookTasks .plan-count {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -.02em;
+  color: var(--db-ink);
+}
+
+#daybookTasks .plan-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--db-rule);
+}
+
+#daybookTasks .plan-text {
+  min-width: 0;
+}
+
+#daybookTasks .plan-text :is(div, p) {
+  margin: 0;
+}
+
+#daybookTasks .plan-text :is(ol, ul) {
+  margin: 3px 0 0;
+  padding-left: 20px;
+}
+
+#daybookTasks .plan-text ul.check-list {
+  list-style: none;
+  padding-left: 14px;
+}
+
+#daybookTasks .plan-text ul.check-list > li {
+  padding-left: 19px;
+  position: relative;
+}
+
+#daybookTasks .plan-text ul.check-list > li::before {
+  content: "☐";
+  position: absolute;
+  left: 0;
+  color: var(--db-muted);
+}
+
+#daybookTasks .plan-text ul.check-list > li[data-checked=true]::before {
+  content: "☑";
+  color: #267456;
+}
+
+#daybookTasks .plan-text a {
+  color: var(--db-blue);
+  text-underline-offset: 2px;
+}
+
+#daybookTasks .plan-actions {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+#daybookTasks button {
+  border: 0;
+  border-radius: 6px;
+  padding: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--db-blue);
+  min-height: 28px;
+}
+
+#daybookTasks .plan-actions button {
+  background: white;
+  border: 1px solid var(--db-rule);
+  padding-inline: 9px;
+}
+
+#daybookTasks .plan-actions .plan-done {
+  color: var(--db-ink);
+}
+
+#daybookTasks .plan-done::before {
+  content: "✓";
+  margin-right: 5px;
+}
+
+#daybookTasks .plan-carry::after {
+  content: "→";
+  margin-left: 5px;
+}
+
+#daybookTasks .plan-actions button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+#daybookTasks button:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#daybookTasks .plan-actions button:enabled:hover {
+  border-color: var(--db-blue);
+  text-decoration: none;
+}
+
+#daybookTasks .plan-bulk .plan-carry:enabled {
+  color: white;
+  background: var(--db-blue);
+  border-color: var(--db-blue);
+}
+
+#daybookTasks .select-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+}
+
+#daybookTasks .select-task:has(:checked) {
+  background: color-mix(in srgb, var(--db-blue) 6%, transparent);
+}
+
+#daybookTasks .plan-pick {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--db-blue);
+}
+
+#daybookTasks .plan-reviewed {
+  color: var(--db-muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 18px 0 5px;
+}
+
+#daybookTasks .reviewed-task {
+  border: 0;
+  padding-block: 5px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  font-size: 13px;
+  color: var(--db-muted);
+}
+
+#daybookTasks .plan-receipt,
+#daybookTasks .plan-checked {
+  color: #267456;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#daybookTasks .plan-checked {
+  display: block;
+  margin-bottom: 2px;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  #daybookTasks button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  #daybookTasks .plan-pick {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+}

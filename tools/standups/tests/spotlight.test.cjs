@@ -48,7 +48,7 @@ test('sticky controls switch teammates and jump to sections without visiting the
   } finally { await browser.close(); }
 });
 
-test('spotlight hides side content and highlights, allows deliberate comments and resets them per teammate', async () => {
+test('presenting keeps a read-only plan, hides highlights and resets comments per teammate', async () => {
   const browser = await browserType.launch();
   try {
     const fixture = await openStandups(browser, 1440, 900);
@@ -57,7 +57,9 @@ test('spotlight hides side content and highlights, allows deliberate comments an
     await page.locator('#commentsOverview button').filter({ hasText: 'Discuss the publishing schedule' }).click();
     await page.locator('.comment-thread-panel:visible textarea').fill('Unsaved comment draft');
     await page.getByRole('button', { name: 'Spotlight', exact: true }).click();
-    for (const selector of ['.daily-list', '.previous-panel', '#documentToolbar', '.form-actions', '.comment-thread-panel:visible']) {
+    assert.ok(await page.locator('.previous-panel').isVisible(), 'Prior plan stays in view for comparison');
+    assert.equal(await page.locator('#daybookTasks button:visible').count(), 0);
+    for (const selector of ['.daily-list', '#documentToolbar', '.form-actions', '.comment-thread-panel:visible']) {
       assert.equal(await page.locator(selector).isVisible(), false, `${selector} stays out of the presentation`);
     }
     assert.equal(await page.locator('#today').getAttribute('contenteditable'), 'false');
@@ -128,7 +130,8 @@ test('Spotlight, discussions and exit preserve document geometry and scroll posi
       await page.locator('#spotlightToggle').click();
       await page.getByRole('button', { name: 'Exit spotlight', exact: true }).waitFor();
       assertUnmoved(before, await captureWorkspacePositions(page), `${width}px: enter`);
-      assert.equal(await page.locator('.previous-panel').evaluate(element => element.inert), true);
+      assert.equal(await page.locator('#previousContent').evaluate(element => element.inert), true);
+      assert.equal(await page.locator('#chooseComparison').evaluate(element => !element.disabled && !element.closest('[inert]')), true);
       assert.equal(await page.locator('.daily-list').evaluate(element => element.inert), true);
       await page.locator('#spotlightCommentsToggle').click();
       assertUnmoved(before, await captureWorkspacePositions(page), `${width}px: show discussions`);
@@ -139,7 +142,7 @@ test('Spotlight, discussions and exit preserve document geometry and scroll posi
       await page.locator('#spotlightToggle').click();
       await page.getByRole('button', { name: 'Spotlight', exact: true }).waitFor();
       assertUnmoved(before, await captureWorkspacePositions(page), `${width}px: exit`);
-      assert.equal(await page.locator('.previous-panel').evaluate(element => element.inert), false);
+      assert.equal(await page.locator('#previousContent').evaluate(element => element.inert), false);
       assert.equal(await page.locator('#spotlightCommentsToggle').isVisible(), true);
       await assertNoOverflow(page);
       assert.deepEqual(errors, []);
@@ -196,18 +199,24 @@ test('spotlight navigation stays usable on tablet and desktop, including date ch
 });
 
 
-test('desktop navigation uses one row without a duplicate picker or shifting comments controls', async () => {
+test('desktop navigation keeps the roster in the rail and date and actions in a single row', async () => {
   const browser = await browserType.launch();
   try {
     for (const width of [1280, 1440, 2048]) {
       const { page, errors } = await openStandups(browser, width, 900);
       assert.equal(await page.locator('#personName-trigger').isVisible(), false);
-      const selectors = ['#standupDate', '[data-person-jump="John"]', '[data-person-jump="Jenny"]', '#previousPerson', '#nextPerson', '[data-section-jump="today"]', '#spotlightToggle', '#spotlightCommentsToggle', '#shortcutSettingsButton'];
+      const rail = await page.locator('.topbar').boundingBox();
+      for (const selector of ['[data-person-jump="John"]', '[data-person-jump="Jenny"]', '#previousPerson', '#nextPerson', '[data-section-jump="today"]', '#shortcutSettingsButton']) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box.x >= rail.x && box.x + box.width <= rail.x + rail.width, `Fits sidebar: ${selector}`);
+        assert.ok(box.y >= 0 && box.y + box.height <= 900);
+      }
+      const selectors = ['#standupDate', '#spotlightCommentsToggle', '#spotlightToggle'];
       const layout = await page.evaluate(selectors => {
         const bar = document.querySelector('#meetingControls').getBoundingClientRect();
         return { height: bar.height, left: bar.left, right: bar.right, boxes: selectors.map(selector => document.querySelector(selector).getBoundingClientRect().toJSON()) };
       }, selectors);
-      assert.ok(layout.height <= 72, `Compact toolbar at ${width}px`);
+      assert.ok(layout.height <= 104 && layout.left >= rail.x + rail.width, `Compact toolbar at ${width}px`);
       for (const box of layout.boxes) {
         assert.ok(Math.abs(box.y + box.height / 2 - layout.boxes[0].y - layout.boxes[0].height / 2) < 1, `All controls share one row at ${width}px`);
         assert.ok(box.x >= layout.left && box.right <= layout.right, `Control fits toolbar at ${width}px`);

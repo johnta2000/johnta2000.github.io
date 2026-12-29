@@ -2,14 +2,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-async function openStandups(browser, width, height = 844, { platform, fathomNotes = [], initialPerson = "Jenny", url = "http://localhost/", revenueStore, entriesStore } = {}) {
+async function openStandups(browser, width, height = 844, { platform, fathomNotes = [], initialPerson = "Jenny", url = "http://localhost/", revenueStore, entriesStore, commentsStore = [], dayNotesStore = new Map() } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: width <= 760, hasTouch: true });
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const entries = entriesStore || new Map();
-  const comments = [];
-  const dayNotes = new Map();
+  const comments = commentsStore;
+  const dayNotes = dayNotesStore;
   const revenue = revenueStore || {snapshots:new Map(), targets:new Map(), drafts:new Map()};
   const mutations = [];
   const controls = { failSave: false, saveDelay: 0, loadDelays: new Map(), failRevenueDraft:false, failRevenuePublish:false };
@@ -53,11 +53,16 @@ async function openStandups(browser, width, height = 844, { platform, fathomNote
     else if (endpoint === 'standups:getForPersonAndDate') {
       const delay = controls.loadDelays.get(args.personName) || 0;
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));
-      value = entries.get(key) || {
+      value = entriesStore ? entries.get(key) ?? null : entries.get(key) || {
       personName: args.personName, standupDate: args.standupDate, updatedAt: Date.now(),
       yesterday: '<ul><li>Reviewed launch plans</li></ul>', today: '<ul><li>Schedule posts for the week</li><li>Review campaign strategy</li></ul>', blockers: '', notes: '',
     };
-    } else if (endpoint === 'standups:getPreviousForPerson') value = { personName: args.personName, standupDate: '2026-09-14', today: '<ul><li>Follow up on the previous plan</li></ul>' };
+    } else if (endpoint === 'standups:getPreviousForPerson') {
+      value = entriesStore ? [...entries.values()]
+        .filter(entry => entry.personName === args.personName && entry.standupDate < args.beforeDate)
+        .sort((a,b) => b.standupDate.localeCompare(a.standupDate))[0] ?? null
+        : { personName: args.personName, standupDate: '2026-09-14', today: '<ul><li>Follow up on the previous plan</li></ul>' };
+    }
     else if (endpoint === 'standups:save') {
       if (controls.saveDelay) await new Promise(resolve => setTimeout(resolve, controls.saveDelay));
       if (controls.failSave) return route.fulfill({ json: { status: 'error', errorMessage: 'Synthetic save failure' } });
@@ -69,7 +74,10 @@ async function openStandups(browser, width, height = 844, { platform, fathomNote
     } else if (endpoint === 'standups:listItemComments') value = comments.filter(c => c.personName === args.personName && c.standupDate === args.standupDate);
     else if (endpoint === 'standups:listForDate') value = [...entries.values()].filter(e => e.standupDate === args.standupDate);
     else if (endpoint === 'standups:getDayNotes') value = dayNotes.get(args.standupDate) || null;
-    else if (endpoint === 'standups:saveDayNotes') { dayNotes.set(args.standupDate, {...args, updatedAt: Date.now()}); value = 'day-notes-1'; }
+    else if (endpoint === 'standups:saveDayNotes') {
+      if (controls.failNotes) return route.fulfill({ json: { status: 'error', errorMessage: 'Synthetic notes failure' } });
+      dayNotes.set(args.standupDate, {...args, updatedAt: Date.now()}); value = 'day-notes-1';
+    }
     else if (endpoint === 'standups:listFathomNotesForDate') value = fathomNotes;
     else if (endpoint.includes('list')) value = [];
     return route.fulfill({ json: { status: 'success', value } });

@@ -36,6 +36,9 @@ test('Tab nests tasks; Shift Tab restores them; checked state, siblings and form
    await caret(page,'Child');
    if(width<760)await bar.getByRole('button',{name:'Indent task',exact:true}).click();else await page.keyboard.press('Tab');
    assert.equal(await page.locator('#today ul ul.check-list > li').textContent(),'Child');
+   const liveChild = await page.locator('#today ul ul.check-list > li').boundingBox();
+   const liveParent = await page.locator('#today > ul > li').first().boundingBox();
+   assert.ok(liveChild.x - liveParent.x >= 28, 'Indent must be visible before saving or reloading');
    await page.keyboard.type(' edited');await saved(page);
    const html=mutations.filter(m=>m.endpoint==='standups:save').at(-1).args.today;
    assert.match(html,/<b>Parent<\/b><ul class="check-list"/);
@@ -66,6 +69,27 @@ test('Tab nests tasks; Shift Tab restores them; checked state, siblings and form
    await assertNoOverflow(page);assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser.close()}
+});
+
+test('Enter and Tab create a visible subtask, extra Shift+Tab keeps top-level checkboxes', async () => {
+ const browser = await browserType.launch();
+ try {
+  const {page, errors} = await openStandups(browser, 1440);
+  await seed(page, '<ul class="check-list"><li>Launch</li></ul>');
+  await caret(page, 'Launch');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Review');
+  const rows = page.locator('#today ul.check-list > li');
+  const offset = async () => (await rows.last().boundingBox()).x - (await rows.first().boundingBox()).x;
+  assert.ok(await offset() >= 28);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await offset(), 0);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await rows.count(), 2);
+  assert.equal(await rows.last().textContent(), 'Review');
+  assert.deepEqual(errors, []);
+ } finally { await browser.close(); }
 });
 
 test('ordinary bullets support indent/outdent and undo without becoming checkboxes',async()=>{

@@ -9,18 +9,22 @@
   <script defer src="/assets/js/site-auth.js?v=20261212-1" onerror="document.documentElement.classList.add('auth-unavailable')"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Daily Standups</title>
+    <title>Standup</title>
     <link rel="stylesheet" href="../../assets/css/searchable-select.css?v=20261010-1" />
-    <link rel="stylesheet" href="./styles.css?v=20261216-forecast" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Instrument+Sans:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=STIX+Two+Text:wght@400;500;600&amp;display=swap" />
+    <link rel="stylesheet" href="./styles.css?v=20261228-standup" />
+    <link rel="stylesheet" href="./daybook.css?v=20261228-standup" />
+    <link rel="stylesheet" href="./daybook-general.css?v=20261228-standup" />
+    <link rel="stylesheet" href="./daybook-plan.css?v=20261228-standup" />
     <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
   <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
 </head>
   <body>
-    <section data-session-opening="Daily Standups" data-auth-screen="standups" id="accessGate" class="access-gate" data-state="loading" aria-labelledby="accessTitle" role="dialog" aria-modal="true">
+    <section data-session-opening="Standup" data-auth-screen="standups" id="accessGate" class="access-gate" data-state="loading" aria-labelledby="accessTitle" role="dialog" aria-modal="true">
       <div class="access-card">
         <header class="access-heading">
           <p class="eyebrow">Team workspace</p>
-          <h1 id="accessTitle">Daily Standups</h1>
+          <h1 id="accessTitle">Standup</h1>
           <p class="access-copy">Sign in with your approved email to open your team's updates.</p>
         </header>
         <div id="authBody" class="auth-body" aria-busy="true">
@@ -32,7 +36,7 @@
           </div>
           <div id="clerkSignIn" data-clerk-mount></div>
         </div>
-        <p id="authStatus" class="auth-status" role="status">Opening Daily Standups…</p>
+        <p id="authStatus" class="auth-status" role="status">Opening Standup…</p>
         <button id="authRetry" class="auth-retry" type="button" hidden>Try again</button>
         <button id="authSignOut" class="auth-sign-out" type="button" hidden>Use a different email</button>
         <p class="access-footnote">Access is limited to approved team members.</p>
@@ -40,16 +44,46 @@
     </section>
 
     <main id="standupsApp" class="app-shell" hidden>
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">Team workspace</p>
-          <h1>Daily Standups</h1>
-          <p class="workspace-subtitle">A little context. A clearer day.</p>
+      <header class="topbar" id="teamSidebar">
+        <h1><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m3 6 2 2 4-4m3 2h9M3 16l2 2 4-4m3 2h9"/></svg>Standup</h1>
+        <button type="button" class="panel-toggle" id="teamToggle" aria-expanded="true" aria-controls="teamSidebar" aria-label="Hide team sidebar" title="Hide team sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M9 4v16m7-11-3 3 3 3"/></svg>
+        </button>
+        <div class="meeting-navigation">
+          <nav class="member-navigation" aria-label="Standup views">
+            <button type="button" id="generalViewButton" aria-pressed="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg> General</button>
+            <span class="rail-caption">Team</span>
+            <button type="button" data-person-jump="John" aria-pressed="false"><span class="person-avatar" aria-hidden="true">J</span>John<kbd class="member-shortcut-hint" aria-hidden="true">1</kbd><span class="submission-dot" aria-hidden="true"></span></button>
+            <button type="button" data-person-jump="Vivek" aria-pressed="false"><span class="person-avatar" aria-hidden="true">V</span>Vivek<kbd class="member-shortcut-hint" aria-hidden="true">2</kbd><span class="submission-dot" aria-hidden="true"></span></button>
+            <button type="button" data-person-jump="Vishal" aria-pressed="false"><span class="person-avatar" aria-hidden="true">V</span>Vishal<kbd class="member-shortcut-hint" aria-hidden="true">3</kbd><span class="submission-dot" aria-hidden="true"></span></button>
+            <button type="button" data-person-jump="Jenny" aria-pressed="false"><span class="person-avatar" aria-hidden="true">J</span>Jenny<kbd class="member-shortcut-hint" aria-hidden="true">4</kbd><span class="submission-dot" aria-hidden="true"></span></button>
+          </nav>
+          <div class="member-step-controls">
+            <button id="previousPerson" type="button" aria-label="Previous teammate" title="Previous teammate"><span aria-hidden="true">←</span> Prev <kbd data-shortcut-hint="previous" aria-hidden="true"></kbd></button>
+            <span id="memberPosition" class="member-position" aria-live="polite"></span>
+            <button id="nextPerson" type="button" aria-label="Next teammate" title="Next teammate">Next <span aria-hidden="true">→</span> <kbd data-shortcut-hint="next" aria-hidden="true"></kbd></button>
+          </div>
+          <nav class="section-navigation" aria-label="Submission sections"><span class="section-navigation-label" aria-hidden="true">Jump to</span>
+            <a href="#yesterday" data-section-jump="yesterday">Yesterday</a>
+            <a href="#today" data-section-jump="today">Today</a>
+            <a href="#blockers" data-section-jump="blockers">Blockers</a>
+            <a href="#notes" data-section-jump="notes">Notes</a>
+          </nav>
+        </div>
+        <div class="rail-tools">
+          <button id="shortcutSettingsButton" type="button" aria-haspopup="dialog" aria-label="Shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10"/></svg><span class="shortcuts-label">Shortcuts</span></button>
         </div>
         <button id="lockButton" class="lock-button" type="button">Sign out</button>
       </header>
 
       <section id="meetingControls" class="meeting-controls" aria-label="Standup navigation">
+        <div class="entry-heading">
+          <h2 id="todayTitle">Select a person</h2>
+          <div class="form-actions">
+            <p id="saveStatus" class="save-status" role="status">Autosave ready</p>
+            <button id="saveRetry" class="save-retry" type="button" hidden>Retry save</button>
+          </div>
+        </div>
         <div class="identity-row">
           <label class="field name-field">
             <span id="personNameLabel">Team member</span>
@@ -72,31 +106,15 @@
           </div>
         </div>
 
-        <div class="meeting-navigation">
-          <nav class="member-navigation" aria-label="Standup views">
-            <button type="button" id="generalViewButton" aria-pressed="false">General</button>
-            <button type="button" data-person-jump="John" aria-pressed="false">John<kbd class="member-shortcut-hint" aria-hidden="true">1</kbd><span class="submission-dot" aria-hidden="true"></span></button>
-            <button type="button" data-person-jump="Vivek" aria-pressed="false">Vivek<kbd class="member-shortcut-hint" aria-hidden="true">2</kbd><span class="submission-dot" aria-hidden="true"></span></button>
-            <button type="button" data-person-jump="Vishal" aria-pressed="false">Vishal<kbd class="member-shortcut-hint" aria-hidden="true">3</kbd><span class="submission-dot" aria-hidden="true"></span></button>
-            <button type="button" data-person-jump="Jenny" aria-pressed="false">Jenny<kbd class="member-shortcut-hint" aria-hidden="true">4</kbd><span class="submission-dot" aria-hidden="true"></span></button>
-          </nav>
-          <div class="member-step-controls">
-            <button id="previousPerson" type="button" aria-label="Previous teammate" title="Previous teammate"><span aria-hidden="true">←</span> Prev <kbd data-shortcut-hint="previous" aria-hidden="true"></kbd></button>
-            <span id="memberPosition" class="member-position" aria-live="polite"></span>
-            <button id="nextPerson" type="button" aria-label="Next teammate" title="Next teammate">Next <span aria-hidden="true">→</span> <kbd data-shortcut-hint="next" aria-hidden="true"></kbd></button>
-          </div>
-          <nav class="section-navigation" aria-label="Submission sections"><span class="section-navigation-label" aria-hidden="true">Jump to</span>
-            <a href="#yesterday" data-section-jump="yesterday">Yesterday</a>
-            <a href="#today" data-section-jump="today">Today</a>
-            <a href="#blockers" data-section-jump="blockers">Blockers</a>
-            <a href="#notes" data-section-jump="notes">Notes</a>
-          </nav>
-        </div>
         <div class="meeting-actions">
-          <button id="spotlightToggle" class="spotlight-toggle" type="button" aria-label="Spotlight" aria-pressed="false" aria-controls="standupForm"><span class="meeting-button-label">Spotlight</span><kbd data-shortcut-hint="spotlight" aria-hidden="true"></kbd></button>
-          <button id="spotlightCommentsToggle" class="spotlight-comments-toggle" type="button" aria-label="Show comments" aria-pressed="false" aria-controls="commentsOverview"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z"/><path d="M7 8h9M7 12h6"/></svg><span class="meeting-button-label">Hide comments</span><kbd data-shortcut-hint="discussions" aria-hidden="true"></kbd></button>
-          <button id="shortcutSettingsButton" type="button" aria-haspopup="dialog" aria-label="Shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10"/></svg><span class="shortcuts-label">Shortcuts</span></button>
+          <button id="mobileFormat" class="mobile-only" type="button" aria-pressed="false">Format</button>
+          <button id="startStandup" type="button" disabled title="Present the team’s updates"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 2l13 8-13 8z"/></svg> Present</button>
+          <button id="spotlightToggle" class="spotlight-toggle" type="button" aria-label="Spotlight" aria-pressed="false" aria-controls="standupForm"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 2l13 8-13 8z"/></svg><span class="meeting-button-label">Present</span><kbd data-shortcut-hint="spotlight" aria-hidden="true"></kbd></button>
+          <button id="spotlightCommentsToggle" class="spotlight-comments-toggle" type="button" aria-label="Show comments" aria-pressed="false" aria-controls="commentsOverview"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z"/><path d="M7 8h9M7 12h6"/></svg><span class="meeting-button-label">Comments</span><span id="headerCommentCount" aria-hidden="true">0</span><kbd data-shortcut-hint="discussions" aria-hidden="true"></kbd></button>
         </div>
+        <button type="button" class="panel-toggle" id="detailsToggle" aria-expanded="true" aria-controls="dayDetails" aria-label="Hide details sidebar" title="Hide details sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M15 4v16M8 9l3 3-3 3"/></svg>
+        </button>
       </section>
 
       <section class="workspace" aria-label="Standup entry workspace">
@@ -109,10 +127,24 @@
             </div>
             <section id="standupRevenue" aria-label="Revenue" aria-busy="true">
   <section class="rf-card" aria-labelledby="rf-title">
-   <div class="rf-heading"><div><h3 id="rf-title">Revenue</h3><p class="rf-month" id="rf-asof">Loading revenue…</p></div><button id="rf-update" disabled class="rf-update cursor-interaction" type="button" aria-expanded="false" aria-controls="rf-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg>Update numbers</button></div>
+   <div class="rf-heading">
+    <div class="rf-heading-title">
+     <h3 id="rf-title">Revenue</h3>
+     <p class="rf-month" id="rf-asof">Loading revenue…</p>
+     <span class="rf-muted" id="rf-saved"></span>
+    </div>
+    <div class="rf-heading-actions">
+     <button id="rf-slack" class="cursor-interaction" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Copy for Slack</button>
+     <button id="rf-update" disabled class="rf-update cursor-interaction" type="button" aria-expanded="false" aria-controls="rf-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg>Update numbers</button>
+    </div>
+   </div>
    <div id="rf-overview" hidden>
+    <textarea id="rf-summary" aria-label="Slack summary to copy" readonly hidden></textarea>
+    <div class="rf-goal">
     <div class="rf-total" id="rf-total">—</div><p class="rf-target-copy" id="rf-target-copy">Month to date · target —</p>
     <div class="rf-progress" role="progressbar" aria-label="Monthly revenue goal" aria-valuemin="0" aria-valuemax="100"><span></span></div><div class="rf-progress-copy"><span id="rf-percent"></span><span id="rf-remaining">— to go</span></div>
+    </div>
+    <div class="rf-charts">
     <section class="rf-growth" aria-labelledby="rf-cumulative-title">
      <div class="rf-chart-heading">
       <div>
@@ -132,19 +164,19 @@
      <p id="rf-growth-detail"></p>
      <div id="rf-growth-chart"></div>
     </section>
+    </div>
     <div class="rf-ledger">
      <div class="rf-line"><span>Compliance</span><span class="rf-number" id="rf-compliance-out">—</span></div>
-     <div class="rf-acquisitions"><div class="rf-line"><span>Acquisition commissions</span><span class="rf-number" id="rf-acquisitions-out">—</span></div>
+     <details class="rf-acquisitions">
+      <summary class="rf-line"><span>Acquisition commissions</span><span class="rf-number" id="rf-acquisitions-out">—</span></summary>
       <div class="rf-partner"><span>Chase<span class="rf-count" id="rf-chase-count-out">—</span></span><span class="rf-number" id="rf-chase-out">—</span></div>
       <div class="rf-partner"><span>BOFA</span><span class="rf-number" id="rf-bofa-total-out">—</span></div>
       <div class="rf-partner rf-bofa-detail"><span id="rf-bofa-count-out">—</span><span class="rf-number" id="rf-bofa-out">—</span></div>
       <div class="rf-partner rf-bofa-detail"><span>Monthly payment</span><span class="rf-number" id="rf-monthly-out">—</span></div>
       <div class="rf-partner"><span>Bilt<span class="rf-count" id="rf-bilt-count-out">—</span></span><span class="rf-unknown" id="rf-bilt-out">Not entered</span></div>
-     </div>
+     </details>
      <div class="rf-line"><span>nextcard<small id="rf-nextcard-count-out">—</small></span><span class="rf-number" id="rf-nextcard-out">—</span></div>
     </div>
-    <div class="rf-footer"><button id="rf-slack" class="cursor-interaction" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Copy for Slack</button><span class="rf-muted" id="rf-saved"></span></div>
-    <textarea id="rf-summary" aria-label="Slack summary to copy" readonly hidden></textarea>
    </div>
    <section id="rf-form" class="rf-form" aria-label="Update revenue numbers" hidden>
     <div class="rf-form-heading"><h3>Update month-to-date numbers</h3><p>Enter the latest totals for this month. Use 5k or 5,000.</p></div>
@@ -195,7 +227,8 @@
   <p id="revenueEmpty" class="rf-empty" hidden>No revenue update for this date yet.</p>
   </section>
   <details class="rf-history"><summary class="cursor-interaction"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8M12 7v5l3 2"/></svg>Daily history<span class="rf-muted" id="rf-history-count">History</span></summary><div id="rf-history-rows"></div></details>
-  <button id="revenueRetry" class="revenue-retry" type="button" hidden>Retry save</button><p id="rf-status" class="rf-muted" role="status" style="margin-top:10px">Loading revenue…</p>
+  <button id="revenueRetry" class="revenue-retry" type="button" hidden>Retry save</button>
+  <p id="rf-status" class="rf-muted" role="status">Loading revenue…</p>
 
 </section>
 <div id="generalNotesSlot"></div>
@@ -207,27 +240,43 @@
             <div id="generalMeetingSlot"></div>
           </section>
           <div class="mobile-person-header mobile-only">
-            <div class="mobile-heading-row"><button type="button" data-mobile-nav="general" aria-label="Back to General">← General</button><button id="mobileFormat" type="button" aria-pressed="false">Format</button></div>
             <h2 id="mobilePersonTitle"></h2>
             <nav class="mobile-person-tabs" aria-label="Update or comments"><button type="button" data-mobile-person-tab="update" aria-pressed="true">Update</button><button type="button" data-mobile-person-tab="comments" aria-pressed="false">Comments <span id="mobileCommentCount">0</span></button></nav>
           </div>
           <div id="mobilePersonComments" class="mobile-only"></div>
           <div class="compare-grid">
-            <section class="previous-panel" aria-labelledby="previousTitle">
-              <div class="panel-heading">
-                <p class="eyebrow">Previous submission</p>
-                <h2 id="previousTitle">No person selected</h2>
+            <div class="plan-leaf">
+              <div class="plan-disclosure">
+                <button type="button" id="previousToggle" aria-expanded="false" aria-controls="previousPanel">
+                  <span>Previous plan</span><span id="previousDate"></span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <section id="previousPanel" class="previous-panel" aria-labelledby="previousTitle">
+                  <div class="panel-heading">
+                    <p class="eyebrow">
+                      <button id="resetComparison" type="button" hidden>Use latest plan</button>
+                      <span>Previous plan</span>
+                    </p>
+                    <button class="copy-editor-button" type="button" id="copyPlan" aria-label="Copy previous plan" aria-controls="previousContent" title="Copy previous plan" data-copy-icon disabled><svg class="copy-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg><svg class="copied-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="copy-button-status" role="status"></span></button>
+                    <h2 class="comparison-heading">
+                      <button type="button" id="chooseComparison" aria-haspopup="dialog" aria-controls="comparisonDialog" title="Change comparison date" disabled>
+                        <span id="previousTitle">No person selected</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+                      </button>
+                    </h2>
+                  </div>
+                  <div id="previousContent" class="previous-content empty-state">
+                    Select your name to pull in your most recent prior standup.
+                  </div>
+                </section>
               </div>
-              <div id="previousContent" class="previous-content empty-state">
-                Select your name to pull in your most recent prior standup.
-              </div>
-            </section>
-
+            </div>
             <section class="today-panel" aria-labelledby="todayTitle">
               <div class="panel-heading">
-                <p id="todayEyebrow" class="eyebrow">Today</p>
-                <h2 id="todayTitle">Select a person</h2>
+                <p class="eyebrow">Current update</p>
+                <h2 id="todayEyebrow">Today</h2>
               </div>
+              <div id="daybookRecovery" role="status" hidden></div>
               <div id="documentToolbar" class="editor-toolbar document-toolbar" role="toolbar" aria-label="Standup formatting" aria-controls="yesterday today blockers notes">
                 <div class="toolbar-group" aria-label="History">
                   <button type="button" data-command="undo" aria-label="Undo" title="Undo (⌘/Ctrl Z)">↶</button>
@@ -243,8 +292,10 @@
                   <button type="button" data-command="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list (⌘/Ctrl Shift 8)" aria-pressed="false">≡•</button>
                   <button type="button" data-command="insertOrderedList" aria-label="Numbered list" title="Numbered list (⌘/Ctrl Shift 7)" aria-pressed="false">1.</button>
                   <button type="button" data-command="toggleChecklist" aria-label="Checklist" title="Checklist — type [ ] then space" aria-pressed="false">☑</button>
-                  <button type="button" data-command="outdent" aria-label="Outdent task" title="Outdent task (Shift Tab)">⇤</button>
-                  <button type="button" data-command="indent" aria-label="Indent task" title="Indent task (Tab)">⇥</button>
+                </div>
+                <div class="toolbar-group" aria-label="Subtasks">
+                  <button type="button" data-command="outdent" aria-label="Outdent task" title="Outdent task (Shift+Tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M12 9h9M12 15h9M3 20h18M7 9l-3 3 3 3"/></svg><span>Outdent</span></button>
+                  <button type="button" data-command="indent" aria-label="Indent task" title="Indent task (Tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M12 9h9M12 15h9M3 20h18M4 9l3 3-3 3"/></svg><span>Indent</span></button>
                 </div>
                 <div class="toolbar-group" aria-label="Insert and clean up">
                   <button type="button" data-link-editor aria-label="Insert link" title="Insert link (⌘/Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
@@ -263,7 +314,7 @@
                 </div>
               </section>
               <section class="field rich-field">
-                <span>Today <small>What comes next</small></span>
+                <span>Today <small class="indent-hint">Tab to indent · Shift + Tab to outdent</small></span>
                 <div class="note-area">
                   <div id="today" class="rich-editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Today / things to do" data-placeholder="What are you moving forward today?"></div>
                   <button class="copy-editor-button" type="button" data-copy-editor aria-label="Copy Today" aria-controls="today" title="Copy Today" data-copy-icon disabled><svg class="copy-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg><svg class="copied-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="copy-button-status" role="status"></span></button>
@@ -283,23 +334,20 @@
                   <button class="copy-editor-button" type="button" data-copy-editor aria-label="Copy Notes" aria-controls="notes" title="Copy Notes" data-copy-icon disabled><svg class="copy-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg><svg class="copied-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="copy-button-status" role="status"></span></button>
                 </div>
               </section>
-              <div class="form-actions">
-                <p id="saveStatus" class="save-status" role="status">Autosave ready</p>
-                <button id="saveRetry" class="save-retry" type="button" hidden>Retry save</button>
-              </div>
+
             </section>
           </div>
         </form>
 
-        <aside class="daily-list" aria-labelledby="dailyListTitle">
+        <aside id="dayDetails" class="daily-list" aria-labelledby="dailyListTitle">
           <section class="notetaker-card" aria-labelledby="notetakerTitle">
             <div class="panel-heading">
               <p id="notetakerDate" class="eyebrow"></p>
               <h2 id="notetakerTitle">Meeting notes</h2>
             </div>
-            <p id="notetakerSummary" class="notetaker-summary">Loading Fathom notes...</p>
+            <p id="notetakerSummary" class="notetaker-summary">Loading meeting notes…</p>
             <div class="notetaker-actions">
-              <button id="notetakerViewButton" type="button">View notes</button>
+              <button id="notetakerViewButton" type="button" aria-label="View notes" title="View meeting notes"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="2.5" width="13" height="15" rx="2"/><path d="M1 6h5M1 10h5M1 14h5M8 7h6M8 11h5"/></svg>View notes</button>
             </div>
             <p id="notetakerStatus" class="daily-notes-status" role="status">Notetaker notes ready</p>
           </section>
@@ -331,14 +379,15 @@
                 <button type="button" data-command="insertUnorderedList" title="Bulleted list, Command Shift 8">•</button>
                 <button type="button" data-command="insertOrderedList" title="Numbered list, Command Shift 7">1.</button>
                 <button type="button" data-command="toggleChecklist" title="Checklist, type [ ] then space">☐</button>
-                  <button type="button" data-command="outdent" aria-label="Outdent task" title="Outdent task (Shift Tab)">⇤</button>
-                  <button type="button" data-command="indent" aria-label="Indent task" title="Indent task (Tab)">⇥</button>
+                  <button type="button" data-command="outdent" aria-label="Outdent task" title="Outdent task (Shift+Tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M12 9h9M12 15h9M3 20h18M7 9l-3 3 3 3"/></svg><span>Outdent</span></button>
+                  <button type="button" data-command="indent" aria-label="Indent task" title="Indent task (Tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M12 9h9M12 15h9M3 20h18M4 9l3 3-3 3"/></svg><span>Indent</span></button>
               </div>
               <div class="note-area">
                 <div id="dailyNotes" class="rich-editor daily-notes-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Daily notes" data-placeholder="General context for the whole team's standup."></div>
                 <button class="copy-editor-button" type="button" data-copy-editor aria-label="Copy Team notes" aria-controls="dailyNotes" title="Copy Team notes" data-copy-icon disabled><svg class="copy-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg><svg class="copied-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="copy-button-status" role="status"></span></button>
               </div>
             </section>
+            <div id="teamNotesRecovery" role="status" hidden></div>
             <p id="dailyNotesStatus" class="daily-notes-status" role="status">Daily notes ready</p>
           </section>
           <section class="roster-card" aria-labelledby="dailyListTitle">
@@ -361,6 +410,22 @@
       </nav>
       <div id="mobileCommentBackdrop" class="mobile-comment-backdrop" hidden></div>
     </main>
+
+    <dialog id="comparisonDialog" class="shortcut-dialog" aria-labelledby="comparisonTitle">
+      <form id="comparisonForm">
+        <div class="link-dialog-heading">
+          <h2 id="comparisonTitle">Compare with</h2>
+          <button type="button" aria-label="Close date picker" id="closePicker">×</button>
+        </div>
+        <p id="comparisonContext"></p>
+        <div id="recentPlans" aria-label="Recent standups" role="group"></div>
+        <label for="comparisonDate">Choose an earlier date</label>
+        <div class="comparison-date-row">
+          <input type="date" id="comparisonDate" required />
+          <button type="submit">Compare</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="shortcutDialog" class="shortcut-dialog" aria-labelledby="shortcutDialogTitle">
       <form id="shortcutForm">
@@ -437,6 +502,8 @@
     <script defer src="../../assets/js/searchable-select.js?v=20261010-2"></script>
     <script defer src="./revenue-model.js?v=20261216-forecast"></script>
     <script defer src="./revenue.js?v=20261216-forecast"></script>
-    <script defer src="./app.js?v=20261212-session-1"></script>
+    <script defer src="./daybook-plan.js?v=20261228-standup"></script>
+    <script defer src="./daybook-recovery.js?v=20261228-standup"></script>
+    <script defer src="./app.js?v=20261228-standup"></script>
   </body>
 </html>

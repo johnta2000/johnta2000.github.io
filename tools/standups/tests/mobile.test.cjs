@@ -30,8 +30,9 @@ test('phone and tablet layouts keep headings, editors, and date controls in boun
         assert.ok(buttons.every(button => button.height >= 44 && button.content <= button.width + 1));
         assert.ok(buttons.every((button, i) => !i || button.left >= buttons[i - 1].right));
         const today = await page.locator('.today-panel').boundingBox();
-        const previous = await page.locator('.previous-panel').boundingBox();
-        assert.ok(today.y < previous.y, 'Editing should come before previous submissions on a phone');
+        const toggle = await page.locator('#previousToggle').boundingBox();
+        assert.ok(toggle.height >= 44 && toggle.y + toggle.height <= today.y + 1);
+        assert.equal(await page.locator('.previous-panel').isVisible(), false, 'The prior plan starts collapsed on phones');
         assert.ok(await page.locator('#today').evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 16));
         const controls = await page.locator('.editor-toolbar button').evaluateAll(nodes => nodes.filter(node => node.getClientRects().length).map(node => ({ width: node.clientWidth, scroll: node.scrollWidth, height: node.getBoundingClientRect().height })));
         assert.ok(controls.every(control => control.height >= 44 && control.scroll <= control.width + 1), 'Formatting controls must fit and have touch height');

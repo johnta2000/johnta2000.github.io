@@ -355,6 +355,7 @@
   },
   {
     "app": "standups",
+    "title": "Standup",
     "path": "/tools/standups/",
     "file": "tools/standups/index.html"
   },

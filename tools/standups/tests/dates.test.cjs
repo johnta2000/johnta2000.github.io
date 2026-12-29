@@ -29,7 +29,7 @@ test('day controls navigate from the selected date, cross month boundaries and p
   } finally { await browser.close(); }
 });
 
-test('date navigation stays in the header and the save status belongs to the document', async () => {
+test('date navigation and save status stay together in the heading', async () => {
   const browser = await browserType.launch();
   try {
     for (const width of [320, 390, 768, 1280, 1440]) {
@@ -38,13 +38,14 @@ test('date navigation stays in the header and the save status belongs to the doc
       const layout = await page.evaluate(() => {
         const footer = document.querySelector('.form-actions');
         const style = getComputedStyle(footer);
-        return { position: style.position, insideDocument: Boolean(footer.closest('.today-panel')), dateInsideHeader: Boolean(document.querySelector('.date-navigation').closest('#meetingControls')) };
+        return { position: style.position, besideTitle: Boolean(footer.closest('.entry-heading')), dateInsideHeader: Boolean(document.querySelector('.date-navigation').closest('#meetingControls')) };
       });
       assert.equal(layout.position, 'static');
-      assert.equal(layout.insideDocument, true);
+      assert.equal(layout.besideTitle, true);
       assert.equal(layout.dateInsideHeader, true);
       if (width <= 760) {
-        const actionTops = await page.locator('.meeting-actions button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+        const actionTops = await page.locator('.meeting-actions button:visible').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+        assert.equal(actionTops.length, 2);
         assert.ok(actionTops.every(top => Math.abs(top - actionTops[0]) < 1), `Call controls stay on one row at ${width}px`);
       }
       await assertNoOverflow(page);

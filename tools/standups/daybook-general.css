@@ -1,0 +1,416 @@
+/* General shares the same page edges and type as each presenter's spread. */
+#generalPanel {
+  container: brief / inline-size;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--db-ink);
+  font-family: var(--db-sans);
+}
+
+@media (min-width: 761px) {
+  #generalPanel > .panel-heading {
+    display: none;
+  }
+}
+
+#generalPanel #standupRevenue {
+  --rf-ink: var(--db-ink);
+  --rf-sub: var(--db-muted);
+  --rf-blue: var(--db-blue);
+  --rf-fill: var(--db-blue);
+  --rf-line: var(--db-rule);
+  --rf-paper: #fff;
+  --rf-onblue: #fff;
+  --rf-soft: #edf3ff;
+  --rf-track: #e6ecf4;
+  --rf-row-gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  margin-bottom: 22px;
+  font-family: var(--db-sans);
+  background: var(--rf-paper);
+  border: 1px solid var(--rf-line);
+  border-radius: 12px;
+  padding: clamp(14px, 2.6cqi, 24px);
+}
+
+#standupRevenue .rf-card {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+#standupRevenue .rf-heading-title,
+#standupRevenue .rf-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+#standupRevenue .rf-heading-actions {
+  gap: 8px;
+}
+
+#standupRevenue .rf-card:has(#rf-overview[hidden]) :is(#rf-slack, #rf-saved) {
+  display: none;
+}
+
+#standupRevenue #rf-title,
+#generalPanel #dailyNotesTitle,
+#generalPanel #generalUpdatesTitle {
+  margin: 0;
+  font: 600 22px/1.2 var(--db-serif);
+  letter-spacing: -.025em;
+  color: var(--db-ink);
+}
+
+#standupRevenue button {
+  font: 600 13px/1.3 var(--db-sans);
+  border-radius: 7px;
+}
+
+#standupRevenue button:enabled:hover {
+  border-color: var(--db-blue);
+}
+
+#standupRevenue .rf-goal {
+  margin: 16px 0 20px;
+}
+
+#standupRevenue .rf-total {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+}
+
+#standupRevenue .rf-charts {
+  display: grid;
+  gap: 14px;
+}
+
+#standupRevenue .rf-growth {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #f5f8fc;
+}
+
+#standupRevenue .rf-growth p {
+  margin-top: 3px;
+  color: var(--rf-sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#standupRevenue .revenue-chart {
+  margin: 6px 0 0;
+}
+
+#standupRevenue .rf-growth-plot {
+  margin-top: 12px;
+}
+
+#standupRevenue .rf-growth-bar[data-direction=up] {
+  background-color: var(--db-blue);
+}
+
+#standupRevenue .rf-ledger {
+  margin-top: 16px;
+}
+
+#standupRevenue .rf-partner {
+  padding-block: 3px;
+}
+
+#standupRevenue .rf-acquisitions {
+  padding-bottom: 0;
+}
+
+#standupRevenue .rf-acquisitions > summary {
+  color: var(--db-blue);
+  font: inherit;
+  gap: 8px;
+  align-items: center;
+}
+
+#standupRevenue .rf-acquisitions > summary .rf-number {
+  margin-left: auto;
+  color: var(--db-ink);
+}
+
+#standupRevenue .rf-acquisitions[open] {
+  padding-bottom: 10px;
+}
+
+#standupRevenue .rf-history {
+  min-width: 0;
+  margin-top: 0;
+}
+
+#standupRevenue .rf-history[open] {
+  flex-basis: 100%;
+}
+
+#standupRevenue .rf-history summary {
+  color: var(--db-blue);
+  font-weight: 600;
+}
+
+#standupRevenue summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+#standupRevenue details[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+#standupRevenue #rf-history-rows {
+  max-height: min(42vh, 360px);
+  overflow: auto;
+}
+
+#standupRevenue .rf-history-row {
+  padding-block: 0;
+  font-size: 13px;
+}
+
+#standupRevenue .rf-form input {
+  font-family: var(--db-sans);
+  border-radius: 7px;
+}
+
+#standupRevenue .rf-form-heading,
+#standupRevenue .rf-form-top {
+  margin-bottom: 14px;
+}
+
+#standupRevenue .rf-entry-group,
+#standupRevenue .rf-bofa-editor {
+  margin-top: 16px;
+  padding-top: 14px;
+}
+
+#standupRevenue .rf-entry-row {
+  margin-top: 12px;
+}
+
+#generalPanel .daily-notes-card {
+  min-width: 0;
+  margin-bottom: 22px;
+  border: 1px solid var(--db-rule);
+  border-radius: 12px;
+  padding: clamp(14px, 2.6cqi, 24px);
+  background: #fff;
+}
+
+#generalPanel .daily-notes-card .panel-heading {
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+#generalPanel .daily-notes-field > span {
+  display: none;
+}
+
+#generalPanel .daily-notes-editor {
+  font-family: var(--db-sans);
+  line-height: 1.55;
+}
+
+#generalPanel .editor-toolbar {
+  background: #f5f8fc;
+}
+
+#generalPanel #generalUpdatesTitle {
+  padding: 0;
+  border: 0;
+  margin-bottom: 14px;
+}
+
+#generalPanel .general-member-heading button,
+#generalPanel .general-member-update .rendered-rich-text {
+  font-family: var(--db-sans);
+}
+
+@container brief (min-width: 550px) {
+  #standupRevenue .rf-goal {
+    display: grid;
+    grid-template-columns: minmax(180px, 2fr) 3fr;
+    gap: 4px 22px;
+    align-items: end;
+  }
+
+  #standupRevenue .rf-progress {
+    grid-area: 1 / 2;
+    margin: 0 0 7px;
+  }
+
+  #standupRevenue .rf-ledger {
+    display: grid;
+    grid-template-columns: 1fr 1.65fr 1.15fr;
+    align-items: start;
+    padding-block: 12px;
+    border-block: 1px solid var(--rf-line);
+  }
+
+  #standupRevenue .rf-ledger .rf-line,
+  #standupRevenue .rf-acquisitions {
+    border: 0;
+    padding: 0;
+  }
+
+  #standupRevenue .rf-ledger .rf-line {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #standupRevenue .rf-acquisitions {
+    border-inline: 1px solid var(--rf-line);
+    margin-inline: clamp(10px, 2cqi, 20px);
+    padding-inline: clamp(10px, 2cqi, 20px);
+  }
+}
+
+@container brief (min-width: 660px) {
+  #standupRevenue .rf-charts,
+  #generalPanel #generalUpdatesList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 761px) {
+  #generalPanel .daily-notes-editor {
+    min-height: 90px;
+  }
+
+  #generalPanel .general-member-update {
+    background: #fff;
+    border-color: var(--db-rule);
+  }
+
+  #generalPanel .general-member-heading button {
+    border-color: var(--db-rule);
+    background: #fff;
+    color: var(--db-blue);
+  }
+
+  #generalPanel .general-member-heading button:hover {
+    border-color: var(--db-blue);
+  }
+
+  #generalPanel .general-member-update section h3 {
+    font-size: 13px;
+    color: var(--db-muted);
+  }
+}
+
+@media (min-width: 761px) and (pointer: fine) {
+  #standupRevenue button {
+    min-height: 36px;
+    padding: 7px 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Keep the brief and presenter links above the longer month detail. */
+  .mobile-discussions #generalPanel #standupRevenue {
+    display: none;
+  }
+
+  body:not(.mobile-discussions) #generalPanel:has(#rf-overview:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:not(.mobile-discussions) #generalPanel:has(#rf-overview:not([hidden])) :is(#standupRevenue, .rf-card, #rf-overview) {
+    display: contents;
+  }
+
+  #standupRevenue .rf-heading {
+    gap: 10px;
+  }
+
+  #standupRevenue :is(.rf-charts, .rf-ledger, .rf-history) {
+    order: 1;
+  }
+
+  #standupRevenue .rf-charts {
+    margin-top: 22px;
+  }
+
+  #standupRevenue .rf-growth {
+    background: #fff;
+  }
+
+  #standupRevenue #rf-status {
+    margin-bottom: 12px;
+  }
+
+  #generalPanel #generalTitle {
+    font: 600 27px/1.2 var(--db-serif);
+  }
+
+  #generalPanel .general-member-heading > button {
+    border-color: var(--db-rule);
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 76px;
+  }
+
+  #generalPanel .mobile-member-avatar {
+    background: #edf3ff;
+    color: var(--db-blue);
+    border-radius: 50%;
+  }
+
+  #generalPanel .daily-notes-card {
+    background: #f1f5fc;
+  }
+
+  #generalPanel .daily-notes-editor {
+    padding-right: 56px;
+  }
+}
+
+@container brief (max-width: 410px) {
+  #standupRevenue .rf-heading-actions {
+    width: 100%;
+  }
+
+  #standupRevenue .rf-heading-actions button {
+    flex: 1;
+    padding-inline: 5px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  #standupRevenue .rf-growth {
+    padding-inline: 9px;
+  }
+}
+
+@container brief (max-width: 326px) {
+  #standupRevenue .rf-heading-actions svg {
+    display: none;
+  }
+}

@@ -72,6 +72,7 @@ let entriesForDate = [];
 let activePrevious = null;
 let standupComments = [];
 let commentsForDate = [];
+const commentDraftsByDay = new Map();
 const openCommentThreads = new Map();
 let activeCommentKey = null;
 let commentLayoutFrame;
@@ -98,10 +99,27 @@ let pendingDailyNotesSave = Promise.resolve(true);
 let dateLoadVersion = 0;
 let activeViewContext = null;
 let revenueController;
-let revenueOwner = "";
+let viewerEmail = "";
 let navigationReady = false;
 let restoringNavigation = false;
+let pendingNavigations = 0;
+
+// Loading a date can select a person, dismiss a thread and change modes.
+// Commit one history entry once the save guard and all nested changes settle.
+async function navigateStandup(action) {
+  pendingNavigations++;
+  try {
+    return await action();
+  } finally {
+    pendingNavigations--;
+    syncStandupUrl();
+  }
+}
 const initialStandupRoute = readStandupRoute();
+let planVisibility = initialStandupRoute.plan;
+let comparisonDate = initialStandupRoute.compare;
+let comparisonVersion = 0;
+let pickerVersion = 0;
 let mobileTab = "general";
 let mobilePersonTab = "update";
 let mobileLastPerson = TEAM_MEMBERS.includes(localStorage.getItem(LOCAL_NAME_KEY)) ? localStorage.getItem(LOCAL_NAME_KEY) : TEAM_MEMBERS[0];
@@ -126,7 +144,7 @@ function initStandups() {
   if (initialStandupRoute.person) els.personName.value = initialStandupRoute.person;
   if (!els.personName.value) els.personName.value = GENERAL_VIEW;
   revenueController = window.StandupRevenue.create(document.querySelector('#standupRevenue'), {
-    owner: () => revenueOwner,
+    owner: () => viewerEmail,
     load: date => convexQuery('standupRevenue:load', {teamId:TEAM_ID,date}),
     saveDraft: args => convexMutation('standupRevenue:saveDraft', {teamId:TEAM_ID,...args}),
     publish: args => convexMutation('standupRevenue:publish', {teamId:TEAM_ID,...args}),
@@ -159,9 +177,8 @@ function initStandups() {
   window.visualViewport?.addEventListener("resize", scheduleCommentLayout);
   window.visualViewport?.addEventListener("scroll", scheduleCommentLayout);
   new ResizeObserver(scheduleCommentLayout).observe(els.form);
-  els.notetakerModal.addEventListener("click", (event) => {
-    if (event.target === els.notetakerModal) closeNotetakerModal();
-  });
+  document.querySelectorAll("dialog").forEach(dialog => dismissOnBackdrop(dialog));
+  dismissOnBackdrop(els.notetakerModal, closeNotetakerModal);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
     // Native dialogs and the searchable picker handle their own Escape first.
@@ -179,7 +196,10 @@ function initStandups() {
     }
     if (callShortcutContextBlocked(event) || !spotlightMode) return;
     event.preventDefault();
-    if (spotlightCommentsVisible) setSpotlightCommentsVisible(false);
+    if (spotlightCommentsVisible) {
+      setSpotlightCommentsVisible(false);
+      if (isMobileBrief()) { mobilePersonTab = "update"; updateMobileBrief(); }
+    }
     else if (!document.querySelector("#spotlightToggle").disabled) toggleSpotlight();
   });
   els.lockButton.addEventListener("click", signOut);
@@ -255,7 +275,33 @@ function configureMeetingControls() {
   new ResizeObserver(updateHeight).observe(controls);
   updateHeight();
   document.querySelector("#spotlightToggle").addEventListener("click", toggleSpotlight);
+  document.querySelector("#startStandup").addEventListener("click", () => navigateStandup(async () => {
+    const first = TEAM_MEMBERS[0];
+    await selectMeetingPerson(first);
+    if (personEditingAvailable && activeEntryContext?.personName === first && !spotlightMode) {
+      await toggleSpotlight();
+    }
+  }));
+  new MutationObserver(() => {
+    els.saveStatus.toggleAttribute("data-saved", els.saveStatus.textContent.startsWith("Last saved"));
+  }).observe(els.saveStatus, { childList: true });
+  configureDaybookPanels();
+  document.querySelector("#copyPlan").addEventListener("click", (event) => {
+    if (!activePrevious?.today || !personEditingAvailable) return;
+    const plan = document.createElement("div");
+    plan.innerHTML = sanitizeRichText(activePrevious.today);
+    plan.style.cssText = "position:fixed;left:-10000px;top:0";
+    document.body.append(plan);
+    copyRichText(event.currentTarget, plan.innerHTML, getEditorText(plan));
+    plan.remove();
+  });
   document.querySelector("#spotlightCommentsToggle").addEventListener("click", () => {
+    if (detailsHidden()) {
+      setSidebar("details", false);
+      editingCommentsVisible = true;
+      setSpotlightCommentsVisible(false);
+      return;
+    }
     if (spotlightMode) setSpotlightCommentsVisible(!spotlightCommentsVisible);
     else {
       editingCommentsVisible = !editingCommentsVisible;
@@ -272,6 +318,7 @@ function configureMeetingControls() {
   document.querySelectorAll("[data-section-jump]").forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
+      if (location.hash !== link.hash) history.pushState({}, "", link.hash);
       scrollToSubmission(els[link.dataset.sectionJump]);
     });
   });
@@ -336,7 +383,10 @@ function updateCallShortcutHints() {
       ? `${memberModifiers.label} + 0`
       : `${modifiers.hint}${callShortcuts.letters[action]}`;
     const hint = button.querySelector("[data-shortcut-hint]");
-    if (hint) { hint.textContent = shortcut; hint.hidden = !enabled; }
+    if (hint) {
+      hint.textContent = action === "spotlight" ? memberModifiers.hint + "0" : shortcut;
+      hint.hidden = !enabled;
+    }
     let description = button.getAttribute("aria-label");
     if (action === "spotlight") {
       description = spotlightMode ? "Return to editing" : "Present the selected teammate’s update";
@@ -362,6 +412,23 @@ function updateMemberShortcutHints() {
   });
 }
 
+function dismissOnBackdrop(dialog, close = () => dialog.close()) {
+  const onBackdrop = event => {
+    if (event.target !== dialog) return false;
+    if (dialog.tagName !== "DIALOG") return true;
+    // Native dialogs report both padding and backdrop clicks on the dialog itself.
+    const bounds = dialog.getBoundingClientRect();
+    return event.clientX < bounds.left || event.clientX > bounds.right
+      || event.clientY < bounds.top || event.clientY > bounds.bottom;
+  };
+  let beganOnBackdrop = false;
+  dialog.addEventListener("pointerdown", event => { beganOnBackdrop = onBackdrop(event); });
+  dialog.addEventListener("click", event => {
+    if (beganOnBackdrop && onBackdrop(event)) close();
+    beganOnBackdrop = false;
+  });
+}
+
 function configureCallShortcuts() {
   const dialog = document.querySelector("#shortcutDialog");
   const fields = [...dialog.querySelectorAll("[data-shortcut-letter]")];
@@ -378,17 +445,6 @@ function configureCallShortcuts() {
   document.querySelector("#memberShortcutModifiers").textContent = isMacKeyboard ? "Command + Option" : "Control + Alt";
   populate(callShortcuts);
   document.querySelector("#shortcutSettingsButton").addEventListener("click", () => dialog.showModal());
-  const outsideDialog = event => {
-    const bounds = dialog.getBoundingClientRect();
-    return event.clientX < bounds.left || event.clientX > bounds.right
-      || event.clientY < bounds.top || event.clientY > bounds.bottom;
-  };
-  let beganOnBackdrop = false;
-  dialog.addEventListener("pointerdown", event => { beganOnBackdrop = event.target === dialog && outsideDialog(event); });
-  dialog.addEventListener("click", event => {
-    if (beganOnBackdrop && event.target === dialog && outsideDialog(event)) dialog.close();
-    beganOnBackdrop = false;
-  });
   document.querySelector("#shortcutClose").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => document.querySelector("#shortcutSettingsButton").focus({ preventScroll: true }));
   document.querySelector("#shortcutReset").addEventListener("click", () => populate({ enabled: true, letters: DEFAULT_CALL_LETTERS, members: DEFAULT_MEMBER_KEYS }));
@@ -437,7 +493,11 @@ function configureCallShortcuts() {
   updateCallShortcutHints();
 }
 
-async function toggleSpotlight() {
+function toggleSpotlight() {
+  return navigateStandup(changePresentation);
+}
+
+async function changePresentation() {
   if (isGeneralView() && !spotlightMode) return;
   const button = document.querySelector("#spotlightToggle");
   button.disabled = true;
@@ -455,13 +515,17 @@ async function toggleSpotlight() {
     spotlightMode = !spotlightMode;
     document.body.classList.toggle("is-spotlight", spotlightMode);
     const label = spotlightMode ? "Exit spotlight" : "Spotlight";
-    button.querySelector(".meeting-button-label").textContent = label;
+    button.querySelector(".meeting-button-label").textContent = spotlightMode ? "Exit" : "Present";
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(spotlightMode));
     setPersonEditingEnabled(personEditingAvailable);
+    if (isMobileBrief()) {
+      mobilePersonTab = "update";
+      updateMobileBrief();
+    }
     setSpotlightCommentsVisible(false);
     updateSpotlightSections();
-    document.querySelectorAll(".topbar, .previous-panel, #documentToolbar, #editorContext, .form-actions, .daily-list > :not(.comments-card)").forEach((element) => {
+    document.querySelectorAll("#previousContent, #documentToolbar, #editorContext, .form-actions, .daily-notes-card, .roster-card").forEach((element) => {
       element.inert = spotlightMode;
     });
     if (!spotlightMode) {
@@ -485,21 +549,25 @@ async function toggleSpotlight() {
 function setSpotlightCommentsVisible(visible) {
   spotlightCommentsVisible = spotlightMode && visible;
   document.body.classList.toggle("spotlight-comments-visible", spotlightCommentsVisible);
-  const button = document.querySelector("#spotlightCommentsToggle");
   const commentsVisible = spotlightMode ? spotlightCommentsVisible : editingCommentsVisible;
   document.body.classList.toggle("editing-comments-hidden", !spotlightMode && !editingCommentsVisible);
   document.querySelector(".comments-card").inert = !commentsVisible;
   document.querySelector(".daily-list").inert = spotlightMode && !spotlightCommentsVisible;
-  const label = commentsVisible ? "Hide comments" : "Show comments";
-  button.querySelector(".meeting-button-label").textContent = label;
-  button.setAttribute("aria-label", label);
-  button.setAttribute("aria-pressed", String(commentsVisible));
-  updateCallShortcutHints();
+  updateCommentToggle();
   // Hide open panels without destroying comment drafts when toggling views.
-  if (!commentsVisible) activateCommentThread(null);
+  if (!commentsVisible || detailsHidden()) activateCommentThread(null);
   renderItemComments();
   renderGlobalComments();
   scheduleCommentLayout();
+  syncStandupUrl();
+}
+
+function updateCommentToggle() {
+  const button = document.querySelector("#spotlightCommentsToggle");
+  const visible = spotlightMode ? spotlightCommentsVisible : editingCommentsVisible && !detailsHidden();
+  button.setAttribute("aria-label", visible ? "Hide comments" : "Show comments");
+  button.setAttribute("aria-pressed", String(visible));
+  updateCallShortcutHints();
 }
 
 function updateSpotlightSections() {
@@ -549,6 +617,10 @@ function scrollToSubmission(target = document.querySelector(isGeneralView() ? "#
   const bar = document.querySelector("#meetingControls");
   const height = bar.getBoundingClientRect().height;
   document.documentElement.style.setProperty("--meeting-controls-height", `${Math.ceil(height)}px`);
+  if (isMobileBrief() && !target.classList.contains("rich-editor")) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return;
+  }
   const isSection = target.classList.contains("rich-editor");
   const scrollTarget = isSection ? target.closest(".rich-field") : target;
   const toolbarOffset = isSection && !spotlightMode ? document.querySelector("#documentToolbar").getBoundingClientRect().height + 28 : 16;
@@ -573,7 +645,7 @@ function configureMobileBrief() {
     if (!await flushAutosave()) return;
     mobilePersonTab = button.dataset.mobilePersonTab;
     editingCommentsVisible = true;
-    setSpotlightCommentsVisible(false);
+    setSpotlightCommentsVisible(spotlightMode && mobilePersonTab === "comments");
     activateCommentThread(null);
     updateMobileBrief();
   }));
@@ -629,6 +701,15 @@ function updateGeneralView() {
   document.querySelector("#addGeneralComment").hidden = !general;
   document.querySelector("#commentsTitle").textContent = general ? "All comments" : "Comments";
   document.querySelector("#generalDate").textContent = formatDate(els.date.value);
+  const sidebar = document.querySelector(".daily-list");
+  const rail = document.querySelector(".topbar");
+  const railHome = document.querySelector(!isMobileBrief() && window.innerWidth <= 1160 ? "#meetingControls" : "#standupsApp");
+  if (rail.parentElement !== railHome) railHome.prepend(rail);
+  const start = document.querySelector("#startStandup");
+  const startHome = isMobileBrief() ? rail : document.querySelector(".meeting-actions");
+  if (start.parentElement !== startHome) startHome.insertBefore(start, isMobileBrief() ? els.lockButton : null);
+  const home = document.querySelector(general || isMobileBrief() ? ".workspace" : ".plan-leaf");
+  if (sidebar.parentElement !== home) home.append(sidebar);
   const comments = document.querySelector(".comments-card");
   const compactComments = general && window.innerWidth <= 1100;
   const commentsHome = isMobileBrief() && !general ? document.querySelector("#mobilePersonComments") : compactComments ? document.querySelector("#generalDiscussionSlot") : document.querySelector(".daily-list");
@@ -643,9 +724,11 @@ function updateGeneralView() {
     else destination.insertBefore(notes, document.querySelector(".roster-card"));
   }
   const meeting = document.querySelector(".notetaker-card");
-  const meetingHome = isMobileBrief() ? document.querySelector("#generalMeetingSlot") : document.querySelector(".daily-list");
+  const meetingHome = isMobileBrief() ? document.querySelector("#generalMeetingSlot")
+    : !general && window.innerWidth > 1160 && !els.app.classList.contains("team-closed") ? document.querySelector(".rail-tools") : sidebar;
   if (meeting.parentElement !== meetingHome) meetingHome.prepend(meeting);
   updateMobileBrief();
+  updateCommentToggle();
 }
 
 function addGeneralComment() {
@@ -716,9 +799,14 @@ function setPersonEditingEnabled(enabled) {
   });
   document.querySelectorAll("#documentToolbar button, .today-panel [data-copy-editor]").forEach((button) => { button.disabled = !enabled || isGeneralView(); });
   document.querySelector("#spotlightToggle").disabled = !enabled || isGeneralView();
+  document.querySelector("#startStandup").disabled = !enabled || !isGeneralView();
+  document.querySelector("#copyPlan").disabled = !enabled || !activePrevious?.today || spotlightMode;
+  document.querySelector("#chooseComparison").disabled = !enabled || isGeneralView();
+  document.querySelector("#resetComparison").disabled = !enabled || isGeneralView();
   document.querySelector("#editorContext").textContent = enabled
     ? `Editing ${COMMENT_FIELD_LABELS[activePersonEditor.id].split(" /")[0]} · select text to format or comment`
     : els.personName.value ? "Loading update…" : "Choose a team member to start writing";
+  DaybookPlan.refresh();
 }
 
 function updateToolbarState() {
@@ -892,7 +980,9 @@ async function unlockApp() {
       location.reload();
       return;
     }
-    revenueOwner = viewer.email || "";
+    DaybookRecovery.start(viewer.email, TEAM_ID);
+    TeamNotesRecovery.start(viewer.email, TEAM_ID);
+    viewerEmail = viewer.email || "";
     els.accessGate.setAttribute("hidden", "");
     els.app.removeAttribute("hidden");
     els.lockButton.textContent = "Sign out";
@@ -923,7 +1013,11 @@ function showAuthError(error) {
   els.authSignOut.hidden = !window.Clerk?.isSignedIn;
 }
 
-async function handleDateChange() {
+function handleDateChange() {
+  return navigateStandup(loadSelectedDate);
+}
+
+async function loadSelectedDate() {
   const version = ++dateLoadVersion;
   ++personLoadVersion;
   setPersonEditingEnabled(false);
@@ -965,7 +1059,11 @@ async function refreshDailyList() {
   }
 }
 
-async function loadPersonContext({ scrollToUpdate = false } = {}) {
+function loadPersonContext(options) {
+  return navigateStandup(() => loadSelectedPerson(options));
+}
+
+async function loadSelectedPerson({ scrollToUpdate = false } = {}) {
   if (spotlightMode) setSpotlightCommentsVisible(false);
   const version = ++personLoadVersion;
   const personName = els.personName.value.trim();
@@ -983,6 +1081,10 @@ async function loadPersonContext({ scrollToUpdate = false } = {}) {
   if (personName !== GENERAL_VIEW) { mobileLastPerson = personName; mobileTab = "updates"; revenueController.setMode("summary",{route:false}); }
   else if (mobileTab !== "discussions") mobileTab = "general";
   mobilePersonTab = "update";
+  if (planVisibility === "open") planVisibility = null;
+  updatePlanDisclosure();
+  document.querySelector("#comparisonDialog").close();
+  if (comparisonDate && comparisonDate >= standupDate) comparisonDate = null;
   updateTodayHeading();
   if (personName === GENERAL_VIEW) {
     clearForm();
@@ -1009,34 +1111,32 @@ async function loadPersonContext({ scrollToUpdate = false } = {}) {
 
   clearTimeout(autosaveTimer);
   localStorage.setItem(LOCAL_NAME_KEY, personName);
+  // The prior context has been saved. Never show one person's draft under another name.
+  activePrevious = null;
+  clearForm();
   els.previousTitle.textContent = "Loading previous update";
   els.previousContent.className = "previous-content empty-state";
   els.previousContent.textContent = "Looking for the most recent prior submission...";
-  els.saveStatus.textContent = "";
-  clearItemComments();
+  els.saveStatus.textContent = "Loading update…";
 
   try {
-    const [current, previous] = await Promise.all([
+    const [current, comparison] = await Promise.all([
       convexQuery("standups:getForPersonAndDate", {
         teamId: TEAM_ID,
         standupDate: els.date.value,
         personName,
       }),
-      convexQuery("standups:getPreviousForPerson", {
-        teamId: TEAM_ID,
-        beforeDate: els.date.value,
-        personName,
-      }),
+      readComparison(personName, standupDate, comparisonDate),
     ]);
 
     if (version !== personLoadVersion || personName !== els.personName.value || standupDate !== els.date.value) return;
     activeEntryContext = { personName, standupDate };
     activeViewContext = { personName, standupDate };
-    activePrevious = previous;
     setPersonEditingEnabled(true);
     standupComments = commentsForDate.filter((comment) => comment.personName === personName);
     fillCurrent(current);
-    renderPrevious(previous, personName);
+    DaybookRecovery.load(activeEntryContext);
+    renderPrevious(comparison.entry, personName, comparison.error);
     renderItemComments();
     renderGlobalComments();
     updateMeetingNavigation();
@@ -1045,6 +1145,7 @@ async function loadPersonContext({ scrollToUpdate = false } = {}) {
     if (version !== personLoadVersion || personName !== els.personName.value || standupDate !== els.date.value) return;
     console.error(error);
     els.previousTitle.textContent = "Convex unavailable";
+    els.saveStatus.textContent = "Update unavailable. Refresh to try again.";
     els.previousContent.className = "previous-content empty-state";
     els.previousContent.textContent = "I could not load the comparison yet.";
     clearItemComments();
@@ -1064,15 +1165,14 @@ async function saveStandup({ silent = false } = {}) {
   pendingStandupSave = pendingStandupSave.then(async () => {
     try {
       await convexMutation("standups:save", payload);
+      DaybookRecovery.saved(context, payload);
       if (revision === standupRevision) {
         standupDirty = false;
         els.saveStatus.textContent = `Last saved ${formatTime(Date.now())}`;
         document.querySelector("#saveRetry").hidden = true;
       }
       await refreshDailyList();
-      if (activeEntryContext?.personName === context.personName && activeEntryContext?.standupDate === context.standupDate) {
-        renderPrevious(activePrevious, context.personName);
-      }
+      DaybookPlan.refresh();
       return true;
     } catch (error) {
       console.error(error);
@@ -1087,7 +1187,9 @@ async function saveStandup({ silent = false } = {}) {
 async function loadDailyNotes() {
   const standupDate = els.date.value;
   activeDailyNotesDate = standupDate;
+  TeamNotesRecovery.clearView();
   els.dailyNotes.contentEditable = "false";
+  els.dailyNotes.replaceChildren();
   document.querySelector('[data-copy-editor][aria-controls="dailyNotes"]').disabled = true;
   els.dailyNotesDate.textContent = formatDate(els.date.value);
   els.dailyNotesStatus.textContent = "Loading daily notes...";
@@ -1104,6 +1206,7 @@ async function loadDailyNotes() {
     els.dailyNotes.contentEditable = "true";
     isHydrating = true;
     setEditorHtml(els.dailyNotes, entry?.notes || "");
+    TeamNotesRecovery.load({ personName: GENERAL_VIEW, standupDate });
     document.querySelector('[data-copy-editor][aria-controls="dailyNotes"]').disabled = false;
     isHydrating = false;
     els.dailyNotesStatus.textContent = entry ? `Last saved ${formatTime(entry.updatedAt)}` : "Daily notes ready";
@@ -1144,6 +1247,7 @@ async function loadFathomNotes() {
     els.notetakerStatus.textContent = getConvexMissingFunctionMessage(error) || "Notetaker notes unavailable.";
   } finally {
     if (version === fathomNotesLoadVersion) {
+      if (!els.notetakerModal.hidden) renderFathomNotesModal();
       els.notetakerViewButton.disabled = false;
       els.notetakerViewButton.setAttribute("aria-busy", "false");
     }
@@ -1155,7 +1259,7 @@ function renderFathomNotesSummary() {
   els.notetakerSummary.textContent = count
     ? `${count} Affilignment meeting${count === 1 ? "" : "s"} imported for this date.`
     : "No Affilignment meeting notes imported for this date.";
-  els.notetakerStatus.textContent = count ? "Notetaker notes ready" : "";
+  els.notetakerStatus.textContent = "";
 }
 
 async function saveDailyNotes({ silent = false } = {}) {
@@ -1167,6 +1271,7 @@ async function saveDailyNotes({ silent = false } = {}) {
   pendingDailyNotesSave = pendingDailyNotesSave.then(async () => {
     try {
       await convexMutation("standups:saveDayNotes", payload);
+      TeamNotesRecovery.saved({ personName: GENERAL_VIEW, standupDate }, { dailyNotes: payload.notes });
       if (revision === dailyNotesRevision) {
         dailyNotesDirty = false;
         els.dailyNotesStatus.textContent = `Last saved ${formatTime(Date.now())}`;
@@ -1611,10 +1716,13 @@ async function loadCommentsForDate() {
 function renderGlobalComments() {
   const visibleComments = isGeneralView() ? commentsForDate : commentsForDate.filter((comment) => comment.personName === els.personName.value);
   const groups = groupComments(visibleComments);
-  const drafts = [...openCommentThreads.values()]
-    .filter((thread) => isGeneralView() || thread.target.personName === els.personName.value)
-    .filter((thread) => !groups.some((group) => group.key === thread.target.key))
-    .map((thread) => thread.target);
+  const pending = new Map(commentDrafts(els.date.value));
+  for (const thread of openCommentThreads.values()) {
+    if (thread.date === els.date.value) pending.set(thread.target.key, thread);
+  }
+  for (const group of groups) pending.delete(group.key);
+  const drafts = [...pending.values()].map(draft => draft.target)
+    .filter(target => isGeneralView() || target.personName === els.personName.value);
   els.commentsCount.textContent = String(groups.length);
   els.commentsCount.setAttribute("aria-label", `${groups.length} comment thread${groups.length === 1 ? "" : "s"}`);
   els.commentsSummary.textContent = !isGeneralView()
@@ -1622,6 +1730,7 @@ function renderGlobalComments() {
     : groups.length ? `${groups.length} comment thread${groups.length === 1 ? "" : "s"} across today’s discussions and updates.` : "No comments for this date yet.";
   els.commentsOverview.replaceChildren(...[...drafts, ...groups].map(renderGlobalCommentButton));
   document.querySelector("#mobileCommentCount").textContent = String(groups.length);
+  document.querySelector("#headerCommentCount").textContent = String(groups.length);
 }
 
 function renderGlobalCommentButton(group) {
@@ -1639,7 +1748,8 @@ function renderGlobalCommentButton(group) {
   meta.className = "comment-overview-meta";
   meta.textContent = group.personName === GENERAL_VIEW ? "General discussion" : `${group.personName} · ${COMMENT_FIELD_LABELS[group.fieldName] || group.fieldName}`;
   excerpt.className = "comment-overview-excerpt";
-  excerpt.textContent = group.comments[0]?.comment || "New comment";
+  const hasDraft = commentDrafts(els.date.value).has(group.key);
+  excerpt.textContent = (hasDraft ? "Draft · " : "") + (group.comments[0]?.comment || "New comment");
   copy.append(meta, excerpt);
   button.append(marker, copy);
   if (activeCommentKey === group.key) {
@@ -1871,6 +1981,40 @@ async function deleteItemComment(commentId) {
   }
 }
 
+// Unsent text is private to this signed-in tab. Never put it into a shared
+// thread or a copied link until the author submits it.
+function commentDraftKey(date) {
+  return "standups:replies:v1:" + JSON.stringify([viewerEmail, TEAM_ID, date]);
+}
+
+function commentDrafts(date) {
+  if (!commentDraftsByDay.has(date)) {
+    const drafts = new Map();
+    try {
+      const stored = viewerEmail && sessionStorage.getItem(commentDraftKey(date));
+      for (const draft of JSON.parse(stored || "[]")) {
+        if (draft?.target?.key && typeof draft.text === "string") drafts.set(draft.target.key, draft);
+      }
+    } catch { /* The in-memory copy still works if storage is blocked. */ }
+    commentDraftsByDay.set(date, drafts);
+  }
+  return commentDraftsByDay.get(date);
+}
+
+function rememberCommentDraft({ date, target, refs }) {
+  const drafts = commentDrafts(date);
+  const text = refs.commentReply.value;
+  if (text.trim()) drafts.set(target.key, { target: { ...target, comments: [] }, text });
+  else drafts.delete(target.key);
+  if (!viewerEmail) return;
+  try {
+    if (drafts.size) sessionStorage.setItem(commentDraftKey(date), JSON.stringify([...drafts.values()]));
+    else sessionStorage.removeItem(commentDraftKey(date));
+  } catch {
+    refs.commentReplyStatus.textContent = "Draft backup unavailable. Keep this tab open until you post.";
+  }
+}
+
 function openCommentThread(target, { opener, focusReply = false, anchor } = {}) {
   if (!isGeneralView() && target.personName !== els.personName.value) return;
   if (spotlightMode && !spotlightCommentsVisible) return;
@@ -1892,11 +2036,13 @@ function openCommentThread(target, { opener, focusReply = false, anchor } = {}) 
     thread = { target: { ...target }, panel, refs, opener, anchor,
       date: els.date.value, saving: false };
     openCommentThreads.set(target.key, thread);
+    refs.commentReply.value = commentDrafts(thread.date).get(target.key)?.text || "";
     refs.commentPanelContext.textContent = `${target.personName} · ${COMMENT_FIELD_LABELS[target.fieldName] || target.fieldName}`;
     refs.commentHighlight.textContent = target.itemText;
     refs.commentCloseButton.addEventListener("click", () => closeCommentThread(target.key));
     refs.commentReplyForm.addEventListener("submit", (event) => saveCommentReply(event, thread));
     refs.commentReply.addEventListener("input", () => {
+      rememberCommentDraft(thread);
       refs.commentReplyButton.disabled = thread.saving || !refs.commentReply.value.trim();
     });
     refs.commentReply.addEventListener("keydown", (event) => {
@@ -2009,9 +2155,20 @@ function positionCommentThreads() {
     }
     left = Math.max(16, Math.min(left, window.innerWidth - width - 16));
     const controlsBottom = document.querySelector("#meetingControls").getBoundingClientRect().bottom;
-    const top = Math.max(window.scrollY + controlsBottom + 12, window.scrollY + rect.top - 12);
+    const inset = controlsBottom + 12;
+    const height = thread.panel.offsetHeight;
+    let y = Math.max(inset, Math.min(window.innerHeight - height - 12, rect.top - 12));
+    // Keep the other threads clickable when the popup shares the left page.
+    if (editor && sidebar.left < edge.left) {
+      const list = els.commentsOverview.getBoundingClientRect();
+      if (y + height > list.top && y < list.bottom) {
+        if (list.top - height - 12 >= inset) y = list.top - height - 12;
+        else if (list.bottom + height + 12 < window.innerHeight) y = list.bottom + 12;
+        else left = Math.min(window.innerWidth - width - 16, list.right + 12);
+      }
+    }
     thread.panel.style.left = `${left + window.scrollX}px`;
-    thread.panel.style.top = `${top}px`;
+    thread.panel.style.top = `${window.scrollY + y}px`;
   });
 }
 
@@ -2060,7 +2217,7 @@ async function saveCommentReply(event, thread) {
   refs.commentReplyStatus.textContent = "Saving comment…";
   renderCommentThread(thread);
   try {
-    await flushAutosave();
+    if (!await flushAutosave()) throw new Error("Save the update before posting a comment.");
     await convexMutation("standups:saveItemComment", {
       teamId: TEAM_ID,
       standupDate: date,
@@ -2071,6 +2228,7 @@ async function saveCommentReply(event, thread) {
       comment,
     });
     refs.commentReply.value = "";
+    rememberCommentDraft(thread);
     if (els.date.value === date) {
       els.saveStatus.textContent = `Comment saved ${formatTime(Date.now())}`;
       await reloadItemComments();
@@ -2097,25 +2255,168 @@ function refreshOpenCommentThreads() {
   renderGlobalComments();
 }
 
-function renderPrevious(entry, personName) {
+function detailsHidden() {
+  return isGeneralView() && window.innerWidth > 1100 && els.app.classList.contains("details-closed");
+}
+
+function setSidebar(name, closed) {
+  els.app.classList.toggle(name + "-closed", closed);
+  const button = document.getElementById(name + "Toggle");
+  button.setAttribute("aria-expanded", String(!closed));
+  button.title = (closed ? "Expand " : "Collapse ") + name + " sidebar";
+  button.setAttribute("aria-label", button.title);
+}
+
+function updatePlanDisclosure() {
+  const expanded = planVisibility ? planVisibility === "open" : !isMobileBrief();
+  els.app.classList.toggle("plan-collapsed", !expanded);
+  const toggle = document.querySelector("#previousToggle");
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.title = expanded ? "Collapse previous plan" : "Expand previous plan";
+  document.querySelector("#previousPanel").hidden = !expanded;
+  scheduleCommentLayout();
+}
+
+function configureDaybookPanels() {
+  setSidebar("team", initialStandupRoute.teamClosed);
+  setSidebar("details", initialStandupRoute.detailsClosed);
+  updatePlanDisclosure();
+  window.matchMedia("(max-width: 760px)").addEventListener("change", updatePlanDisclosure);
+  for (const name of ["team", "details"]) {
+    const button = document.getElementById(name + "Toggle");
+    button.addEventListener("click", () => {
+      setSidebar(name, button.getAttribute("aria-expanded") === "true");
+      if (name === "team") updateGeneralView();
+      else setSpotlightCommentsVisible(false);
+      scheduleCommentLayout();
+    });
+  }
+  const toggle = document.querySelector("#previousToggle");
+  toggle.addEventListener("click", () => {
+    const collapse = toggle.getAttribute("aria-expanded") === "true";
+    planVisibility = collapse ? "closed" : "open";
+    if (collapse) els.previousContent.querySelector("details")?.removeAttribute("open");
+    updatePlanDisclosure();
+    syncStandupUrl();
+  });
+
+  const dialog = document.querySelector("#comparisonDialog");
+  document.querySelector("#chooseComparison").addEventListener("click", openComparisonPicker);
+  document.querySelector("#resetComparison").addEventListener("click", () => selectComparison(null));
+  document.querySelector("#closePicker").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    if (!document.querySelector("dialog[open]")) document.querySelector("#chooseComparison").focus({ preventScroll: true });
+  });
+  document.querySelector("#comparisonDate").addEventListener("click", openDatePicker);
+  document.querySelector("#comparisonForm").addEventListener("submit", event => {
+    event.preventDefault();
+    selectComparison(document.querySelector("#comparisonDate").value);
+  });
+}
+
+// Only request recent submission dates when the picker is opened. The indexed
+// prior-entry query skips weekends and other gaps without guessing work days.
+async function openComparisonPicker() {
+  const context = activeEntryContext;
+  if (!context || !personEditingAvailable) return;
+  const version = ++pickerVersion;
+  const dialog = document.querySelector("#comparisonDialog");
+  const field = document.querySelector("#comparisonDate");
+  const list = document.querySelector("#recentPlans");
+  const { personName, standupDate } = context;
+  document.querySelector("#comparisonContext").textContent = `${personName}’s update for ${formatDate(standupDate)} stays open.`;
+  field.max = toDateInputValue(addDays(new Date(standupDate + "T12:00:00"), -1));
+  field.value = comparisonDate || activePrevious?.standupDate || field.max;
+  list.replaceChildren();
+  const option = (date, label, note) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(date === comparisonDate));
+    const detail = document.createElement("span");
+    detail.textContent = note;
+    button.append(detail);
+    button.addEventListener("click", () => selectComparison(date));
+    list.append(button);
+    return detail;
+  };
+  const latest = option(null, "Latest plan", "Automatic");
+  dialog.showModal();
+  let beforeDate = standupDate;
+  try {
+    for (let i = 0; i < 4; i++) {
+      const entry = i === 0 && !comparisonDate && activePrevious ? activePrevious
+        : await convexQuery("standups:getPreviousForPerson", { teamId: TEAM_ID, personName, beforeDate });
+      if (!dialog.open || version !== pickerVersion || context !== activeEntryContext) return;
+      if (!entry || !entry.standupDate || entry.standupDate >= beforeDate) break;
+      beforeDate = entry.standupDate;
+      if (!i) latest.textContent = formatShortDate(beforeDate);
+      else option(beforeDate, pageDate(beforeDate), beforeDate === comparisonDate ? "Selected" : "");
+    }
+  } catch {
+    if (dialog.open && version === pickerVersion) list.append("Recent plans unavailable. Choose a date below.");
+  }
+}
+
+async function readComparison(personName, standupDate, date) {
+  try {
+    const entry = date
+      ? await convexQuery("standups:getForPersonAndDate", { teamId: TEAM_ID, personName, standupDate: date })
+      : await convexQuery("standups:getPreviousForPerson", { teamId: TEAM_ID, personName, beforeDate: standupDate });
+    return { entry };
+  } catch (error) {
+    // A historical read must never make today's document unavailable.
+    return { entry: null, error };
+  }
+}
+
+async function selectComparison(date) {
+  const context = activeEntryContext;
+  if (!context || !personEditingAvailable || (date && date >= context.standupDate)) return;
+  document.querySelector("#comparisonDialog").close();
+  const version = ++comparisonVersion;
+  const { personName, standupDate } = context;
+  comparisonDate = date;
+  activePrevious = null;
+  document.querySelector("#copyPlan").disabled = true;
+  document.querySelector("#resetComparison").hidden = !date;
+  els.previousContent.textContent = "Loading plan…";
+  els.previousTitle.textContent = date ? pageDate(date) : "Latest plan";
+  syncStandupUrl();
+  const comparison = await readComparison(personName, standupDate, date);
+  if (version !== comparisonVersion || context !== activeEntryContext) return;
+  renderPrevious(comparison.entry, personName, comparison.error);
+  scheduleCommentLayout();
+}
+
+function renderPrevious(entry, personName, error) {
+  activePrevious = entry;
+  document.querySelector("#resetComparison").hidden = !comparisonDate;
+  document.querySelector("#copyPlan").disabled = spotlightMode || !entry?.today;
+  const date = entry?.standupDate || comparisonDate;
+  document.querySelector("#previousDate").textContent = date ? formatShortDate(date) : "";
+  els.previousTitle.textContent = date ? pageDate(date) : "Choose a date";
+  document.querySelector("#chooseComparison").setAttribute("aria-label",
+    date ? `Change comparison date, ${formatDate(date)}` : "Choose comparison date");
   if (!entry) {
-    els.previousTitle.textContent = `${personName}'s prior standup`;
     els.previousContent.className = "previous-content empty-state";
-    els.previousContent.textContent = "No earlier submission found yet.";
+    els.previousContent.textContent = error ? "Couldn’t load this plan. Choose the date again to retry."
+      : date ? `No standup for ${personName} on ${formatDate(date)}.` : "No earlier submission found yet.";
     return;
   }
 
-  els.previousTitle.textContent = `${entry.personName} on ${formatDate(entry.standupDate)}`;
   els.previousContent.className = "previous-content";
-  els.previousContent.innerHTML = "";
-  els.previousContent.append(
-    renderSection(`Planned on ${formatDate(entry.standupDate)}`, entry.today, {
-      className: "progression-card",
-      note: "Compare this against today's Things I did",
-    }),
-    renderProgressionBridge(),
-    renderPreviousDetails(entry),
-  );
+  const tasks = document.createElement("div");
+  tasks.id = "daybookTasks";
+  els.previousContent.replaceChildren(tasks, renderPreviousDetails(entry));
+  DaybookPlan.render(entry);
+}
+
+function pageDate(date) {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long", month: "short", day: "numeric",
+    year: date.slice(0, 4) !== String(new Date().getFullYear()) ? "numeric" : undefined,
+  }).format(new Date(`${date}T12:00:00`));
 }
 
 function renderSection(title, value, options = {}) {
@@ -2137,18 +2438,12 @@ function renderSection(title, value, options = {}) {
   return section;
 }
 
-function renderProgressionBridge() {
-  const bridge = document.createElement("div");
-  bridge.className = "progression-bridge";
-  bridge.innerHTML = "<span></span><strong>Becomes today's completed work</strong>";
-  return bridge;
-}
-
 function renderPreviousDetails(entry) {
   const details = document.createElement("details");
   details.className = "previous-details";
+  details.addEventListener("toggle", () => { if (details.isConnected) syncStandupUrl(); });
   const summary = document.createElement("summary");
-  summary.textContent = "View previous completion, blockers, and notes";
+  summary.textContent = "Earlier work, blockers and notes";
   details.append(
     summary,
     renderSection(`Previous day completion`, entry.yesterday, {
@@ -2212,6 +2507,7 @@ function setEntriesState(message) {
 }
 
 function clearForm() {
+  DaybookRecovery.clearView();
   personEditors.forEach((editor) => setEditorHtml(editor, ""));
   els.saveStatus.textContent = "";
   clearItemComments();
@@ -2228,6 +2524,7 @@ function queueEditorAutosave(editor) {
 
 function queueAutosave() {
   if (isHydrating) return;
+  DaybookPlan.refresh();
   clearTimeout(autosaveTimer);
   const personName = activeEntryContext?.personName;
   if (!personName) {
@@ -2236,6 +2533,7 @@ function queueAutosave() {
   }
   standupDirty = true;
   standupRevision++;
+  DaybookRecovery.update(activeEntryContext);
   document.querySelector("#saveRetry").hidden = true;
   els.saveStatus.textContent = "Saving soon...";
   autosaveTimer = window.setTimeout(() => {
@@ -2254,6 +2552,7 @@ async function flushAutosave() {
 
 function queueDailyNotesAutosave() {
   if (isHydrating) return;
+  TeamNotesRecovery.update();
   clearTimeout(dailyNotesAutosaveTimer);
   dailyNotesDirty = true;
   dailyNotesRevision++;
@@ -2331,17 +2630,18 @@ function updateDateShortcuts() {
 }
 
 function openDatePicker(event) {
-  if (event?.type === "focus" && els.date.dataset.pickerOpening === "true") return;
-  if (typeof els.date.showPicker !== "function") return;
+  const field = event.currentTarget;
+  if (event.type === "focus" && field.dataset.pickerOpening === "true") return;
+  if (typeof field.showPicker !== "function") return;
 
   try {
-    els.date.dataset.pickerOpening = "true";
-    els.date.showPicker();
+    field.dataset.pickerOpening = "true";
+    field.showPicker();
   } catch (error) {
     // Some browsers only allow showPicker from direct user gestures.
   } finally {
     window.setTimeout(() => {
-      delete els.date.dataset.pickerOpening;
+      delete field.dataset.pickerOpening;
     }, 0);
   }
 }
@@ -2354,8 +2654,8 @@ function addDays(date, days) {
 
 function updateTodayHeading() {
   const personName = els.personName.value.trim();
-  els.todayEyebrow.textContent = `Today ${formatDate(els.date.value)}`;
-  els.todayTitle.textContent = personName ? `${personName}'s updates` : "Select a person";
+  els.todayEyebrow.textContent = pageDate(els.date.value);
+  els.todayTitle.textContent = isGeneralView() ? "General" : personName ? `${personName}'s updates` : "Select a person";
   updateGeneralView();
   renderGlobalComments();
   updateMeetingNavigation();
@@ -2388,7 +2688,7 @@ function restoreEditorSelection(editor) {
 function runEditorCommand(button) {
   const editor = getToolbarEditor(button);
   restoreEditorSelection(editor);
-  applyEditorCommand(button.dataset.command);
+  if (applyEditorCommand(button.dataset.command) === false) return;
   normalizeChecklists(editor);
   rememberEditorSelection();
   updateToolbarState();
@@ -2396,11 +2696,12 @@ function runEditorCommand(button) {
   scheduleCommentLayout();
 }
 
-async function copyEditorContents(button) {
+function copyEditorContents(button) {
   const editor = getToolbarEditor(button);
-  const html = getEditorHtml(editor);
-  const text = getEditorText(editor);
+  return copyRichText(button, getEditorHtml(editor), getEditorText(editor));
+}
 
+async function copyRichText(button, html, text) {
   try {
     if (navigator.clipboard?.write && window.ClipboardItem) {
       await navigator.clipboard.write([
@@ -2468,7 +2769,7 @@ function handleEditorKeydown(event) {
   }
   if (event.key === "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey && getCurrentListItem()) {
     event.preventDefault();
-    applyEditorCommand(event.shiftKey ? "outdent" : "indent");
+    if (applyEditorCommand(event.shiftKey ? "outdent" : "indent") === false) return;
     normalizeChecklists(event.currentTarget);
     rememberEditorSelection();
     queueEditorAutosave(event.currentTarget);
@@ -2578,11 +2879,14 @@ function prepareListEditing(editor) {
 function applyEditorCommand(command) {
   if (command === "indent" || command === "outdent") {
     const item = getCurrentListItem();
-    if (!item) return;
+    if (!item) return false;
     // A first item has no parent task to nest beneath; don't create a blank parent.
-    if (command === "indent" && !item.previousElementSibling) return;
+    if (command === "indent" && !item.previousElementSibling) return false;
     const checklist = isChecklistItem(item);
     const editor = item.closest(".rich-editor");
+    // Native outdent on the outermost list turns its item into ordinary text.
+    const parentList = item.parentElement.parentElement.closest("ul, ol");
+    if (command === "outdent" && !editor.contains(parentList)) return false;
     const checkedStates = [...editor.querySelectorAll("li")].map(li => li.dataset.checked);
     prepareListEditing(editor);
     document.execCommand(command, false, null);
@@ -2922,19 +3226,51 @@ function formatMeetingTimestamp(value) {
   }).format(new Date(value));
 }
 
+function routeDate(raw) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const parsed = new Date(raw + "T12:00:00Z");
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === raw ? raw : null;
+}
+
 function readStandupRoute() {
   const p=new URLSearchParams(location.search),view=p.get('view');
   const person=view?.toLowerCase()==='general'?GENERAL_VIEW:TEAM_MEMBERS.includes(view)?view:null;
-  const raw=p.get('date'),parsed=raw&&/^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+'T12:00:00'):null;const date=parsed&&!Number.isNaN(parsed.valueOf())&&parsed.toISOString().slice(0,10)===raw?raw:null;
-  return {person,date,tab:p.get('tab'),revenue:['summary','edit','history'].includes(p.get('revenue'))?p.get('revenue'):'summary',spotlight:p.get('spotlight')==='1',dialog:p.get('dialog'),comment:p.get('comment')};
+  const date = routeDate(p.get("date"));
+  const compare = routeDate(p.get("compare"));
+  return {
+    person, date, tab: p.get("tab"),
+    revenue: ["summary", "edit", "history"].includes(p.get("revenue")) ? p.get("revenue") : "summary",
+    spotlight: p.get("spotlight") === "1", dialog: p.get("dialog"), comment: p.get("comment"),
+    plan: ["open", "closed"].includes(p.get("plan")) ? p.get("plan") : null,
+    teamClosed: p.get("sidebar") === "closed", detailsClosed: p.get("details") === "closed",
+    compare: compare && compare < (date || toDateInputValue(new Date())) ? compare : null,
+    comments: p.get("comments"), prior: p.has("prior"), ledger: p.has("ledger"),
+  };
 }
 function standupRevenueUrl(date,mode='summary') {
   const url=new URL(location.href);url.searchParams.set('view','general');url.searchParams.set('date',date);if(mode==='summary')url.searchParams.delete('revenue');else url.searchParams.set('revenue',mode);
-  ['tab','spotlight','comment','dialog'].forEach(key=>url.searchParams.delete(key));url.hash='standupRevenue';return url.pathname+url.search+url.hash;
+  ['tab','spotlight','comment','dialog','plan','comments','prior','ledger'].forEach(key=>url.searchParams.delete(key));url.hash='standupRevenue';return url.pathname+url.search+url.hash;
 }
 function syncStandupUrl({replace=false}={}) {
-  if(!navigationReady||restoringNavigation)return;
+  if(!navigationReady||restoringNavigation||pendingNavigations)return;
   const url=new URL(location.href),p=url.searchParams,person=els.personName.value;
+  if (p.has('view') && p.get('view') !== (isGeneralView() ? 'general' : person) ||
+      p.has('date') && p.get('date') !== els.date.value) url.hash = '';
+  if (els.app.classList.contains("team-closed")) p.set("sidebar", "closed");
+  else p.delete("sidebar");
+  if (els.app.classList.contains("details-closed")) p.set("details", "closed");
+  else p.delete("details");
+  if (comparisonDate) p.set("compare", comparisonDate);
+  else p.delete("compare");
+  if (planVisibility) p.set("plan", planVisibility);
+  else p.delete('plan');
+  if (!isGeneralView() && document.querySelector('.previous-details')?.open) p.set('prior','open');
+  else p.delete('prior');
+  if (isGeneralView() && document.querySelector('.rf-acquisitions').open) p.set('ledger','open');
+  else p.delete('ledger');
+  if(spotlightMode && spotlightCommentsVisible) p.set('comments','show');
+  else if(!spotlightMode && !editingCommentsVisible) p.set('comments','hide');
+  else p.delete('comments');
   p.set('view',isGeneralView()?'general':person);p.set('date',els.date.value);
   const tab=isGeneralView()?mobileTab==='discussions'?'discussions':null:mobilePersonTab==='comments'?'comments':null;
   tab?p.set('tab',tab):p.delete('tab');
@@ -2951,18 +3287,43 @@ async function applyStandupSubview(route) {
   else mobilePersonTab=route.tab==='comments'?'comments':'update';
   updateMobileBrief();
   if(route.spotlight!==spotlightMode&&!isGeneralView())await toggleSpotlight();
+  setSidebar("team", route.teamClosed);
+  setSidebar("details", route.detailsClosed);
+  planVisibility = route.prior ? "open" : route.plan;
+  updatePlanDisclosure();
+  updateGeneralView();
+  const previousDetails = document.querySelector(".previous-details");
+  if (previousDetails) previousDetails.open = route.prior;
+  document.querySelector(".rf-acquisitions").open = route.ledger;
+  editingCommentsVisible = isMobileBrief() || route.comments!=='hide' || Boolean(route.comment);
+  if (isMobileBrief() && spotlightMode && (route.tab === "comments" || route.comments === "show" || route.comment)) {
+    mobilePersonTab = "comments";
+    updateMobileBrief();
+  }
+  setSpotlightCommentsVisible(spotlightMode && (route.comments === "show" || route.tab === "comments"));
   if(route.comment){const group=groupComments(commentsForDate).find(group=>group.comments.some(comment=>comment._id===route.comment));if(group&&(isGeneralView()||group.personName===els.personName.value)){if(spotlightMode)setSpotlightCommentsVisible(true);openCommentThread(group);}}
   const settings=document.querySelector('#shortcutDialog');if(route.dialog==='shortcuts'&&!settings.open)settings.showModal();else if(route.dialog!=='shortcuts'&&settings.open)settings.close();
   if(route.dialog==='meeting-notes'&&els.notetakerModal.hidden)await openNotetakerModal();else if(route.dialog!=='meeting-notes'&&!els.notetakerModal.hidden)closeNotetakerModal();
 }
 function configureStandupRouting() {
+  document.querySelector(".rf-acquisitions").addEventListener("toggle", () => syncStandupUrl());
   window.addEventListener('popstate',async()=>{
     const route=readStandupRoute();restoringNavigation=true;
     try {
       if(!await flushAutosave()||!await flushDailyNotesAutosave()||!await revenueController.flush()){restoreDocumentContext();return;}
-      activateCommentThread(null);els.personName.value=route.person||GENERAL_VIEW;personPicker.sync();
-      if(route.date&&route.date!==els.date.value){els.date.value=route.date;await handleDateChange();}else await loadPersonContext();
+      document.querySelector("#comparisonDialog").close();
+      activateCommentThread(null);
+      const sameEntry = personEditingAvailable && route.person === activeViewContext?.personName &&
+        route.date === activeViewContext?.standupDate && !isGeneralView();
+      if (sameEntry) {
+        if (comparisonDate !== route.compare) await selectComparison(route.compare);
+      } else {
+        comparisonDate = route.compare;
+        els.personName.value=route.person||GENERAL_VIEW;personPicker.sync();
+        if(route.date&&route.date!==els.date.value){els.date.value=route.date;await handleDateChange();}else await loadPersonContext();
+      }
       await applyStandupSubview(route);
+      if(!isGeneralView() && personEditors.some(editor=>editor.id===location.hash.slice(1))) scrollToSubmission(document.getElementById(location.hash.slice(1)));
     } finally {restoringNavigation=false;syncStandupUrl({replace:true});}
   });
   const observer=new MutationObserver(()=>syncStandupUrl());observer.observe(document.querySelector('#shortcutDialog'),{attributes:true,attributeFilter:['open']});observer.observe(els.notetakerModal,{attributes:true,attributeFilter:['hidden']});

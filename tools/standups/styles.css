@@ -790,11 +790,13 @@ button svg {
   border-color: var(--danger);
 }
 
-::highlight(standup-comments) {
+.rich-editor::highlight(standup-comments),
+.rich-editor *::highlight(standup-comments) {
   background-color: #fff4c2;
 }
 
-::highlight(standup-active-comment) {
+.rich-editor::highlight(standup-active-comment),
+.rich-editor *::highlight(standup-active-comment) {
   background-color: #ffdf75;
 }
 
@@ -1909,57 +1911,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .search-select-tri
 
 .roster-card { display: grid; gap: 12px; min-width: 0; }
 
-/* Keep call navigation in reach while the submission scrolls beneath it. */
-:root { --meeting-controls-height: 132px; }
-.meeting-controls {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  margin: 0 0 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--bg);
-  box-shadow: 0 3px 12px #3c404308;
-}
-.meeting-controls .identity-row { display: flex; align-items: end; gap: 16px; padding: 0; }
-.meeting-controls .name-field { width: 190px; }
-.meeting-controls .date-control { width: 280px; min-width: 0; gap: 6px; }
-.meeting-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.meeting-actions button, .member-step-controls button {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  color: #3c4043;
-  font-size: 13px;
-  font-weight: 550;
-  white-space: nowrap;
-}
-.meeting-actions .spotlight-toggle { background: var(--accent-soft); color: var(--accent-strong); border-color: #c6dafb; }
-.meeting-actions .spotlight-toggle[aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
-.meeting-actions button:hover, .member-step-controls button:hover { border-color: var(--accent); }
-.meeting-actions button:disabled { opacity: .5; cursor: wait; }
-.meeting-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; }
-.member-navigation { display: flex; gap: 6px; min-width: 0; }
-.member-navigation button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #5f6368; font: inherit; font-size: 13px; padding: 0 12px; }
-.member-navigation button:hover { background: #edf2fa; }
-.member-navigation button[aria-pressed=true] { background: #fff; border-color: #a8c7fa; color: var(--accent-strong); }
-.submission-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: #aab2be; }
-.has-submission .submission-dot { background: #188038; }
-.member-step-controls { display: flex; align-items: center; gap: 8px; }
-.member-step-controls button { width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
-.member-position { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.section-navigation { display: flex; gap: 4px; margin-left: auto; }
-.section-navigation a { display: inline-flex; align-items: center; min-height: 40px; border-radius: 8px; padding: 0 10px; color: #5f6368; font-size: 12px; text-decoration: none; }
-.section-navigation a:hover { background: #edf2fa; color: var(--accent-strong); }
-.document-toolbar { top: calc(var(--meeting-controls-height) + 12px); }
-.rich-editor { scroll-margin-top: calc(var(--meeting-controls-height) + 100px); }
-
-/* Spotlight quiets the existing workspace without changing its geometry. */
-.is-spotlight .topbar,
-.is-spotlight .previous-panel,
+/* In presentation mode, keep the pages and navigation stable. */
 .is-spotlight .document-toolbar,
 .is-spotlight .editor-context,
 .is-spotlight .form-actions,
@@ -1971,37 +1923,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .search-select-tri
 .is-spotlight:not(.spotlight-comments-visible) .comment-thread-panel { display: none; }
 .is-spotlight.spotlight-comments-visible .daily-list { visibility: visible; background: transparent; }
 .is-spotlight .daily-list > :not(.comments-card) { visibility: hidden; }
-/* Reserve labels and the comments control, so toggling does not move other controls. */
-.meeting-actions .spotlight-toggle,
-.meeting-actions .spotlight-comments-toggle { display: inline-grid; grid-template-columns: auto auto; align-items: center; }
-.meeting-actions .meeting-button-label { grid-column: 1; grid-row: 1; }
-.meeting-actions kbd { grid-column: 2; grid-row: 1; }
-.meeting-actions .spotlight-toggle::before { content: "Exit spotlight"; grid-column: 1; grid-row: 1; visibility: hidden; }
-.meeting-actions .spotlight-comments-toggle::before { content: "Show comments"; grid-column: 1; grid-row: 1; visibility: hidden; }
-body:not(.is-spotlight) .spotlight-comments-toggle { visibility: hidden; }
-@media (max-width: 1100px) {
-  .meeting-navigation { gap: 8px 12px; }
-  .section-navigation { margin-left: 0; }
-}
-@media (max-width: 760px) {
-  .meeting-controls { padding: 10px; margin-bottom: 16px; border-radius: 10px; }
-  .meeting-controls .identity-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  .meeting-controls .name-field, .meeting-controls .date-control { width: 100%; min-width: 0; }
-  .meeting-controls .name-field .search-select-trigger { padding-inline: 10px; }
-  .meeting-controls .date-control input { padding-inline: 8px; }
-  .meeting-actions { grid-column: 1 / -1; margin: 0; }
-  .meeting-actions button { flex: 1; padding-inline: 10px; font-size: 12px; }
-  .meeting-navigation { gap: 6px; margin-top: 8px; flex-wrap: nowrap; }
-  .member-navigation { width: auto; flex: 1; overflow-x: auto; gap: 3px; scrollbar-width: thin; }
-  .member-navigation button { min-width: 60px; min-height: 44px; padding-inline: 4px; gap: 5px; font-size: 12px; flex-shrink: 0; }
-  .member-step-controls { margin-left: 0; flex-shrink: 0; gap: 4px; }
-  .member-position { display: none; }
-  .member-step-controls button { width: 44px; min-height: 44px; }
-  .section-navigation { display: none; }
-  .document-toolbar { top: calc(var(--meeting-controls-height) + 4px); }
-}
-
-.daily-list { top: calc(var(--meeting-controls-height) + 12px); }
 .is-spotlight .today-panel[aria-busy=true] .rich-field { visibility: hidden; }
 
 /* Mnemonic call shortcuts stay discoverable without crowding the document. */
@@ -2054,80 +1975,9 @@ body:not(.is-spotlight) .spotlight-comments-toggle { visibility: hidden; }
   .date-navigation .date-today { padding-inline: 6px; font-size: 11px; }
 }
 
-/* One compact desktop row: date, teammates, sections, and call controls. */
-.meeting-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.meeting-controls .meeting-navigation { margin-top: 0; }
-.meeting-controls .meeting-actions { margin: 0; justify-content: flex-end; }
-@media (min-width: 1280px) {
-  .meeting-controls { display: flex; align-items: center; gap: 12px; }
-  .meeting-controls .identity-row,
-  .meeting-controls .meeting-navigation { display: contents; }
-  .meeting-controls .name-field { display: none; }
-  .meeting-controls .date-control { width: 280px; flex-shrink: 0; }
-  .meeting-controls .date-control > label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .meeting-controls .member-navigation { flex-shrink: 0; gap: 2px; }
-  .meeting-controls .member-navigation button { min-height: 44px; padding-inline: 8px; font-size: 12px; gap: 6px; }
-  .meeting-controls .member-step-controls { gap: 4px; flex-shrink: 0; }
-  .meeting-controls .member-step-controls button { width: 36px; min-height: 44px; }
-  .meeting-controls .member-position { display: none; }
-  .meeting-controls .section-navigation { gap: 0; margin: 0 0 0 auto; flex-shrink: 0; }
-  .meeting-controls .section-navigation a { min-height: 44px; padding-inline: 6px; }
-  .meeting-controls .meeting-actions { flex-wrap: nowrap; flex-shrink: 0; gap: 6px; }
-  .meeting-controls .meeting-actions button { padding-inline: 10px; font-size: 12px; }
-  .meeting-controls .meeting-actions kbd { display: none; }
-}
-@media (max-width: 760px) {
-  .meeting-controls .meeting-actions { justify-content: stretch; }
-}
-
-.member-shortcut-hint { display: inline-flex; align-items: center; justify-content: center; min-width: 14px; height: 18px; border: 1px solid #dce2eb; border-radius: 4px; color: #687386; background: #fff; font: 10px ui-monospace, monospace; }
-.member-navigation .submission-dot { display: none; }
-.member-navigation .has-submission .member-shortcut-hint { border-color: #b5d8bf; color: #188038; }
-.member-navigation .member-shortcut-hint[hidden] + .submission-dot { display: block; }
-@media (min-width: 1280px) {
-  .meeting-controls { gap: 8px; }
-  .meeting-controls .member-navigation button { padding-inline: 6px; }
-}
-
-/* Give navigation and view controls clear, compact groups. */
-.meeting-controls { background: #fff; }
-.date-navigation { gap: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #fff; }
-.date-navigation button, .date-navigation input { border: 0; border-radius: 0; background: transparent; }
-.date-navigation .date-today { margin: 0; border-left: 1px solid var(--line); }
-.member-navigation { padding: 2px; border-radius: 9px; background: #f1f4f9; }
-.member-navigation button[aria-pressed=true] { box-shadow: 0 1px 3px #3c404312; }
-.member-step-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; font-size: 11px; }
-.member-step-controls button span { font-size: 16px; }
-.section-navigation-label { align-self: center; padding-right: 8px; color: #8a929f; font-size: 11px; white-space: nowrap; }
-.meeting-controls .meeting-actions { align-items: center; gap: 6px; }
-.meeting-actions #shortcutSettingsButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.meeting-actions .spotlight-comments-toggle { display: inline-flex; justify-content: center; width: 44px; min-width: 44px; padding: 0; }
-.meeting-actions .spotlight-comments-toggle::before { content: none; }
-.meeting-actions .spotlight-comments-toggle .meeting-button-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.meeting-actions .spotlight-comments-toggle kbd { display: none; }
-body:not(.is-spotlight) .spotlight-comments-toggle { visibility: visible; }
-.meeting-actions .spotlight-comments-toggle[aria-pressed=true] { color: var(--accent-strong); border-color: #c6dafb; background: #eef4ff; }
 .editing-comments-hidden .comments-card { visibility: hidden; }
 .editing-comments-hidden .comment-thread-panel { display: none; }
 .editing-comments-hidden .rich-editor .comment-marker { visibility: hidden; }
-@media (min-width: 1280px) {
-  .meeting-controls .date-control { width: 284px; padding-right: 12px; border-right: 1px solid var(--line); }
-  .meeting-controls .member-navigation button { min-height: 40px; }
-  .meeting-controls .member-step-controls { padding-right: 12px; border-right: 1px solid var(--line); }
-  .meeting-controls .member-step-controls button { width: auto; padding-inline: 7px; border: 0; }
-  .meeting-controls .section-navigation { margin-left: auto; }
-  .meeting-controls .meeting-actions { padding-left: 12px; border-left: 1px solid var(--line); }
-  .meeting-controls .meeting-actions .spotlight-comments-toggle { padding: 0; }
-}
-@media (max-width: 1519px) {
-  .meeting-actions .shortcuts-label { display: none; }
-  .meeting-actions #shortcutSettingsButton { width: 44px; min-width: 44px; padding: 0; }
-}
-@media (max-width: 760px) {
-  .meeting-controls .member-step-controls button { width: auto; padding-inline: 6px; }
-  .meeting-actions .spotlight-comments-toggle, .meeting-actions #shortcutSettingsButton { flex: 0 0 44px; }
-  .section-navigation-label { display: none; }
-}
 
 /* Copy belongs to the top-right corner of its note, outside editable HTML. */
 .note-area { position: relative; min-width: 0; }
@@ -2419,24 +2269,9 @@ body:not(.is-spotlight) .spotlight-comments-toggle { visibility: visible; }
 @media(max-width:760px){.mobile-discussions #standupRevenue {display:none;}}
 
 /* Native list editing uses sibling lists; saved markup nests them inside the parent item. */
-.rich-editor :is(ul, ol) > :is(ul, ol) { margin-left: 32px; }
+.app-shell .rich-editor :is(ul, ol) > :is(ul, ol) { margin-left: 32px; }
 .rich-editor li > :is(ul, ol), .rendered-rich-text li > :is(ul, ol) { margin-top: 8px; }
 .rich-editor li > ul.check-list, .rendered-rich-text li > ul.check-list { margin-left: 0; }
-
-@media (min-width: 761px) {
-  .meeting-controls { flex-wrap: wrap; }
-  .meeting-controls .member-navigation button,
-  .meeting-controls .member-step-controls button,
-  .meeting-controls .meeting-actions button:has(kbd:not([hidden])) {
-    display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-    width: auto; gap: 2px; min-height: 44px; padding-inline: 6px;
-  }
-  .member-step-controls button > span { display: none; }
-  .meeting-controls kbd:not([hidden]), .meeting-controls .meeting-actions kbd:not([hidden]) {
-    display: inline-block; height: auto; margin: 0; padding: 1px 3px; white-space: nowrap;
-    font: 11px/1.2 ui-monospace, monospace; color: #475569; opacity: 1;
-  }
-}
 
 #standupRevenue .rf-growth {margin:20px 0;padding:14px 16px;background:#f7f9fc;border:1px solid var(--rf-line);border-radius:10px}
 #standupRevenue .rf-growth h4 {margin:0;font-size:14px}
