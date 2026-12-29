@@ -4,10 +4,10 @@ import {
   makeFunctionReference,
 } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { boardUrl as base, dealEmail } from "./dealEmail.js";
 
 const ref = (name) => makeFunctionReference("notifications:" + name);
 const hour = 3600000;
-const base = "https://www.john-ta.com/tradeington/#";
 const privateTemplate = "cmy3ji46k1bzb0kvhgdotbggc";
 const mailingList = "cmy3jhric13zs0kws9y6tcjjr";
 const workflow = "cmy3ji04o1bz50kvh2455x1ji";
@@ -91,33 +91,14 @@ function sundayStart(sunday) {
   const utc = Date.parse(sunday) + 25 * hour;
   return pacific(utc).h === 18 ? utc : utc + hour;
 }
-function listingTitle(post) {
-  const title = post.title.replace(/[<>{}\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ")
-    .replace(/\s+/g, " ").trim();
-  // Don't turn a member's link or address into a second email call to action.
-  return /(?:https?:|www\.|@)/i.test(title) || !title
-    ? (post.type === "request" ? "A request on the board" : "An offer on the board")
-    : title.replace(/\.(?=[a-z]{2,}\b)/gi, " ").slice(0, 100);
-}
 function summary(posts, person, date, today = date) {
   const start = sundayStart(plusDays(date, -7)), end = sundayStart(date);
   const visible = posts.filter((p) => !p.plan && !p.sample && other(p, person));
   const open = visible.filter((p) => available(p, today) && p._creationTime < end);
-  const fresh = open.filter((p) => p._creationTime >= start);
-  const older = open.filter((p) => p._creationTime < start);
-  const sold = visible.filter((p) => p.state === "Sold" && p.soldAt >= start && p.soldAt < end);
-  if (!fresh.length && !sold.length) return null;
-  const list = (items, count) => items.slice(0, count).map(listingTitle).join(" · ") +
-    (items.length > count ? " and " + (items.length - count) + " more" : "");
-  return {
-    heading: "This week in Tradeington City",
-    description: fresh.length ? "New this week · " + list(fresh, 3) : "No new listings are still open.",
-    details: [
-      older.length ? "Still available · " + list(older, 2) : "",
-      sold.length ? "Recently sold · " + list(sold, 2) : "",
-    ].filter(Boolean).join("\n\n") || "Open the board to see prices and reply privately.",
-    button: "Browse the board", link: base + "board",
-  };
+  // Keep the existing weekly activity trigger, but only show available listings.
+  const changed = open.some((p) => p._creationTime >= start) ||
+    visible.some((p) => p.state === "Sold" && p.soldAt >= start && p.soldAt < end);
+  return changed ? dealEmail(open, today) : null;
 }
 
 export const schedule = internalMutation({
@@ -173,23 +154,6 @@ function receiptUpdate(r) {
   }
 }
 
-function newListing(post) {
-  const request = post.type === "request";
-  const price = request ? post.maxBudget : post.askingPrice;
-  const details = [
-    price && (request ? "Budget " : "Asking ") + price,
-    !request && post.value && "Value " + post.value,
-    post.expires && "Expires " + post.expires,
-  ].filter(Boolean).join(" · ");
-  return {
-    heading: request ? "New request in Tradeington City" : "New offer in Tradeington City",
-    description: listingTitle(post),
-    details: details || "Open the listing to see the details and reply privately.",
-    button: request ? "View request" : "View offer",
-    link: base + "post/" + post._id,
-  };
-}
-
 // Recheck membership, opt-outs, ownership and current state just before delivery.
 async function payload(ctx, job, member, now) {
   if (!member?.email) return null;
@@ -225,8 +189,8 @@ async function payload(ctx, job, member, now) {
   if (subscription?.state !== "accepted") return null;
   let eventProperties;
   if (job.kind === "instant") {
-    if (!available(post, date) || !other(post, member._id)) return null;
-    eventProperties = newListing(post);
+    if (!available(post, date) || post.sample || !other(post, member._id)) return null;
+    eventProperties = dealEmail([post], date, true);
   } else {
     const posts = await ctx.db.query("posts").order("desc").collect();
     eventProperties = summary(posts, member._id, job.date, date);

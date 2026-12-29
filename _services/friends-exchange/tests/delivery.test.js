@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getFunctionName } from "convex/server";
 import * as mail from "../convex/notifications.js";
+import { blankCell, boardUrl, dealEmail, tableRows } from "../convex/dealEmail.js";
+import { lmx } from "../emails/board.js";
 import { setup } from "./fake.js";
 
 const hour = 3600000;
@@ -63,7 +65,11 @@ test("only explicit opt-in updates the list, and deal events preserve footer uns
   assert.equal(body.email, "buyer@example.test");
   assert.equal(body.eventName, "tradeingtonBoardUpdate");
   assert.ok(body.eventProperties.link.endsWith("#post/" + post));
-  assert.match(body.eventProperties.details, /Asking \$12/);
+  assert.equal(body.eventProperties.offer1, offer.title);
+  assert.equal(body.eventProperties.offerUrl1, body.eventProperties.link);
+  assert.equal(body.eventProperties.asking1, "$12");
+  assert.equal(body.eventProperties.offerHeader, "Offer");
+  assert.equal(body.eventProperties.offer2, blankCell);
   assert.ok(!JSON.stringify(body).includes(offer.details));
   await subscribe("off");
   assert.deepEqual(Object.values(calls.at(-1).body.mailingLists), [false]);
@@ -80,7 +86,11 @@ test("deal waits for subscription and delivers a request only once", async (t) =
   advance(30000);
   await send(jobs("instant")[0]);
   assert.equal(calls.length, 2);
-  assert.match(calls.at(-1).body.eventProperties.details, /Budget \$8/);
+  const email = calls.at(-1).body.eventProperties;
+  assert.equal(email.offer1, "Pass");
+  assert.equal(email.asking1, "$8");
+  assert.equal(email.offerUrl1, email.link);
+  assert.equal(email.offerHeader, "Looking for");
 });
 
 test("a late opt-in cannot replace a newer opt-out", async (t) => {
@@ -200,10 +210,11 @@ for (const [start, end] of [
     assert.equal(jobs("weekly").length, 1);
     await send(jobs("weekly")[0]);
     const { eventProperties: digest } = calls.at(-1).body;
-    assert.match(digest.description, /Fresh/);
-    assert.match(digest.details, /Older/);
-    assert.match(digest.details, /Sold pass/);
-    assert.doesNotMatch(JSON.stringify(digest), /Own|Hidden|Future|\$12/);
+    assert.equal(digest.heading, "2 active offers");
+    assert.equal(digest.offer1, "Fresh");
+    assert.equal(digest.offer2, "Older");
+    assert.equal(digest.asking2, "$12");
+    assert.doesNotMatch(JSON.stringify(digest), /Own|Hidden|Future|Sold pass/);
     advance(7 * 24 * hour);
     await schedule();
     advance(7 * 24 * hour);
@@ -211,6 +222,71 @@ for (const [start, end] of [
     assert.equal(jobs("weekly").length, 2, "quiet weeks are skipped");
   });
 }
+
+test("weekly email groups linked offers and requests and omits private or unavailable rows", async (t) => {
+  const { ctx, seller, buyer, issue, calls, jobs, send, subscribe, schedule, setTime } = await fixture(t);
+  await subscribe("weekly");
+  const pass = await issue(seller, "post", {
+    ...offer, value: "25", askingPrice: "free", expires: "2027-01-03",
+  });
+  const request = await issue(seller, "post", {
+    type: "request", title: "Upgrade", maxBudget: "49.50", terms: "Private terms",
+  });
+  for (const fields of [{ sample: true }, { creator: buyer }, { plan: "plan" },
+    { expires: "2027-01-02" }, { state: "Closed" }, { state: "Sold" }]) {
+    await ctx.db.insert("posts", { ...offer, person: seller, state: "Open", title: "Exclude", ...fields });
+  }
+  setTime("2027-01-04T02:00:00Z");
+  await schedule();
+  await send(jobs("weekly")[0]);
+  const email = calls.at(-1).body.eventProperties;
+  assert.equal(email.heading, "1 active offer · 1 request");
+  assert.equal(email.offerUrl1, boardUrl + "post/" + pass);
+  assert.equal(email.offerUrl3, boardUrl + "post/" + request);
+  assert.equal(email.value1, "$25");
+  assert.equal(email.asking1, "Free");
+  assert.equal(email.expires1, "Jan 3");
+  assert.equal(email.section2.trim(), "Looking for");
+  assert.equal(email.asking2.trim(), "Max");
+  assert.equal(email.offer3, "Upgrade");
+  assert.equal(email.asking3, "$49.50");
+  assert.equal(email.expires3, "—");
+  assert.equal(email.link, boardUrl + "board?scope=open");
+  assert.doesNotMatch(JSON.stringify(email), /Private|Hidden|Exclude/);
+});
+
+test("weekly activity with no open listings does not send an empty email", async (t) => {
+  const { seller, issue, jobs, subscribe, schedule, setTime } = await fixture(t);
+  await subscribe("weekly");
+  const post = await issue(seller, "post", offer);
+  await issue(seller, "sold", { post });
+  setTime("2027-01-04T02:00:00Z");
+  await schedule();
+  assert.equal(jobs("weekly").length, 0);
+});
+
+test("the Loops layout and event fields agree, including full tables and overflow", () => {
+  const offers = Array.from({ length: tableRows + 1 }, (_, i) => ({
+    ...offer, _id: "id" + i, title: "Pass " + i, askingPrice: "Up to $25",
+    value: "Up to $50", expires: "2028-01-01",
+  }));
+  const requests = Array.from({ length: tableRows + 1 }, (_, i) => ({
+    type: "request", title: "Request " + i, _id: "req" + i,
+  }));
+  const email = dealEmail([...offers, ...requests], "2027-12-30");
+  assert.equal(email.asking1, "Up to $25");
+  assert.equal(email.expires1, "Jan 1, 2028");
+  assert.equal(email["offer" + (tableRows - 2)], "Pass " + (tableRows - 3));
+  assert.equal(email["section" + (tableRows - 1)].trim(), "Looking for");
+  assert.equal(email["offer" + tableRows], "Request 0");
+  assert.equal(email.button, "View all " + (offers.length + requests.length) + " listings");
+  const keys = new Set(["description", ...Array.from(lmx.matchAll(/{event\.(\w+)}/g), m => m[1])]);
+  assert.deepEqual(new Set(Object.keys(email)), keys);
+  assert.ok(Object.values(email).every(field => typeof field === "string" && field.length > 0));
+  assert.ok(lmx.indexOf("{event.offer1}") < lmx.indexOf("{event.offer2}"));
+  const untrusted = dealEmail([{ ...offers[0], title: "<a href=https://example.org>test</a>" }], "2027-12-30", true);
+  assert.doesNotMatch(JSON.stringify(untrusted), /example\.org|<a/);
+});
 
 test("only owners get one reminder two Pacific days before expiry, with stale deadlines skipped", async (t) => {
   const { ctx, seller, buyer, jobs, schedule, advance, send, calls } = await fixture(t);
@@ -283,7 +359,7 @@ test("pending receipt links are private and stale notices age out", async (t) =>
 test("a delayed weekly digest omits listings that expired overnight", async (t) => {
   const { ctx, seller, jobs, schedule, advance, send, calls, subscribe, setTime } = await fixture(t);
   await subscribe("weekly");
-  await ctx.db.insert("posts", { person: seller, state: "Open", title: "Pass", expires: "2027-01-03" });
+  await ctx.db.insert("posts", { person: seller, state: "Open", type: "offer", title: "Pass", expires: "2027-01-03" });
   setTime("2027-01-04T02:00:00Z");
   await schedule();
   advance(7 * hour);
