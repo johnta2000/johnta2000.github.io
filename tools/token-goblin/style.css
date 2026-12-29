@@ -69,6 +69,8 @@ small{display:block;font-weight:450;font-size:13px;line-height:1.5;letter-spacin
 .counter input{width:100%;height:44px;text-align:center}
 .money{padding:0 12px;gap:4px}
 .money input{text-align:right;width:100%;height:44px}
+.money:focus-within{outline:3px solid #8041e8;outline-offset:2px}
+.money input:focus-visible{outline:none}
 .money:has(input[readonly]){background:#f5f3f8}
 input[readonly]{cursor:default}
 #rate.large{font-size:14px}

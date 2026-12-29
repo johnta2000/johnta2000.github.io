@@ -1,9 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromTokens, estimate, plans } from '../tools/token-goblin/pricing.mjs';
+import { fromTokens, weeklyFromPrice, estimate, plans } from '../tools/token-goblin/pricing.mjs';
 
 const sample = { model: 'astra', input: '6000000', cached: '2500000', output: '775000', share: '10' };
 const receipt = { amount: '50', price: '200', bonus: '0', rate: plans.pro200.astra };
+
+test('Custom Auto matches Astra tiers, interpolates in cents and scales outside the known prices', () => {
+  for (const tier of Object.values(plans).filter(t => t.price)) {
+    assert.equal(weeklyFromPrice(String(tier.price)), tier.astra);
+  }
+  for (const [price, rate] of [['10', 57.5], ['50', 503.13], ['60', 632.5], ['150', 1725],
+    ['150.01', 1725.12], ['300', 3450], ['600', 6900], ['999999.99', 11499999.89]]) {
+    assert.equal(weeklyFromPrice(price), rate);
+    assert.equal(estimate({ ...receipt, price, rate }).weekly, rate / 2);
+    assert.equal(estimate({ ...receipt, price, rate: String(rate) }).weekly, rate / 2);
+  }
+  for (const price of ['', '0', '-10', '.', '12.345', '1000000']) assert.equal(weeklyFromPrice(price), null);
+});
 
 test('Standard, short-context prices count cached input once and apply the model rate', () => {
   for (const [model, cost] of Object.entries({ astra: 60, sol: 15, terra: 7.5, luna: .7625 })) {

@@ -1,4 +1,4 @@
-import { plans, models, fromTokens, estimate } from './pricing.mjs';
+import { plans, models, fromTokens, weeklyFromPrice, estimate } from './pricing.mjs?v=3';
 
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -6,7 +6,7 @@ const sampleIds = ['input', 'cached', 'output', 'share'];
 const sharedIds = ['amount', 'bonus', 'price'];
 const numeric = [...sharedIds, 'rate', ...sampleIds];
 const dollars = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2,
+  style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger',
 });
 function usd(value) {
   if (value == null) return '—';
@@ -28,7 +28,7 @@ function verdict(ratio) {
 
 function newDraft(plan, basis) {
   return {
-    basis: plan === 'custom' ? 'manual' : basis === 'mix' && plans[plan].mix ? 'mix' : 'astra',
+    basis: plan === 'custom' ? 'auto' : basis === 'mix' && plans[plan].mix ? 'mix' : 'astra',
     rate: '', model: 'astra', input: '', cached: '', output: '', share: '',
   };
 }
@@ -45,8 +45,8 @@ function readLink() {
   for (const id of sharedIds) view[id] = number(id, view[id]);
 
   // Older receipts omitted the original $2,400 rate and often the plan.
-  const legacy = !params.has('basis') && (!params.has('plan') || plan === 'custom')
-    && [...sharedIds, 'rate', 'otherRate', 'plan'].some(k => params.has(k));
+  const legacy = !params.has('basis') && !params.has('plan')
+    && [...sharedIds, 'rate', 'otherRate'].some(k => params.has(k));
   if (params.get('basis') === 'tokens') {
     draft.basis = 'tokens';
     if (Object.hasOwn(models, params.get('model'))) draft.model = params.get('model');
@@ -55,7 +55,7 @@ function readLink() {
     draft.basis = 'manual';
     draft.rate = number('rate', legacy ? '2400' : '');
   }
-  if (legacy && params.has('otherRate')) {
+  if (!params.has('basis') && params.has('otherRate')) {
     const other = plan === 'custom' ? 'pro200' : 'custom';
     const previous = params.get('otherRate');
     if (/^[-.\d]{0,9}$/.test(previous)) view.drafts[other] = { ...newDraft(other), basis: 'manual', rate: previous };
@@ -117,24 +117,30 @@ function render() {
   const price = plan.price ?? state.price;
   const tokens = basis === 'tokens';
   const sample = tokens ? fromTokens(draft) : null;
-  const rate = tokens ? sample.rate : basis === 'manual' ? draft.rate : plan[basis];
+  let rate = plan[basis];
+  if (basis === 'auto') rate = weeklyFromPrice(price);
+  if (basis === 'manual') rate = draft.rate;
+  if (tokens) rate = sample.rate;
   const result = estimate({ rate, price, amount: state.amount, bonus: state.bonus });
 
   for (const button of all('[data-plan]')) button.setAttribute('aria-pressed', state.plan === button.dataset.plan);
   for (const button of all('[data-basis]')) {
     const choice = button.dataset.basis;
-    button.hidden = ['mix', 'astra'].includes(choice) && !plan[choice];
+    button.hidden = choice === 'auto' ? state.plan !== 'custom' : ['mix', 'astra'].includes(choice) && !plan[choice];
     button.setAttribute('aria-pressed', choice === basis);
   }
   el('customRow').hidden = state.plan !== 'custom';
+  el('autoPreview').hidden = basis !== 'auto';
+  if (basis === 'auto') el('autoPreview').textContent = rate == null ? 'Enter a price to estimate' : usd(rate) + ' per full week';
   el('sample').hidden = !tokens;
   el('rate').readOnly = tokens;
-  el('rate').placeholder = tokens ? '—' : 'Enter cost';
-  const shownRate = tokens ? usd(rate) : String(rate);
+  el('rate').placeholder = tokens || basis === 'auto' ? '—' : 'Enter cost';
+  const shownRate = tokens ? usd(rate) : String(rate ?? '');
   el('rate').classList.toggle('large', shownRate.length >= 10);
   el('currency').hidden = tokens;
   if (el('rate').value !== shownRate) el('rate').value = shownRate;
   el('hint').textContent = {
+    auto: 'Estimate based on Astra plans',
     astra: state.plan === 'pro200' ? 'AI Limits Board · Dec 2026' : 'Provisional · Dec 2026',
     mix: 'Wokey median · Dec 2026',
     manual: state.plan === 'pro200' && rate === '2400' ? 'Original high estimate · Dec 2026' : 'Your own estimate in USD',
