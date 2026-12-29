@@ -36,7 +36,7 @@ test('reviewing a plan appends rich tasks to the selected update and preserves p
       assert.match(record.today, /data-checked="false"><b>Inspect<\/b> <a href="https:\/\/example.com"/);
       assert.match(record.today, /data-checked="true">Check IDs<\/li><li data-checked="false">Check categories/);
       assert.match(record.yesterday, /Reviewed launch plans/);
-      assert.match(record.yesterday, /<li>Publish notes<\/li>/);
+      assert.match(record.yesterday, /<li data-plan-origin="[^"]+">Publish notes<\/li>/);
       assert.equal(await page.evaluate(() => activePrevious.today), source);
       assert.equal(await plan.locator('.plan-undo').count(), 2);
       await plan.locator('.plan-undo').last().click();
@@ -56,6 +56,97 @@ test('reviewing a plan appends rich tasks to the selected update and preserves p
       assert.deepEqual(errors, []);
       await page.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('editing carried tasks keeps them reviewed across saves and navigation until removed', async () => {
+  const browser = await browserType.launch();
+  try {
+    for (const width of [390, 1440]) {
+      const url = 'http://localhost/?view=Jenny&date=2026-12-29';
+      const prior = { standupDate: '2026-12-28', personName: 'Jenny', today: '<ul><li>Review design</li><li>Send notes</li></ul>' };
+      const entriesStore = new Map([['Jenny:2026-12-28', prior]]);
+      const { page, errors } = await openStandups(browser, width, 900, { url, entriesStore });
+      const plan = page.locator('#daybookTasks');
+      if (!await plan.isVisible()) await page.locator('#previousToggle').click();
+      await plan.locator('.plan-carry').first().click();
+      const item = page.locator('#today li').first();
+      await item.evaluate(li => {
+        li.closest('[contenteditable]').focus();
+        window.getSelection().collapse(li.firstChild, 0);
+      });
+      await page.keyboard.insertText('abc');
+      assert.equal(await item.textContent(), 'abcReview design');
+      assert.equal(await plan.locator('.plan-count').textContent(), '1 to review');
+      assert.equal(await plan.locator('.plan-undo').count(), 0);
+      await item.evaluate(li => window.getSelection().collapse(li, li.childNodes.length));
+      await page.keyboard.insertText(' with the team');
+      await page.keyboard.press('Enter');
+      await page.keyboard.insertText('New task');
+      assert.equal(await page.locator('#today li[data-plan-origin]').count(), 1);
+      await plan.locator('.plan-done').click();
+      await page.locator('#yesterday li').evaluate(li => {
+        li.textContent = 'Sent the notes';
+        li.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      assert.equal(await page.evaluate(() => flushAutosave()), true);
+      const copied = page.url();
+      await page.reload();
+      await page.waitForFunction(() => navigationReady);
+      assert.equal(await plan.locator('.plan-count').textContent(), 'All reviewed');
+      assert.equal(await item.textContent(), 'abcReview design with the team');
+      await page.evaluate(() => selectMeetingPerson('John'));
+      await page.goBack();
+      await page.waitForFunction(() => activeEntryContext?.personName === 'Jenny');
+      assert.equal(await plan.locator('.reviewed-task').count(), 2);
+      await page.goForward();
+      await page.waitForFunction(() => activeEntryContext?.personName === 'John');
+      assert.deepEqual(errors, []);
+      await page.close();
+      const fresh = await openStandups(browser, width, 900, { url: copied, entriesStore });
+      assert.equal(await fresh.page.locator('.reviewed-task').count(), 2);
+      await fresh.page.locator('#today li').first().evaluate(li => {
+        const editor = li.closest('[contenteditable]');
+        li.remove();
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      assert.equal(await fresh.page.locator('.plan-count').textContent(), '1 to review');
+      assert.deepEqual(fresh.errors, []);
+      await fresh.page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('older rows with bracketed progress are linked on edit without matching partial titles', async () => {
+  const browser = await browserType.launch();
+  try {
+    const url = 'http://localhost/?view=Jenny&date=2026-12-29';
+    const entriesStore = new Map([
+      ['Jenny:2026-12-28', { personName: 'Jenny', standupDate: '2026-12-28',
+        today: '<ul><li>Review plans</li><li>Review</li><li>Publish</li></ul>' }],
+      ['Jenny:2026-12-29', { personName: 'Jenny', standupDate: '2026-12-29', updatedAt: Date.now(),
+        today: '<ul><li>[Ongoing] Review plans [draft]</li><li>Publish report</li></ul>' }],
+    ]);
+    const { page, mutations, errors } = await openStandups(browser, 1440, 900, { url, entriesStore });
+    const reviewed = page.locator('.reviewed-task .plan-text');
+    await page.locator('.plan-count').waitFor({ state: 'attached' });
+    assert.deepEqual(await reviewed.allTextContents(), ['Review plans']);
+    assert.equal(mutations.length, 0);
+    await page.locator('#today li').first().evaluate(li => {
+      li.closest('[contenteditable]').focus();
+      window.getSelection().collapse(li.firstChild, li.textContent.length);
+    });
+    await page.keyboard.insertText(' tomorrow');
+    assert.equal(await page.evaluate(() => flushAutosave()), true);
+    await page.reload();
+    await page.waitForFunction(() => navigationReady);
+    await page.locator('.plan-count').waitFor({ state: 'attached' });
+    assert.deepEqual(await reviewed.allTextContents(), ['Review plans']);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
@@ -94,7 +185,7 @@ test('bulk carry handles repeated rows, safe undo, failed saves and view-only mo
     await page.evaluate(() => toggleSpotlight());
     assert.equal(await plan.locator('[data-plan-action]').count(), 0);
     await page.evaluate(() => toggleSpotlight());
-    assert.equal(await plan.locator('.plan-carry').count(), 3);
+    assert.equal(await plan.locator('.plan-carry').count(), 2, 'the edited transfer stays reviewed');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

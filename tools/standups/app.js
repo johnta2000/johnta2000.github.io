@@ -234,8 +234,10 @@ function initStandups() {
     button.addEventListener("click", () => addCommentForEditor(button));
   });
   allEditors.forEach((editor) => {
-    editor.addEventListener("input", () => {
+    if (editor === els.today || editor === els.yesterday) editor.addEventListener("beforeinput", DaybookPlan.beforeEdit);
+    editor.addEventListener("input", (event) => {
       editor.classList.remove("is-invalid");
+      if (event.inputType === "insertParagraph") DaybookPlan.afterSplit(editor);
       normalizeChecklists(editor);
       queueEditorAutosave(editor);
       updateToolbarState();
@@ -3105,6 +3107,7 @@ function sanitizeRichText(html) {
 
     const isChecklist = node.tagName === "UL" && (node.classList.contains("check-list") || node.dataset.list === "checklist");
     const checklistItem = node.tagName === "LI" && isChecklistItem(node);
+    const origin = node.tagName === "LI" && node.dataset.planOrigin;
     const wasChecked = node.dataset.checked === "true";
     const href = node.tagName === "A" ? node.getAttribute("href") || "" : "";
     [...node.attributes].forEach((attribute) => node.removeAttribute(attribute.name));
@@ -3116,6 +3119,9 @@ function sanitizeRichText(html) {
     if (isChecklist) {
       node.classList.add("check-list");
       node.dataset.list = "checklist";
+    }
+    if (origin && /^\d{4}-\d{2}-\d{2}:item-[a-z0-9]{1,7}:\d{1,6}$/.test(origin)) {
+      node.dataset.planOrigin = origin;
     }
     if (checklistItem) {
       node.dataset.checked = wasChecked ? "true" : "false";

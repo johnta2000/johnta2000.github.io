@@ -62,21 +62,70 @@ window.DaybookPlan = (() => {
   }
 
   function destinations() {
-    const matches = new Map();
+    const linked = new Map();
+    const remaining = [];
+    const origins = new Set(plan.tasks.map(task => task.origin));
     for (const editor of [els.yesterday, els.today]) {
-      for (const task of readTasks(editor.innerHTML)) {
-        const key = taskKey(task);
-        if (!matches.has(key)) matches.set(key, []);
-        matches.get(key).push(editor);
+      for (const item of readTasks(editor.innerHTML)) {
+        for (const row of [item, ...item.querySelectorAll("li[data-plan-origin]")]) {
+          const origin = row.dataset.planOrigin;
+          if (origins.has(origin) && row.textContent.trim()) linked.set(origin, editor);
+        }
+        if (!origins.has(item.dataset.planOrigin)) remaining.push({ key: taskKey(item), editor });
       }
     }
-    // Reserve exact insertions first so identical items can be reviewed out of order.
-    const placements = plan.tasks.map(task => {
-      const editors = matches.get(task.key);
-      const index = editors?.findIndex(editor => undoable(task, editor)) ?? -1;
-      if (index >= 0) return editors.splice(index, 1)[0];
+
+    // Reserve transfers before comparing text. An edited row cannot also
+    // satisfy a second task, even if both tasks started with the same label.
+    const placements = plan.tasks.map(task => linked.get(task.origin));
+    plan.legacy = new Map();
+    function matchRows(matches) {
+      plan.tasks.forEach((task, i) => {
+        if (placements[i]) return;
+        const index = remaining.findIndex(row => matches(row.key, task.key));
+        if (index < 0) return;
+        const [{ key, editor }] = remaining.splice(index, 1);
+        placements[i] = editor;
+        plan.legacy.set(editor.id + ":" + key, task.origin);
+      });
+    }
+    matchRows((key, original) => key === original);
+    // Older transfers have no origin. Accept added bracketed status notes,
+    // but don't treat a shared phrase or a different link as the same task.
+    const annotations = /^\s*(?:\[[^\]\n]+\]\s*)+$/;
+    matchRows((key, original) => {
+      const start = key.indexOf(original);
+      if (start < 0) return false;
+      const prefix = key.slice(0, start);
+      const suffix = key.slice(start + original.length);
+      return (!prefix || annotations.test(prefix)) && (!suffix || annotations.test(suffix));
     });
-    return plan.tasks.map((task, index) => placements[index] || matches.get(task.key)?.shift());
+    return placements;
+  }
+
+  function beforeEdit(event) {
+    if (!plan?.legacy?.size || !canEdit()) return;
+    const item = getCurrentListItem();
+    if (!item || item.dataset.planOrigin || !event.currentTarget.contains(item)) return;
+    // Link a pre-existing match only as it's edited, never during page load.
+    const origin = plan.legacy.get(event.currentTarget.id + ":" + taskKey(item));
+    if (origin) item.dataset.planOrigin = origin;
+  }
+
+  function afterSplit(editor) {
+    // Enter clones the LI attributes. Only the original task keeps its link,
+    // including when Enter at the start creates a blank row above it.
+    const seen = new Map();
+    for (const item of editor.querySelectorAll("li[data-plan-origin]")) {
+      const origin = item.dataset.planOrigin;
+      const previous = seen.get(origin);
+      if (previous?.textContent.trim()) {
+        delete item.dataset.planOrigin;
+      } else {
+        if (previous) delete previous.dataset.planOrigin;
+        seen.set(origin, item);
+      }
+    }
   }
 
   function undoable(task, editor) {
@@ -98,6 +147,7 @@ window.DaybookPlan = (() => {
     }
     for (const task of tasks) {
       const item = task.source.cloneNode(true);
+      item.dataset.planOrigin = task.origin;
       if (checklist) item.dataset.checked = "false";
       else delete item.dataset.checked;
       list.append(item);
@@ -241,7 +291,14 @@ window.DaybookPlan = (() => {
     // The comparison is also re-rendered after autosave. Preserve selections
     // and undo references only for the same loaded document and prior plan.
     if (plan?.context !== activeEntryContext || plan.date !== entry.standupDate || plan.source !== entry.today) {
-      const tasks = readTasks(entry.today).map(source => ({ source, key: taskKey(source) }));
+      const occurrences = new Map();
+      const tasks = readTasks(entry.today).map(source => {
+        const key = taskKey(source);
+        const id = hashCommentTarget(JSON.stringify([activeEntryContext.personName, key]));
+        const occurrence = (occurrences.get(id) || 0) + 1;
+        occurrences.set(id, occurrence);
+        return { source, key, origin: `${entry.standupDate}:${id}:${occurrence}` };
+      });
       plan = { context: activeEntryContext, date: entry.standupDate, source: entry.today, tasks, selected: new Set(), selecting: false };
     }
     plan.host = host;
@@ -258,5 +315,5 @@ window.DaybookPlan = (() => {
     refresh();
   }
 
-  return { render, refresh };
+  return { render, refresh, beforeEdit, afterSplit };
 })();
