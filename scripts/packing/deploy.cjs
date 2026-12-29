@@ -13,36 +13,58 @@ const version = '1.41.0';
 const check = (ok, message) => { if (!ok) throw Error(message); };
 const fingerprint = x => JSON.stringify(x.moduleHashes.map(m => [m.environment, m.path, m.hash]).sort());
 
-function prepare(snapshot, hashes) {
+// Import the deployed default through the module loader. Deployments may
+// export an object literal, a named binding, or a re-export. Leave their
+// existing dependency paths intact instead of resolving against local files.
+async function extendLive(module, extension) {
+  const result = await esbuild.build({
+    stdin: { contents: `
+      import live from 'current-module';
+      export * from 'current-module';
+      ${extension}
+    `, sourcefile: 'extend-' + module.path },
+    bundle: true, write: false, format: 'esm', platform: 'browser', target: 'esnext',
+    logLevel: 'silent',
+    plugins: [{
+      name: 'live-module',
+      setup(build) {
+        build.onResolve({ filter: /^current-module$/ }, () => ({ path: module.path, namespace: 'live' }));
+        build.onLoad({ filter: /.*/, namespace: 'live' }, () => ({ contents: module.source, loader: 'js' }));
+        build.onResolve({ filter: /.*/ }, args => ({ path: args.path, external: true }));
+      },
+    }],
+  });
+  delete module.sourceMap;
+  module.source = result.outputFiles[0].text;
+}
+
+async function prepare(snapshot, hashes) {
   const router = { ...snapshot.modules.find(m => m.path === 'http.js') };
   const schema = { ...snapshot.modules.find(m => m.path === 'schema.js') };
   const current = snapshot.modules.find(m => m.path === 'packing.js');
   check(current?.source && schema.source && router.source, 'Missing required live module.');
   check(!router.source.includes('/packing-share') && !schema.source.includes('packingShares'),
     'Sharing already exists or is partially deployed. Check live modules before continuing.');
-  const getDefault = module => {
-    const name = module.source.match(/export\s*\{\s*(\w+)\s+as\s+default\s*\}/)?.[1];
-    check(name, 'Cannot identify the live export in ' + module.path);
-    delete module.sourceMap;
-    return name;
-  };
   const table = defineTable({ owner: v.string(), tripId: v.string(), token: v.string() })
     .index('by_owner_trip', ['owner', 'tripId']).index('by_token', ['token']);
   const tables = JSON.parse(defineSchema({ packingShares: table }).export()).tables;
-  const schemaName = getDefault(schema);
-  schema.source += `
-    (() => {
-      const previous = ${schemaName}.export.bind(${schemaName});
-      ${schemaName}.export = () => {
-        const result = JSON.parse(previous());
+  await extendLive(schema, `
+    export default {
+      export() {
+        const result = JSON.parse(live.export());
+        if (result.tables.some(t => t.tableName === 'packingShares')) throw Error('Duplicate packingShares');
         result.tables.push(...${JSON.stringify(tables)});
         return JSON.stringify(result);
-      };
-    })();
-  `;
-  const routerName = getDefault(router);
-  router.source = `import {view as packingShareView} from './packingShareHttp.js';\n` + router.source +
-    `\nfor (const method of ['GET', 'OPTIONS']) ${routerName}.route({path:'/packing-share',method,handler:packingShareView});\n`;
+      }
+    };
+  `);
+  await extendLive(router, `
+    import {view as packingShareView} from './packingShareHttp.js';
+    for (const method of ['GET', 'OPTIONS']) {
+      live.route({path:'/packing-share',method,handler:packingShareView});
+    }
+    export default live;
+  `);
   const modules = ['packing', 'packingShareHttp'].map(name => ({
     path: name + '.js', environment: 'isolate',
     source: esbuild.buildSync({
@@ -85,7 +107,11 @@ async function deploy() {
         ...(compress ? { 'Content-Encoding': 'br' } : {}) },
       body: compress ? brotliCompressSync(body) : body,
     });
-    check(response.ok, endpoint + ' failed (' + response.status + ').');
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      const code = String(error.code || '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 70);
+      throw Error(endpoint + ' failed (' + response.status + ') ' + code);
+    }
     return response.json();
   };
   const hashes = await call('/api/get_config_hashes', { version });
@@ -93,11 +119,11 @@ async function deploy() {
     'Live code changed. Rerun against the new version.');
   const snapshot = await call('/api/get_config', { version });
   await unchanged();
-  const request = prepare(snapshot, hashes);
   const backup = fs.mkdtempSync(path.join(os.tmpdir(), 'packing-backup-'));
   fs.chmodSync(backup, 0o700);
   fs.writeFileSync(path.join(backup, 'modules.json'), JSON.stringify(snapshot), { mode: 0o600 });
   console.log('Checked personal deployment. Private backup:', backup);
+  const request = await prepare(snapshot, hashes);
   for (const dryRun of (process.argv.includes('--apply') ? [true, false] : [true])) {
     await unchanged();
     const startPush = await call('/api/deploy2/start_push', { ...request, dryRun }, true);
