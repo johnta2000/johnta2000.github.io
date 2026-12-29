@@ -317,7 +317,8 @@ async function change(ctx, me, op, d) {
     const p = await record(ctx, "posts", d.post);
     if (p.plan || (p.person !== me._id && !me.admin))
       fail("Only the listing owner or organizer can edit this post.");
-    const { type, ...fields } = listing({ ...p, ...d, type: p.type }, p.expires);
+    // Validate only submitted tags. Older posts may still have custom labels.
+    const { type, ...fields } = listing({ ...p, ...d, type: p.type, tags: d.tags }, p.expires);
     const changes = Object.fromEntries(
       Object.entries(fields).filter(([field]) => Object.hasOwn(d, field)),
     );

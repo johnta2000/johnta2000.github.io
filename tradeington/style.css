@@ -242,19 +242,12 @@ p {
   background: none;
   text-decoration: none;
 }
-[data-tag] { --tint: #eef1f6; --ink: #45516a; }
-[data-tag="credit-cards"] { --tint: #ede9fa; --ink: #64419b; }
-[data-tag="airlines"] { --tint: #e5f1ff; --ink: #16579b; }
-[data-tag="hotels"] { --tint: #def4ed; --ink: #17654f; }
-[data-tag="lounges"] { --tint: #fff0d8; --ink: #885311; }
-[data-tag="events"] { --tint: #fce8ec; --ink: #973650; }
-[data-tag="subscriptions"] { --tint: #e1f4f6; --ink: #176472; }
 .tag-link > span {
   display: block;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--tint);
-  color: var(--ink);
+  background: var(--site-panel);
+  color: var(--muted);
   font-size: .76rem;
   line-height: 1.45;
   font-weight: 600;
@@ -283,14 +276,11 @@ p {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.tag-choice:hover span { border-color: var(--ink); }
-.tag-choice input:checked + span { background: var(--tint); color: var(--ink); border-color: currentColor; }
+.tag-choice:hover span { border-color: var(--muted); }
+.tag-choice input:checked + span { background: var(--site-wash); color: var(--green); border-color: currentColor; }
 .tag-choice input:checked + span::before { content: "✓"; font-weight: 700; }
 .tag-choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 .tag-choice input:disabled + span { opacity: .58; cursor: default; }
-#add-tag-label { font-size: .86rem; color: var(--muted); margin: .55rem 0 .35rem; font-weight: 500; }
-#add-tag + .search-select { max-width: 20rem; }
-#tag-status:not(:empty) { display: block; margin-top: .4rem; }
 .listing-amounts {
   display: flex;
   margin-left: auto;

@@ -74,20 +74,17 @@
       : [["Max budget", p.maxBudget]]
     ).filter(([, value]) => value);
   const listingNotes = (p) => [p.terms, p.details].filter(Boolean).join("\n\n");
-  const tagKey = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/-$/, "");
-  function tagChoices() {
-    const choices = new Map();
-    const labels = data.posts.flatMap(p => p.tags || []).sort((a, b) => a.localeCompare(b));
-    for (const label of [...(data.tagOptions || []), ...labels]) {
-      if (!choices.has(tagKey(label))) choices.set(tagKey(label), label);
-    }
-    return choices;
-  }
-  const tagLinks = (p, q) => !p.tags?.length ? "" :
-    `<span class="listing-tags">${p.tags.map((name) => {
-      const tag = tagKey(name);
-      return `<a class="tag-link" data-tag="${esc(tag)}" aria-label="Filter by ${esc(name)}" href="${esc(hash("board", { ...q, tag }))}"><span>${esc(name)}</span></a>`;
+  const tags = new Map([["credit-cards", "Credit cards"], ["airlines", "Airlines"], ["hotels", "Hotels"]]);
+  // Keep previous drafts and cached board responses compatible with the smaller set.
+  const visibleTags = (values = []) => [...tags.values()].filter(name => values.includes(name)).slice(0, 2);
+  function tagLinks(p, q) {
+    const labels = visibleTags(p.tags);
+    if (!labels.length) return "";
+    return `<span class="listing-tags">${labels.map(name => {
+      const tag = name.toLowerCase().replace(" ", "-");
+      return `<a class="tag-link" aria-label="Filter by ${name}" href="${esc(hash("board", { ...q, tag }))}"><span>${name}</span></a>`;
     }).join("")}</span>`;
+  }
   const soldBadge = '<span class="sold-badge">Sold</span>';
   const canMarkSold = (p) => p.managed && p.type === "offer" && p.state !== "Sold";
   const receipts = () => data.receipts || [];
@@ -130,7 +127,7 @@
     const open = [], sold = [], closed = [];
     for (const p of data.posts) {
       if ((q.type && p.type !== q.type) || (mine && !isMyListing(p))) continue;
-      if (q.tag && !p.tags?.some(name => tagKey(name) === q.tag)) continue;
+      if (q.tag && !visibleTags(p.tags).includes(tags.get(q.tag))) continue;
       const status = state(p);
       if (past && status === "Open") continue;
       if (q.scope === "open" && status !== "Open") continue;
@@ -162,8 +159,6 @@
     const mine = q.scope === "mine",
       past = q.scope === "past";
     const clear = { ...q, q: "", type: "", tag: "" };
-    const tags = tagChoices();
-    if (q.tag && !tags.has(q.tag)) tags.set(q.tag, q.tag);
     const results = boardRows(q);
     const openOnly = q.scope === "open";
     const scopeUrl = (filters) =>
@@ -418,6 +413,12 @@
     if (!data) return;
     clearPickers();
     let { view, id, q } = route();
+    if ((view === "board" || view === "post") && q.tag && !tags.has(q.tag)) {
+      // An old brand filter can still be opened as a plain listing search.
+      q.q = [q.q, q.tag.replaceAll("-", " ")].filter(Boolean).join(" ");
+      delete q.tag;
+      history.replaceState(history.state, "", hash(view === "board" ? view : "post/" + id, q));
+    }
     const pastEditor =
       view === "edit" &&
       ([
@@ -548,51 +549,13 @@
     </fieldset>`;
   }
 
-  function tagEditor(form, selected) {
-    const choices = tagChoices();
-    const select = $("add-tag"), box = $("tag-options"), status = $("tag-status");
-    const picked = new Map(selected.map(name => [tagKey(name), name]));
-    const topics = data.tagOptions || [];
-    function render() {
-      const full = picked.size >= 4;
-      const available = new Set([...topics, ...picked.values()]);
-      box.innerHTML = [...available].map(name => {
-        const key = tagKey(name), checked = picked.has(key);
-        return `<label class="tag-choice" data-tag="${esc(key)}"><input type="checkbox" name="tags" value="${esc(name)}"${checked ? " checked" : full ? " disabled" : ""}><span>${esc(name)}</span></label>`;
-      }).join("");
-      select.replaceChildren(new Option("Add a tag…", ""));
-      for (const [id, name] of choices) {
-        if (!picked.has(id)) select.add(new Option(name, name));
-      }
-      select.disabled = full;
-      control.sync();
-      status.textContent = full ? "Four tags selected. Remove one to add another." : "";
-    }
-    function add(raw) {
-      const label = raw.normalize("NFKC").trim().replace(/\s+/g, " ");
-      if (label.length > 24 || !/^[\p{L}\p{N}][\p{L}\p{N} &’'.+-]*$/u.test(label)) {
-        status.textContent = "Use a short tag with letters or numbers, up to 24 characters.";
-        return;
-      }
-      const id = tagKey(label);
-      picked.set(id, choices.get(id) || label);
-      render();
-      box.querySelectorAll("input:checked").forEach(input => {
-        if (tagKey(input.value) === id) input.focus({ preventScroll: true });
-      });
-      form.dispatchEvent(new Event("input"));
-    }
-    const control = picker(select, { onCreate: add, customMaxLength: 24 });
-    select.onchange = () => { if (select.value) add(select.value); };
-    box.onchange = ({ target }) => {
-      const id = tagKey(target.value);
-      if (target.checked) picked.set(id, target.value);
-      else picked.delete(id);
-      render();
-      const focus = [...box.querySelectorAll("input")].find(el => tagKey(el.value) === id);
-      (focus || $("add-tag-trigger")).focus({ preventScroll: true });
-    };
-    render();
+  function tagEditor(values) {
+    const selected = visibleTags(values);
+    return `<fieldset class="tag-editor"><legend>Tags <small>(up to 2)</small></legend>
+      <div id="tag-options">${[...tags.values()].map(name =>
+        `<label class="tag-choice"><input type="checkbox" name="tags" value="${name}"${selected.includes(name) ? " checked" : ""}><span>${name}</span></label>`
+      ).join("")}</div>
+    </fieldset>`;
   }
   function editor(op, q) {
     const listing = q.post ? post(q.post) : null,
@@ -640,7 +603,7 @@
         "text",
         existing.title,
       );
-      const initial = tagChoices().get(q.tag);
+      const initial = tags.get(q.tag);
       field("tags", "Tags", "tags", editingPost ? existing.tags || [] : initial ? [initial] : [], false);
       if (offer) {
         field("value", "Value", "amount", existing.value, false);
@@ -755,6 +718,7 @@
     if (op === "post" || editingPost) {
       // Earlier drafts stored general terms in a separate field.
       for (const values of [draft.values, draft.original]) {
+        if (values?.tags) values.tags = visibleTags(values.tags);
         if (!values || !Object.hasOwn(values, "terms")) continue;
         values.details = listingNotes(values);
         delete values.terms;
@@ -778,13 +742,7 @@
           name = esc(f.name),
           attrs = `id="f-${name}" name="${name}" ${f.required ? "required" : ""}`;
         let input;
-        if (f.type === "tags")
-          return `<fieldset class="tag-editor"><legend>Tags <small>(optional, up to 4)</small></legend>
-            <div id="tag-options"></div>
-            <label for="add-tag" id="add-tag-label">Find or create a tag</label>
-            <select id="add-tag" aria-labelledby="add-tag-label"></select>
-            <small id="tag-status" role="status"></small>
-          </fieldset>`;
+        if (f.type === "tags") return tagEditor(value);
         if (f.type === "select")
           input = `<select ${attrs} aria-label="${esc(f.label)}" aria-labelledby="label-${name}"><option value="">Choose…</option>${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
         else if (f.type === "textarea")
@@ -813,8 +771,17 @@
       `<form id="editor" class="panel">${hint ? `<p>${esc(hint)}</p>` : ""}${inputs}<p class="form-error error" role="alert"></p><div class="actions"><button class="primary" type="submit">${esc(cta)}</button></div></form>` +
       (op === "profile" ? link("edit/notifications", {}, "Email notifications", "back") : "");
     const form = $("editor");
-    form.querySelectorAll("select:not(#add-tag)").forEach(el => picker(el));
-    if ($("add-tag")) tagEditor(form, draft.values.tags ?? fields.find(f => f.name === "tags").value);
+    form.querySelectorAll("select").forEach(el => picker(el));
+    const tagBox = $("tag-options");
+    if (tagBox) {
+      const choices = [...tagBox.querySelectorAll("input")];
+      const updateLimit = () => {
+        const full = choices.filter(input => input.checked).length >= 2;
+        for (const input of choices) input.disabled = full && !input.checked;
+      };
+      tagBox.onchange = updateLimit;
+      updateLimit();
+    }
     const collect = () => {
       const values = new FormData(form);
       if (op === "notifications") return {
@@ -824,7 +791,7 @@
         expirations: values.has("expirations"),
       };
       const result = Object.fromEntries(values);
-      if (form.querySelector(".tag-editor")) result.tags = values.getAll("tags");
+      if (tagBox) result.tags = values.getAll("tags");
       return result;
     };
     if (savedPrefs) {
