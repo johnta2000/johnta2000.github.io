@@ -43,28 +43,40 @@ async function prepare(snapshot, hashes) {
   const schema = { ...snapshot.modules.find(m => m.path === 'schema.js') };
   const current = snapshot.modules.find(m => m.path === 'packing.js');
   check(current?.source && schema.source && router.source, 'Missing required live module.');
-  check(!router.source.includes('/packing-share') && !schema.source.includes('packingShares'),
-    'Sharing already exists or is partially deployed. Check live modules before continuing.');
-  const table = defineTable({ owner: v.string(), tripId: v.string(), token: v.string() })
+  const installed = router.source.includes('/packing-share');
+  const handler = snapshot.modules.find(m => m.path === 'packingShareHttp.js');
+  check(installed === schema.source.includes('packingShares') && installed === !!handler &&
+    (!installed || (router.source.includes('./packingShareHttp.js') && current.source.includes('sharedTrip'))),
+    'Sharing already exists in an unexpected form or is partially deployed. Check live modules before continuing.');
+  const upgraded = installed && handler.source.includes('editSharedTrip');
+  const table = defineTable({ owner: v.string(), tripId: v.string(), token: v.string(), editable: v.optional(v.boolean()) })
     .index('by_owner_trip', ['owner', 'tripId']).index('by_token', ['token']);
-  const tables = JSON.parse(defineSchema({ packingShares: table }).export()).tables;
-  await extendLive(schema, `
-    export default {
-      export() {
-        const result = JSON.parse(live.export());
-        if (result.tables.some(t => t.tableName === 'packingShares')) throw Error('Duplicate packingShares');
-        result.tables.push(...${JSON.stringify(tables)});
-        return JSON.stringify(result);
+  const [definition] = JSON.parse(defineSchema({ packingShares: table }).export()).tables;
+  if (!upgraded) {
+    await extendLive(schema, `
+      export default {
+        export() {
+          const result = JSON.parse(live.export());
+          const existing = result.tables.find(t => t.tableName === 'packingShares');
+          const next = ${JSON.stringify(definition)};
+          if (!!existing !== ${installed}) throw Error('Unexpected packingShares table');
+          if (existing) {
+            const fields = existing.documentType.value;
+            if (!fields.owner || !fields.token || !fields.tripId || fields.editable) throw Error('Unexpected packingShares fields');
+            fields.editable = next.documentType.value.editable;
+          } else result.tables.push(next);
+          return JSON.stringify(result);
+        }
+      };
+    `);
+    await extendLive(router, `
+      import {view as packingShareView} from './packingShareHttp.js';
+      for (const method of ${installed ? "['POST']" : "['GET', 'POST', 'OPTIONS']"}) {
+        live.route({path:'/packing-share',method,handler:packingShareView});
       }
-    };
-  `);
-  await extendLive(router, `
-    import {view as packingShareView} from './packingShareHttp.js';
-    for (const method of ['GET', 'OPTIONS']) {
-      live.route({path:'/packing-share',method,handler:packingShareView});
-    }
-    export default live;
-  `);
+      export default live;
+    `);
+  }
   const modules = ['packing', 'packingShareHttp'].map(name => ({
     path: name + '.js', environment: 'isolate',
     source: esbuild.buildSync({
@@ -136,7 +148,7 @@ async function deploy() {
     }
     check(ready, 'Timed out waiting for schema validation.');
     await unchanged();
-    const result = await call('/api/deploy2/finish_push', { startPush, dryRun, message: 'Share one packing trip by revocable link' }, true);
+    const result = await call('/api/deploy2/finish_push', { startPush, dryRun, message: 'Allow scoped edits on shared packing trips' }, true);
     const diff = result.componentDiffs?.[''];
     check(!diff?.moduleDiff?.removed?.length && !diff?.indexDiff?.removed_indexes?.length &&
       !result.authDiff?.removed?.length && !result.authDiff?.added?.length, 'Unexpected removals or auth changes.');
@@ -152,7 +164,10 @@ async function deploy() {
     check(preflight.status === 204 && preflight.headers.get('access-control-allow-origin') === origin, 'Check the live OPTIONS route.');
     const invalid = await fetch(endpoint, { headers: { Origin: origin, 'X-Packing-Token': 'invalid' } });
     check(invalid.status === 404 && await invalid.text() === 'null', 'Check invalid guest access.');
-    console.log('Packing sharing deployed and verified. Reload Packing to see Share.');
+    const denied = await fetch(endpoint, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json',
+      'X-Packing-Token': 'invalid' }, body: '{}' });
+    check(denied.status === 404 && preflight.headers.get('access-control-allow-methods')?.includes('POST'), 'Check guest write protection.');
+    console.log('Packing backend deployed. Verified the share route and rejected invalid reads and writes.');
   }
 }
 

@@ -24,7 +24,7 @@ import { attachment as paymentAttachment, preflight as paymentPreflight } from "
 import { view as sharedQuestionView, screenshot as sharedQuestionScreenshot, preflight as sharedQuestionPreflight } from "./paymentQuestionShareHttp";
 
 const http = httpRouter();
-for (const method of ["GET", "OPTIONS"] as const) http.route({ path: "/packing-share", method, handler: sharedPacking });
+for (const method of ["GET", "POST", "OPTIONS"] as const) http.route({ path: "/packing-share", method, handler: sharedPacking });
 for (const method of ["GET", "OPTIONS"] as const) http.route({ path: "/video-file", method, handler: videoFile });
 for (const method of ["POST", "OPTIONS"] as const) http.route({path: "/contact-share", method, handler: contactShare});
 http.route({path:'/bank-archive-pdf',method:'GET',handler:bankPdf});

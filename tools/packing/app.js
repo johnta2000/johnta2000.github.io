@@ -427,6 +427,37 @@
       if (migrated) save();
       render();
     },
+    sync(saved) {
+      if (!state || !saved || storageUnreadable || pendingDelete || $('share-dialog')?.open) return false;
+      if (document.querySelector('.item-name:not([hidden])')) return false;
+      const focused = document.activeElement;
+      const editingTitle = focused === $('trip-name');
+      const drafts = Array.from(document.querySelectorAll('.add-item input'), input => ({
+        value: input.value, focused: input === focused,
+      }));
+      const sameTrip = state.activeId === saved.activeId;
+      if (!sameTrip && (editingTitle || drafts.some(d => d.value))) return false;
+      state = JSON.parse(JSON.stringify(saved));
+      render();
+      const restore = input => {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+      };
+      if (editingTitle && $('trip-name')) {
+        $('trip-name').value = focused.value;
+        restore($('trip-name'));
+      } else if (focused?.id) {
+        $(focused.id)?.focus({ preventScroll: true });
+      }
+      if (sameTrip) document.querySelectorAll('.add-item input').forEach((input, i) => {
+        const draft = drafts[i];
+        if (!draft) return;
+        input.value = draft.value;
+        input.nextElementSibling.disabled = !draft.value.trim();
+        if (draft.focused) restore(input);
+      });
+      return true;
+    },
     lock() {
       sharing?.lock();
       sharing = null;

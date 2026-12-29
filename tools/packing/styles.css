@@ -202,6 +202,7 @@ dialog p { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 #share-close { font-size: 25px; width: 44px; margin-right: -10px; padding: 0; color: var(--muted); border-color: transparent; }
 #share-name { overflow-wrap: anywhere; }
 #share-description { margin: 5px 0 20px; line-height: 1.6; }
+#share-editing { margin-bottom: 12px; min-height: 44px; }
 #share-url { display: block; width: 100%; min-height: 46px; padding: 10px; font-size: 16px; border: 1px solid var(--site-control-line); border-radius: 8px; background: var(--site-panel); }
 #share-dialog .dialog-actions { justify-content: space-between; margin-top: 15px; flex-wrap: wrap; }
 #share-create { width: 100%; }

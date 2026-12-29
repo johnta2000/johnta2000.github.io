@@ -16,6 +16,7 @@ export const packingTables = {
     owner: v.string(),
     tripId: v.string(),
     token: v.string(),
+    editable: v.optional(v.boolean()),
   }).index("by_owner_trip", ["owner", "tripId"]).index("by_token", ["token"]),
   packingWorkspaces: defineTable({
     owner: v.string(),

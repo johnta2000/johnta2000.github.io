@@ -6,8 +6,73 @@
   let epoch = 0, version = 0, ready = false;
   let queued = null, saving = null, paused = false, lastDraft = null;
 
+  let baseline, poll, watching = false;
+
+  // Only rebase remote item edits. Other workspace changes and conflicting
+  // edits to the same field still use the existing draft recovery flow.
+  function mergeItems(base, local, remote) {
+    if (!base?.trips || !local?.trips || !remote?.trips) return null;
+    const shape = state => JSON.stringify(state, (key, value) => key === 'items' ? [] : value);
+    if (shape(base) !== shape(remote) || JSON.stringify(base.template) !== JSON.stringify(remote.template)) return null;
+    const merged = JSON.parse(JSON.stringify(local));
+    for (const trip of remote.trips) {
+      const old = base.trips.find(t => t.id === trip.id);
+      const next = merged.trips.find(t => t.id === trip.id);
+      if (!old || !next) return null;
+      for (const section of trip.sections) {
+        const before = old.sections.find(s => s.id === section.id);
+        const after = next.sections.find(s => s.id === section.id);
+        if (!before || !after) return null;
+        for (const item of before.items) {
+          const theirs = section.items.find(i => i.id === item.id);
+          const ours = after.items.find(i => i.id === item.id);
+          if (!theirs || !ours) {
+            const kept = theirs || ours;
+            if (kept && (kept.label !== item.label || kept.packed !== item.packed)) return null;
+            if (!theirs) after.items = after.items.filter(i => i.id !== item.id);
+            continue;
+          }
+          for (const key of ['label', 'packed']) {
+            if (theirs[key] === item[key]) continue;
+            if (ours[key] !== item[key] && ours[key] !== theirs[key]) return null;
+            ours[key] = theirs[key];
+          }
+        }
+        for (const item of section.items) {
+          if (!before.items.some(i => i.id === item.id)) after.items.push(item);
+        }
+      }
+    }
+    return merged;
+  }
+
+  function schedule() {
+    clearTimeout(poll);
+    if (ready && watching && !document.hidden) {
+      poll = setTimeout(refresh, 5000);
+    }
+  }
+
+  async function refresh() {
+    const generation = epoch, expected = version;
+    if (!ready || !watching || document.hidden) return;
+    try {
+      if (queued || saving || paused) return;
+      const result = await call('query', 'read', {}, session);
+      if (generation !== epoch || version !== expected || queued || saving || paused) return;
+      if (result.version > version && window.PackingApp.sync(result.state)) {
+        baseline = result.state;
+        version = result.version;
+        message('save-status', 'Updated from the shared checklist.');
+      }
+    } catch { /* Keep the local view and retry on the next poll. */ }
+    finally { if (generation === epoch) schedule(); }
+  }
+
   function message(id, text) { $(id).textContent = text; }
   function clearPrivate() {
+    clearTimeout(poll);
+    watching = false; baseline = null;
     ready = false; queued = null; saving = null; paused = false; lastDraft = null;
     window.PackingApp.lock();
     $('app').hidden = true; $('add-trip').hidden = true;
@@ -55,14 +120,28 @@
     paused = false;
     $('save-actions').hidden = true; $('storage-error').hidden = true;
     try {
+      let retries = 0;
       while (queued && generation === epoch) {
         const state = queued; queued = null;
         try {
           const result = await call('mutation', 'save', { state, expectedVersion: version }, activeSession);
           if (generation !== epoch) return;
           version = result.version;
+          baseline = state;
+          retries = 0;
         } catch (error) {
           if (generation !== epoch) return;
+          if (watching && /changed on another device/i.test(error.message) && retries++ < 3) {
+            const latest = await call('query', 'read', {}, activeSession).catch(() => null);
+            if (generation !== epoch) return;
+            const merged = latest && mergeItems(baseline, queued || state, latest.state);
+            if (merged && window.PackingApp.sync(merged)) {
+              baseline = latest.state;
+              version = latest.version;
+              queued = lastDraft = merged;
+              continue;
+            }
+          }
           queued ||= state;
           lastDraft = queued;
           paused = true;
@@ -91,7 +170,9 @@
       args = { ...args, expectedVersion: version };
     }
     if (!ready || !session || generation !== epoch) throw Error('Signed out');
-    return call(name === 'getShare' ? 'query' : 'mutation', name, args, session);
+    const result = await call(name === 'getShare' ? 'query' : 'mutation', name, args, session);
+    if (generation === epoch && result?.editable) { watching = true; schedule(); }
+    return result;
   }
 
   async function sessionChanged(state) {
@@ -125,6 +206,9 @@
       const result = await call('query', 'read', {}, session);
       if (generation !== epoch) return;
       version = result.version; ready = true;
+      baseline = result.state;
+      watching = !!result.sharedTripIds?.length;
+      schedule();
       message('save-status', 'All changes saved. Available on your other devices.');
       // Older deployments lack the share routes. Keep normal packing available during rollout.
       window.PackingApp.open({
@@ -166,6 +250,11 @@
   window.addEventListener('beforeunload', event => { if (saving || queued) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('online', () => { if (paused && queued && !$('retry-save').hidden) { paused = false; void flush(); } });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+  document.addEventListener?.('visibilitychange', () => {
+    clearTimeout(poll);
+    if (!document.hidden) void refresh();
+  });
 
   async function start() {
     clearPrivate();

@@ -1,4 +1,4 @@
-import { internalQuery, mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { v, type Infer } from "convex/values";
 import { packingState } from "./packingTables";
@@ -88,27 +88,40 @@ export const save = mutation({
 const validToken = (token: string) => /^[a-f0-9]{64}$/.test(token);
 
 export const getShare = query({
-  args: { tripId: v.string() },
-  handler: async (ctx, { tripId }) => {
+  args: { tripId: v.string(), details: v.optional(v.boolean()) },
+  handler: async (ctx, { tripId, details }) => {
     const owner = await requirePackingOwner(ctx);
-    return (await tripShare(ctx, owner, tripId))?.token ?? null;
+    const link = await tripShare(ctx, owner, tripId);
+    if (!link) return null;
+    return details ? { token: link.token, editable: !!link.editable } : link.token;
   },
 });
 
 export const createShare = mutation({
-  args: { tripId: v.string(), token: v.string(), expectedVersion: v.number() },
-  handler: async (ctx, { tripId, token, expectedVersion }) => {
+  args: { tripId: v.string(), token: v.string(), expectedVersion: v.number(), editable: v.optional(v.boolean()) },
+  handler: async (ctx, { tripId, token, expectedVersion, editable }) => {
     const owner = await requirePackingOwner(ctx);
     const record = await workspace(ctx, owner);
     if (!record || record.version !== expectedVersion) throw Error("Your checklist changed on another device.");
     if (tripId === "default" || !record.state.trips.some(trip => trip.id === tripId)) throw Error("Trip not found.");
     const existing = await tripShare(ctx, owner, tripId);
-    if (existing) return existing.token;
+    if (existing) return editable === undefined ? existing.token : { token: existing.token, editable: !!existing.editable };
     if (!validToken(token) || await ctx.db.query("packingShares").withIndex("by_token", q => q.eq("token", token)).unique()) {
       throw Error("Invalid share link.");
     }
-    await ctx.db.insert("packingShares", { owner, tripId, token });
-    return token;
+    await ctx.db.insert("packingShares", { owner, tripId, token, editable: !!editable });
+    return editable === undefined ? token : { token, editable };
+  },
+});
+
+export const setShareEditing = mutation({
+  args: { tripId: v.string(), token: v.string(), editable: v.boolean() },
+  handler: async (ctx, { tripId, token, editable }) => {
+    const owner = await requirePackingOwner(ctx);
+    const link = await tripShare(ctx, owner, tripId);
+    if (!link || link.token !== token) throw Error("Sharing changed on another device.");
+    await ctx.db.patch(link._id, { editable });
+    return { token, editable };
   },
 });
 
@@ -123,22 +136,76 @@ export const revokeShare = mutation({
   },
 });
 
-// The public HTTP endpoint can only resolve a link to this projection.
+type Trip = Infer<typeof packingState>["trips"][number];
+
+async function resolveShare(ctx: QueryCtx, token: string) {
+  if (!validToken(token)) return null;
+  const link = await ctx.db.query("packingShares").withIndex("by_token", q => q.eq("token", token)).unique();
+  if (!link || link.owner !== OWNER_EMAIL) return null;
+  const record = await workspace(ctx, link.owner);
+  const trip = record?.state.trips.find(t => t.id === link.tripId);
+  return record && trip ? { record, trip, editable: !!link.editable } : null;
+}
+
+function project(trip: Trip, editable: boolean) {
+  return {
+    name: trip.name,
+    ...(editable ? { editable: true } : {}),
+    sections: trip.sections.map(section => ({
+      ...(editable ? { id: section.id } : {}),
+      name: section.name,
+      items: section.items.map(({ id, label, packed }) => ({ ...(editable ? { id } : {}), label, packed })),
+    })),
+  };
+}
+
 export const sharedTrip = internalQuery({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    if (!validToken(token)) return null;
-    const link = await ctx.db.query("packingShares").withIndex("by_token", q => q.eq("token", token)).unique();
-    if (!link || link.owner !== OWNER_EMAIL) return null;
-    const record = await workspace(ctx, link.owner);
-    const trip = record?.state.trips.find(trip => trip.id === link.tripId);
-    if (!trip) return null;
-    return {
-      name: trip.name,
-      sections: trip.sections.map(section => ({
-        name: section.name,
-        items: section.items.map(({ label, packed }) => ({ label, packed })),
-      })),
-    };
+    const share = await resolveShare(ctx, token);
+    return share ? project(share.trip, share.editable) : null;
+  },
+});
+
+// Resolve permissions and apply one item change in the same transaction.
+// The caller never supplies a trip, workspace, or replacement checklist.
+const target = { sectionId: v.string(), itemId: v.string(), previous: v.string() };
+export const editSharedTrip = internalMutation({
+  args: {
+    token: v.string(),
+    edit: v.union(
+      v.object({ action: v.literal("add"), sectionId: v.string(), label: v.string() }),
+      v.object({ action: v.literal("check"), ...target, packed: v.boolean() }),
+      v.object({ action: v.literal("rename"), ...target, label: v.string() }),
+      v.object({ action: v.literal("remove"), ...target, packed: v.boolean() }),
+    ),
+  },
+  handler: async (ctx, { token, edit }) => {
+    const share = await resolveShare(ctx, token);
+    if (!share) return null;
+    const { record, trip, editable } = share;
+    if (!editable) return { error: 403 };
+    const section = trip.sections.find(s => s.id === edit.sectionId);
+    if (!section) return { error: 409 };
+    if ("label" in edit && (!edit.label.trim() || edit.label.length > 150)) return { error: 400 };
+    if (edit.action === "add") {
+      if (section.items.length >= 200) return { error: 400 };
+      section.items.push({ id: crypto.randomUUID(), label: edit.label.trim(), packed: false });
+    } else {
+      const item = section.items.find(i => i.id === edit.itemId);
+      if (!item || item.label !== edit.previous) return { error: 409 };
+      if (edit.action === "check") {
+        if (item.packed === edit.packed) return project(trip, true);
+        item.packed = edit.packed;
+      } else if (edit.action === "rename") {
+        item.label = edit.label.trim();
+      } else {
+        if (item.packed !== edit.packed) return { error: 409 };
+        section.items = section.items.filter(i => i !== item);
+      }
+    }
+    validateState(record.state);
+    await ctx.db.patch(record._id, { state: record.state, version: record.version + 1, updatedAt: Date.now() });
+    return project(trip, true);
   },
 });
