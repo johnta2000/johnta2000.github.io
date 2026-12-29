@@ -72,8 +72,7 @@
   const currentReceipt = (postId) => receipts().find(
     (r) => r.post === postId && (r.status === "Pending" || r.status === "Confirmed"),
   );
-  const row = (p, q) => {
-    const status = state(p);
+  const row = (p, q, status) => {
     const request = p.type === "request";
     const subtitle = [p.seller];
     let detail = "";
@@ -105,23 +104,24 @@
     const words = (q.q || "").toLowerCase().trim().split(/\s+/).filter(Boolean);
     const mine = q.scope === "mine",
       past = q.scope === "past";
-    const matches = data.posts.filter(
-      (p) =>
-        (!q.type || p.type === q.type) &&
-        (!mine || isMyListing(p)) &&
-        (!past || state(p) !== "Open") &&
-        (q.scope !== "open" || state(p) === "Open") &&
-        words.every((w) =>
-          [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, state(p)]
-            .join(" ")
-            .toLowerCase()
-            .includes(w),
-        ),
-    );
+    // Keep the server's newest-first order within each group.
+    const open = [], sold = [], closed = [];
+    for (const p of data.posts) {
+      if ((q.type && p.type !== q.type) || (mine && !isMyListing(p))) continue;
+      const status = state(p);
+      if (past && status === "Open") continue;
+      if (q.scope === "open" && status !== "Open") continue;
+      if (words.length) {
+        const text = [p.title, p.terms, p.details, p.seller, p.expires, p.value, p.askingPrice, p.maxBudget, status]
+          .join(" ").toLowerCase();
+        if (!words.every((word) => text.includes(word))) continue;
+      }
+      const group = status === "Open" ? open : status === "Sold" ? sold : closed;
+      group.push(row(p, q, status));
+    }
+    const matches = open.concat(sold, closed);
     const html =
-      matches
-        .map((p) => row(p, q))
-        .join("") ||
+      matches.join("") ||
       summary(
         words.length || q.type
           ? "No listings match these filters."
