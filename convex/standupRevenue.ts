@@ -31,6 +31,28 @@ export const load = query({args:{teamId:v.string(),date:v.string()},handler:asyn
  const previous=[...history].reverse().find(row=>row.date<args.date)||null;
  return {selected,previous,history,target,draft};
 }});
+
+// A report is cumulative within its month. Use the last reported day, even
+// when there is no report on the last calendar day or a correction lowered it.
+export const annual = query({
+  args: { teamId: v.string(), year: v.string() },
+  handler: async (ctx, { teamId, year }) => {
+    await authorize(ctx, teamId);
+    if (!/^\d{4}$/.test(year)) throw Error("Choose a valid year.");
+    const months = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+      const month = year + "-" + String(index + 1).padStart(2, "0");
+      const report = await ctx.db.query("standupRevenueSnapshots")
+        .withIndex("by_month", q => q.eq("teamId", teamId).eq("month", month))
+        .order("desc").first();
+      if (!report) return null;
+      const { date, totalCents, values } = report;
+      const target = await targetFor(ctx, teamId, month);
+      return { date, totalCents, values, targetCents: target?.targetCents ?? null };
+    }));
+    return months.filter(month => month !== null);
+  },
+});
+
 const draftArgs={teamId:v.string(),date:v.string(),values:revenueValues,targetCents:revenueNumber,baseVersion:revenueNumber,baseTargetVersion:revenueNumber};
 export const saveDraft = mutation({args:{...draftArgs,expectedDraftVersion:revenueNumber},handler:async(ctx,args)=>{
  const user=await authorize(ctx,args.teamId);dateCheck(args.date);valuesCheck(args.values);numberCheck(args.targetCents);

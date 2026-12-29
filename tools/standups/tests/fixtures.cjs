@@ -37,6 +37,15 @@ async function openStandups(browser, width, height = 844, { platform, fathomNote
     if (endpoint === 'standupRevenue:load') {
       const month=args.date.slice(0,7), history=[...revenue.snapshots.values()].filter(row=>row.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
       value={selected:revenue.snapshots.get(args.date)||null,previous:[...history].reverse().find(row=>row.date<args.date)||null,history,target:revenue.targets.get(month)||null,draft:revenue.drafts.get(args.date)||null};
+    } else if (endpoint === 'standupRevenue:annual') {
+      if (controls.failAnnual) return route.fulfill({json:{status:'error', errorMessage:'Synthetic annual failure'}});
+      const latest = new Map();
+      for (const row of revenue.snapshots.values()) {
+        const month = row.date.slice(0, 7);
+        if (!month.startsWith(args.year + '-') || latest.get(month)?.date > row.date) continue;
+        latest.set(month, {...row,targetCents:revenue.targets.get(month)?.targetCents ?? null});
+      }
+      value = [...latest.values()].sort((a,b)=>a.date.localeCompare(b.date));
     } else if (endpoint === 'standupRevenue:saveDraft') {
       if(controls.failRevenueDraft)return route.fulfill({json:{status:'error',errorMessage:'Synthetic revenue draft failure'}});
       const current=revenue.drafts.get(args.date);

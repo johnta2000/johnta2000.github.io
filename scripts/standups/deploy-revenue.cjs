@@ -7,6 +7,7 @@ const {v}=require('convex/values');
 const esbuild=require('esbuild');
 const repo=path.resolve(__dirname,'../..');
 const apply=process.argv.includes('--apply');
+const functionsOnly=process.argv.includes('--functions-only');
 (async()=>{
  const config=JSON.parse(fs.readFileSync(path.join(os.homedir(),'.convex/config.json'),'utf8'));
  const auth=await fetch('https://api.convex.dev/api/deployment/authorize_within_current_project',{method:'POST',headers:{Authorization:`Bearer ${config.accessToken}`,'Content-Type':'application/json','Convex-Client':'npm-cli-1.41.0'},body:JSON.stringify({selectedDeploymentName:'rapid-shark-565',projectSelection:{kind:'teamAndProjectSlugs',teamSlug:'john-ta-af559',projectSlug:'john-ta-projects'}})});
@@ -24,20 +25,25 @@ const apply=process.argv.includes('--apply');
  const backups=fs.mkdtempSync('/private/tmp/standup-revenue-backup-');
  fs.chmodSync(backups,0o700);
  fs.writeFileSync(path.join(backups,'modules.json'),JSON.stringify(snapshot),{mode:0o600});
- const Module=require('node:module');
- const tableCode=esbuild.buildSync({entryPoints:[path.join(repo,'convex/standupRevenueTables.ts')],bundle:true,write:false,format:'cjs',platform:'node',external:['convex/server','convex/values']}).outputFiles[0].text;
- const compiled=new Module(path.join(repo,'revenue-tables.cjs'));compiled.filename=path.join(repo,'revenue-tables.cjs');compiled.paths=Module._nodeModulePaths(repo);compiled._compile(tableCode,compiled.filename);
- const tables=JSON.parse(defineSchema(compiled.exports.standupRevenueTables).export()).tables;
  const schema={...snapshot.modules.find(m=>m.path==='schema.js')};
- if(!schema.source)throw Error('Missing schema');delete schema.sourceMap;
- const schemaCode=esbuild.transformSync(schema.source,{format:'cjs',target:'esnext'}).code;
- const deployed=new Module(path.join(repo,'deployed-schema.cjs'));deployed.filename=path.join(repo,'deployed-schema.cjs');deployed.paths=Module._nodeModulePaths(repo);deployed._compile(schemaCode,deployed.filename);
- const previous=JSON.parse(deployed.exports.default.export());
- const names=new Set(tables.map(t=>t.tableName));
- const merged={...previous,tables:previous.tables.filter(t=>!names.has(t.tableName)).concat(tables)};
- for(const existing of previous.tables)if(!names.has(existing.tableName)&&!merged.tables.some(t=>JSON.stringify(t)===JSON.stringify(existing)))throw Error('An unrelated table changed');
- schema.source=`const active=${JSON.stringify(JSON.stringify(merged))}; export default {export(){return active;}};`;
- const modules=['standupRevenue'].map(name=>({path:name+'.js',environment:'isolate',source:esbuild.buildSync({entryPoints:[path.join(repo,'convex',name+'.ts')],bundle:true,write:false,format:'esm',platform:'browser',target:'esnext'}).outputFiles[0].text}));
+ if(!schema.source)throw Error('Missing schema');
+ if(functionsOnly){
+  if(!snapshot.modules.some(m=>m.path==='standupRevenue.js'))throw Error('Install revenue tables first');
+ }else{
+  const Module=require('node:module');
+  const tableCode=esbuild.buildSync({entryPoints:[path.join(repo,'convex/standupRevenueTables.ts')],bundle:true,write:false,format:'cjs',platform:'node',external:['convex/server','convex/values']}).outputFiles[0].text;
+  const compiled=new Module(path.join(repo,'revenue-tables.cjs'));compiled.filename=path.join(repo,'revenue-tables.cjs');compiled.paths=Module._nodeModulePaths(repo);compiled._compile(tableCode,compiled.filename);
+  const tables=JSON.parse(defineSchema(compiled.exports.standupRevenueTables).export()).tables;
+  delete schema.sourceMap;
+  const schemaCode=esbuild.transformSync(schema.source,{format:'cjs',target:'esnext'}).code;
+  const deployed=new Module(path.join(repo,'deployed-schema.cjs'));deployed.filename=path.join(repo,'deployed-schema.cjs');deployed.paths=Module._nodeModulePaths(repo);deployed._compile(schemaCode,deployed.filename);
+  const previous=JSON.parse(deployed.exports.default.export());
+  const names=new Set(tables.map(t=>t.tableName));
+  const merged={...previous,tables:previous.tables.filter(t=>!names.has(t.tableName)).concat(tables)};
+  for(const existing of previous.tables)if(!names.has(existing.tableName)&&!merged.tables.some(t=>JSON.stringify(t)===JSON.stringify(existing)))throw Error('An unrelated table changed');
+  schema.source=`const active=${JSON.stringify(JSON.stringify(merged))}; export default {export(){return active;}};`;
+ }
+ const modules=['standupRevenue'].map(name=>({path:name+'.js',environment:'isolate',source:esbuild.buildSync({entryPoints:[path.join(repo,'convex',name+'.ts')],bundle:true,write:false,format:'esm',nodePaths:require.resolve.paths('convex'),platform:'browser',target:'esnext'}).outputFiles[0].text}));
  const replaced=new Set(['schema.js',...modules.map(m=>m.path)]);
  const request={dryRun:!apply,functions:snapshot.config.functions,appDefinition:{definition:null,dependencies:[],schema,changedModules:modules,unchangedModuleHashes:hashes.moduleHashes.filter(m=>!replaced.has(m.path)).map(m=>({path:m.path,environment:m.environment,sha256:m.hash})),udfServerVersion:snapshot.udfServerVersion},componentDefinitions:[],nodeDependencies:[]};
  const start=await call('/api/deploy2/start_push',request,true);
@@ -52,7 +58,7 @@ const apply=process.argv.includes('--apply');
  const latest=await call('/api/get_config_hashes',{version:'1.41.0'});
  const fingerprint=x=>JSON.stringify(x.moduleHashes.map(m=>[m.path,m.hash]).sort());
  if(fingerprint(latest)!==fingerprint(hashes))throw Error('Production changed during preparation; retry against latest');
- const diff=await call('/api/deploy2/finish_push',{startPush:start,dryRun:!apply,message:'Add shared standup revenue snapshots and recoverable drafts'},true);
+ const diff=await call('/api/deploy2/finish_push',{startPush:start,dryRun:!apply,message:functionsOnly?'Update Standup revenue queries':'Add shared standup revenue snapshots and recoverable drafts'},true);
  // Never print startPush, which contains environment variables.
  fs.writeFileSync(path.join(backups,'deployment-diff.json'),JSON.stringify(diff),{mode:0o600});
  const component=diff.componentDiffs?.[''];

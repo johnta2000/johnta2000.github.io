@@ -12,6 +12,133 @@ function report(date,amounts){
  return {date,values,totalCents:M.total(values),version:1,updatedAt:Date.now()};
 }
 
+test('annual reporting uses integer cents including zero months and omits gaps from averages',()=>{
+ const jan=report('2026-01-23',{bofa:20001,bofaMonthly:5000000,compliance:3000});
+ const apr=report('2026-04-30',{nextcard:0});
+ const summary=M.annualSummary([jan,apr]);
+ assert.equal(summary.totalCents,5023001);
+ assert.equal(summary.averageCents,2511501);
+ assert.equal(summary.best.date,jan.date);
+ assert.deepEqual(summary.sources.map(s=>s.cents),[3000,5020001,0]);
+ assert.equal(M.annualSummary([]).averageCents,null);
+ assert.equal(M.periodDate('2028-03-31',-1,false,'2028-03-31'),'2028-02-29');
+ assert.equal(M.periodDate('2026-12-31',1,false,'2027-01-06'),'2027-01-06');
+ assert.equal(M.periodDate('2026-12-31',1,true,'2027-01-06'),'2027-01-06');
+ assert.equal(M.periodDate('2028-02-29',-1,true,'2028-02-29'),'2027-12-31');
+});
+
+function annualStore(){
+ const rows=[
+  report('2024-02-29',{compliance:15000}),
+  report('2025-01-28',{chase:20000,bofa:10000,bofaMonthly:30000}),
+  report('2025-01-03',{bofa:90000}),
+  report('2025-03-24',{compliance:5000,nextcard:10000}),
+  report('2025-03-01',{nextcard:5000}),
+  report('2026-02-01',{bofa:20000}),
+ ];
+ return {
+  snapshots:new Map(rows.map(row=>[row.date,row])),
+  targets:new Map([['2025-01',{targetCents:120000,version:1}]]),
+  drafts:new Map([['2025-01-31',{values:{...M.empty(),bofa:6000000},version:1}]]),
+ };
+}
+
+test('annual links, month drill-down and history restore at desktop and phone widths',async()=>{
+ const browser=await launch();
+ try{for(const width of [390,1440]){
+  const revenueStore=annualStore(),url='http://localhost/?view=general&date=2025-03-24';
+  const {page,errors,mutations}=await openStandups(browser,width,900,{url,revenueStore});
+  const metrics=page.locator('#rf-annual .rf-total'),curve=page.locator('#revenueChart svg');
+  const jan=page.locator('[data-month="2025-01"]');
+  assert.ok(await curve.isVisible());
+  const box=await curve.boundingBox();
+  assert.ok(box.y<800 && box.width>width*.45, 'The monthly graph is in the first screen and spans the card');
+  await page.locator('#rf-annual-tab').click();
+  await jan.waitFor();
+  assert.ok(await curve.isHidden());
+  assert.deepEqual(await metrics.allTextContents(),['$750','$375','$600']);
+  assert.equal(await page.locator('.rf-year-row').count(),2);
+  assert.match(await jan.innerText(),/50.0% of target/);
+  assert.equal(await page.locator('#rf-asof').textContent(),'2 of 12 months reported');
+  const link=page.url();
+  assert.equal(new URL(link).searchParams.get('revenue'),'annual');
+  const copy=await openStandups(browser,width,900,{url:link,revenueStore});
+  await copy.page.locator('[data-month="2025-03"]').waitFor();
+  assert.deepEqual(await copy.page.locator('#rf-annual .rf-total').allTextContents(),['$750','$375','$600']);
+  await copy.page.close();
+  await page.reload();await jan.waitFor();
+  await jan.click();
+  await page.waitForFunction(()=>navigationReady&&!restoringNavigation&&revenueController.mode==='summary'&&els.date.value==='2025-01-28');
+  assert.equal(await page.locator('#rf-total').textContent(),'$600');
+  await page.goBack();await jan.waitFor();
+  await page.goForward();await curve.waitFor();
+  assert.equal(await page.locator('#standupDate').inputValue(),'2025-01-28');
+  await page.goBack();await jan.waitFor();
+  await page.locator('#rf-previous').click();
+  await page.locator('[data-month="2024-02"]').waitFor();
+  assert.equal(await metrics.first().textContent(),'$150');
+  await page.locator('#rf-next').click();
+  await jan.waitFor();
+  await page.locator('#rf-monthly-tab').click();
+  await page.locator('#revenueEmpty').waitFor();
+  await page.locator('#rf-annual-tab').click();
+  await jan.waitFor();
+  await assertNoOverflow(page);
+  assert.deepEqual(mutations,[]);
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }}finally{await browser.close();}
+});
+
+test('annual loading errors retry and publishing a new snapshot refreshes the annual report',async()=>{
+ const browser=await launch();
+ try{
+  const {page,controls,errors}=await openStandups(browser,1440,900,{
+   revenueStore:annualStore(),url:'http://localhost/?view=general&date=2025-03-24',
+  });
+  controls.failAnnual=true;
+  await page.locator('#rf-annual-tab').click();
+  const retry=page.locator('#rf-annual button');await retry.waitFor();
+  controls.failAnnual=false;await retry.click();
+  await page.locator('.rf-year-row').first().waitFor();
+  await page.locator('#rf-monthly-tab').click();
+  await page.locator('#rf-update').click();
+  await page.locator('#rf-compliance').fill('100');
+  await page.locator('#rf-save').click();
+  await page.waitForFunction(()=>document.querySelector('#rf-status').textContent==='Update saved for the team.');
+  await page.locator('#rf-annual-tab').click();
+  await page.locator('.rf-year-row').first().waitFor();
+  assert.equal(await page.locator('#rf-annual .rf-total').first().textContent(),'$800');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('monthly links, dated points, empty days and missing years stay navigable',async()=>{
+ const browser=await launch();
+ try{
+  const {page,errors,mutations}=await openStandups(browser,320,860,{
+   revenueStore:annualStore(),url:'http://localhost/?view=general&date=2025-02-15',
+  });
+  await page.locator('#rf-next').click();
+  await page.locator('#revenueChart svg').waitFor();
+  assert.equal(await page.locator('#standupDate').inputValue(),'2025-03-31');
+  await page.locator('.rf-point').first().focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>!restoringNavigation && els.date.value==='2025-03-01');
+  assert.equal(await page.locator('#rf-total').textContent(),'$50');
+  await page.goBack();await page.waitForFunction(()=>!restoringNavigation && els.date.value==='2025-03-31');
+  await page.goForward();await page.waitForFunction(()=>!restoringNavigation && els.date.value==='2025-03-01');
+  await page.goto('http://localhost/?view=general&date=2025-01-01');
+  await page.locator('#revenueEmpty a').click();
+  await page.waitForFunction(()=>!restoringNavigation && els.date.value==='2025-01-28');
+  await page.goto('http://localhost/?view=general&date=2023-02-10&revenue=annual');
+  await page.locator('#rf-annual .rf-empty').waitFor();
+  assert.equal(await page.locator('.rf-year-row').count(),0);
+  await assertNoOverflow(page);
+  assert.deepEqual(errors,[]);assert.deepEqual(mutations,[]);
+ }finally{await browser.close();}
+});
+
 test('month-end pace uses elapsed days, excludes new fixed fees and respects leap years',()=>{
  const first=report('2028-02-03',{compliance:50000,chase:30000});
  const last=report('2028-02-13',{compliance:60000,bofaMonthly:100000,chase:40004});

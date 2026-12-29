@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Instrument+Sans:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=STIX+Two+Text:wght@400;500;600&amp;display=swap" />
     <link rel="stylesheet" href="./styles.css?v=20261228-standup" />
     <link rel="stylesheet" href="./daybook.css?v=20261228-standup" />
-    <link rel="stylesheet" href="./daybook-general.css?v=20261228-standup" />
+    <link rel="stylesheet" href="./daybook-general.css?v=20261229-charts" />
     <link rel="stylesheet" href="./daybook-plan.css?v=20261228-standup" />
     <link rel="stylesheet" href="../../assets/css/clerk-auth.css?v=20261011-otp1">
   <link rel="stylesheet" media="(scripting: enabled)" href="/assets/css/session-opening.css?v=20261212-1">
@@ -130,38 +130,55 @@
    <div class="rf-heading">
     <div class="rf-heading-title">
      <h3 id="rf-title">Revenue</h3>
-     <p class="rf-month" id="rf-asof">Loading revenue…</p>
-     <span class="rf-muted" id="rf-saved"></span>
+     <nav class="rf-views" aria-label="Revenue view">
+      <a id="rf-monthly-tab" aria-current="page">Monthly</a>
+      <a id="rf-annual-tab">Annual</a>
+     </nav>
     </div>
     <div class="rf-heading-actions">
      <button id="rf-slack" class="cursor-interaction" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Copy for Slack</button>
      <button id="rf-update" disabled class="rf-update cursor-interaction" type="button" aria-expanded="false" aria-controls="rf-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg>Update numbers</button>
     </div>
    </div>
+   <div class="rf-period">
+    <nav class="rf-period-nav" aria-label="Revenue period">
+     <a id="rf-previous"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></a>
+     <strong id="rf-period-label"></strong>
+     <a id="rf-next"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></a>
+    </nav>
+    <div class="rf-period-meta"><span id="rf-asof">Loading revenue…</span><span id="rf-saved"></span></div>
+   </div>
+   <section id="rf-annual" aria-label="Annual revenue" hidden></section>
    <div id="rf-overview" hidden>
     <textarea id="rf-summary" aria-label="Slack summary to copy" readonly hidden></textarea>
-    <div class="rf-goal">
-    <div class="rf-total" id="rf-total">—</div><p class="rf-target-copy" id="rf-target-copy">Month to date · target —</p>
-    <div class="rf-progress" role="progressbar" aria-label="Monthly revenue goal" aria-valuemin="0" aria-valuemax="100"><span></span></div><div class="rf-progress-copy"><span id="rf-percent"></span><span id="rf-remaining">— to go</span></div>
-    </div>
     <div class="rf-charts">
     <section class="rf-growth" aria-labelledby="rf-cumulative-title">
-     <div class="rf-chart-heading">
-      <div>
-       <h4 id="rf-cumulative-title">Month-to-date revenue</h4>
-       <p id="rf-cumulative-detail" class="rf-muted"></p>
+     <div class="rf-metrics">
+      <div class="rf-metric rf-actual">
+       <h4 id="rf-cumulative-title">Month to date</h4>
+       <div class="rf-total" id="rf-total">—</div>
+       <p id="rf-cumulative-detail"></p>
       </div>
-      <div id="rf-forecast" hidden>
-       <div class="rf-estimate"><span id="rf-forecast-date"></span> <strong id="rf-forecast-total"></strong></div>
-       <div id="rf-forecast-gap"></div>
+      <div class="rf-metric" id="rf-forecast" hidden>
+       <h4 id="rf-forecast-date"></h4>
+       <div class="rf-total" id="rf-forecast-total"></div>
+       <p id="rf-forecast-gap"></p>
+      </div>
+      <div class="rf-metric rf-goal">
+       <h4>Monthly target</h4>
+       <div class="rf-total" id="rf-target-copy"></div>
+       <div class="rf-progress" role="progressbar" aria-label="Monthly revenue goal" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+       <div class="rf-progress-copy"><span id="rf-percent"></span><span id="rf-remaining"></span></div>
       </div>
      </div>
      <div id="revenueChart"></div>
      <div id="rf-pace" hidden></div>
     </section>
     <section class="rf-growth" aria-labelledby="rf-growth-title">
-     <h4 id="rf-growth-title">Daily revenue change</h4>
-     <p id="rf-growth-detail"></p>
+     <div class="rf-chart-heading">
+      <h4 id="rf-growth-title">Daily revenue change</h4>
+      <p id="rf-growth-detail"></p>
+     </div>
      <div id="rf-growth-chart"></div>
     </section>
     </div>
@@ -500,10 +517,11 @@
     </template>
 
     <script defer src="../../assets/js/searchable-select.js?v=20261010-2"></script>
-    <script defer src="./revenue-model.js?v=20261216-forecast"></script>
-    <script defer src="./revenue.js?v=20261216-forecast"></script>
+    <script defer src="./revenue-model.js?v=20261229-charts"></script>
+    <script defer src="./revenue-charts.js?v=20261229-charts"></script>
+    <script defer src="./revenue.js?v=20261229-charts"></script>
     <script defer src="./daybook-plan.js?v=20261228-standup"></script>
     <script defer src="./daybook-recovery.js?v=20261228-standup"></script>
-    <script defer src="./app.js?v=20261228-standup"></script>
+    <script defer src="./app.js?v=20261229-charts"></script>
   </body>
 </html>

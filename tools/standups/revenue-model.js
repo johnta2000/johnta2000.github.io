@@ -27,6 +27,30 @@
  const bofa=v=>(v.bofa??0)+(v.bofaMonthly??0);
  const acquisitions=v=>(v.chase??0)+bofa(v)+(v.bilt??0);
  const daysInMonth=date=>new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7)),0)).getUTCDate();
+ // Moving the calendar follows the standup date. Land on the last day of
+ // a finished period, or today when returning to the current period.
+ function periodDate(date,step,annual,today){
+  const end=new Date(date+'T12:00:00Z');
+  if(annual)end.setUTCFullYear(end.getUTCFullYear()+step,11,31);
+  else end.setUTCMonth(end.getUTCMonth()+step+1,0);
+  const last=end.toISOString().slice(0,10);
+  return last.slice(0,annual?4:7)===today.slice(0,annual?4:7)?today:last;
+ }
+ function sourceTotals(rows){
+  return [
+   {label:'Compliance',read:v=>v.compliance},
+   {label:'Acquisition commissions',read:v=>[v.chase,v.bofa,v.bofaMonthly,v.bilt].some(n=>n!=null)?acquisitions(v):null},
+   {label:'nextcard',read:v=>v.nextcard},
+  ].map(({label,read})=>{
+   const amounts=rows.map(row=>read(row.values)).filter(n=>n!=null);
+   return {label,cents:amounts.length?amounts.reduce((sum,n)=>sum+n,0):null};
+  });
+ }
+ function annualSummary(rows){
+  const totalCents=rows.reduce((sum,row)=>sum+row.totalCents,0);
+  const best=rows.reduce((top,row)=>!top||row.totalCents>top.totalCents?row:top,null);
+  return {totalCents,averageCents:rows.length?Math.round(totalCents/rows.length):null,best,sources:sourceTotals(rows)};
+ }
  function monthEndForecast(rows,record,target){
   // Snapshots are cumulative. Only the change in variable revenue sets the pace.
   const month=record.date.slice(0,7);
@@ -70,5 +94,5 @@
   return '<p><strong>'+escape(reportDate(date))+':</strong></p>'+
    '<p><strong>Revenue: '+escape(money(total(v)))+' MTD</strong>'+(target!==null?' (target: '+escape(money(target))+')':'')+'</p>'+list(slackItems(v));
  }
- return {amounts,counts,fields,empty,comma,money,exactMoney,parse,total,bofa,acquisitions,daysInMonth,monthEndForecast,dateLabel,slack,slackHtml};
+ return {amounts,counts,fields,empty,comma,money,exactMoney,parse,total,bofa,acquisitions,daysInMonth,monthEndForecast,periodDate,annualSummary,sourceTotals,dateLabel,slack,slackHtml};
 });

@@ -26,9 +26,20 @@ publishes a versioned shared snapshot. Conflicting writes cannot silently replac
 another snapshot or draft. A temporary browser recovery copy covers failed saves;
 the shared backend remains the primary store. No private values belong in URLs.
 
-Examples of directly navigable views:
+Monthly opens on the standup date. Use the period arrows to visit the end of
+an earlier month or return to today. The line shows recorded totals up to
+the selected report. Selecting a point or daily change opens that date.
+
+Annual reads the latest published report for each month of the selected
+calendar year, including the current partial month. The total, average and
+best month exclude missing reports, private drafts and forecasts. A saved
+zero is a report. Each bar links to that month's last reported day. The
+vertical marker shows its monthly target when one is available.
+
+Direct links include
 
 - `?view=general&date=2026-11-11`
+- `?view=general&date=2026-11-11&revenue=annual`
 - `?view=general&date=2026-11-11&revenue=edit`
 - `?view=general&date=2026-11-11&revenue=history`
 - `?view=Vivek&date=2026-11-11&tab=comments`
@@ -37,8 +48,9 @@ Authentication preserves these destinations. Browser Back/Forward and reload
 restore the selected date, person, mobile tab, revenue form/history, Spotlight,
 and saved comment threads. Each history row is a real dated link.
 
-`node scripts/standups/deploy-revenue.cjs` validates against the current deployed
-backend; add `--apply` to publish. It preserves unrelated deployed modules, tables,
+`node scripts/standups/deploy-revenue.cjs --functions-only` validates a query
+change against the deployed schema. Add `--apply` to publish. Omit
+`--functions-only` for an initial table installation. The script preserves unrelated deployed modules, tables,
 and authentication and creates a private local backup before changing anything.
 `import-revenue.cjs PRIVATE_FILE --apply` imports an authorized initial snapshot
 through an internal function and refuses to overwrite an existing date. Keep

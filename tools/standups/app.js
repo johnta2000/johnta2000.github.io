@@ -146,12 +146,13 @@ function initStandups() {
   revenueController = window.StandupRevenue.create(document.querySelector('#standupRevenue'), {
     owner: () => viewerEmail,
     load: date => convexQuery('standupRevenue:load', {teamId:TEAM_ID,date}),
+    loadYear: year => convexQuery('standupRevenue:annual', {teamId:TEAM_ID,year}),
     saveDraft: args => convexMutation('standupRevenue:saveDraft', {teamId:TEAM_ID,...args}),
     publish: args => convexMutation('standupRevenue:publish', {teamId:TEAM_ID,...args}),
     modeChanged: () => syncStandupUrl(),
     dateUrl: (date, mode='history') => standupRevenueUrl(date,mode),
     navigateDate: async (date, mode='history') => {
-      if(!await revenueController.flush()) return;
+      if(!await flushDailyNotesAutosave() || !await revenueController.flush()) return;
       history.pushState({},'',standupRevenueUrl(date,mode));
       window.dispatchEvent(new PopStateEvent('popstate'));
     },
@@ -3239,7 +3240,7 @@ function readStandupRoute() {
   const compare = routeDate(p.get("compare"));
   return {
     person, date, tab: p.get("tab"),
-    revenue: ["summary", "edit", "history"].includes(p.get("revenue")) ? p.get("revenue") : "summary",
+    revenue: ["summary", "edit", "history", "annual"].includes(p.get("revenue")) ? p.get("revenue") : "summary",
     spotlight: p.get("spotlight") === "1", dialog: p.get("dialog"), comment: p.get("comment"),
     plan: ["open", "closed"].includes(p.get("plan")) ? p.get("plan") : null,
     teamClosed: p.get("sidebar") === "closed", detailsClosed: p.get("details") === "closed",

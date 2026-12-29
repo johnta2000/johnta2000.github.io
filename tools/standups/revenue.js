@@ -12,13 +12,115 @@ window.StandupRevenue={create(root,api){
  function status(message,error=false){rf('status').textContent=message;rf('status').style.color=error?'var(--rf-danger)':'';}
  function draftTotals(){rf('draft-total').textContent=M.money(M.total(state.values));rf('bofa-draft-total').textContent=M.money(M.bofa(state.values));}
  function fields(){rf('date').value=state.date||'';rf('date').readOnly=true;rf('date').setAttribute('aria-label','Revenue date; change it using standup date navigation');for(const [key,id]of Object.entries(fieldIds)){if(document.activeElement!==rf(id))rf(id).value=state.values[key]===null?'':(M.counts.includes(key)?M.comma(state.values[key]):M.exactMoney(state.values[key]).slice(1));}if(document.activeElement!==rf('target'))rf('target').value=state.target===null?'':M.exactMoney(state.target).slice(1);draftTotals();}
- function setMode(mode,{route=true}={}){state.mode=['summary','edit','history'].includes(mode)?mode:'summary';render();if(route)api.modeChanged(state.mode);}
+ const charts = window.StandupRevenueCharts;
+ let yearRequest = null;
+ function setMode(mode,{route=true}={}){
+  state.mode=['summary','edit','history','annual'].includes(mode)?mode:'summary';
+  render();
+  if(route)api.modeChanged(state.mode);
+ }
+ for (const [id,mode] of [['monthly-tab','summary'],['annual-tab','annual']]) {
+  rf(id).addEventListener('click',event=>{
+   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();
+   setMode(mode);
+  });
+ }
+ for (const id of ['previous','next']) {
+  rf(id).addEventListener('click',event=>{
+   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();
+   if(rf(id).hasAttribute('href'))api.navigateDate(rf(id).dataset.date,state.mode==='annual'?'annual':'summary');
+  });
+ }
+ function periodControls(annual,editing){
+  root.querySelector('.rf-views').hidden=editing;
+  root.querySelector('.rf-heading-actions').hidden=annual||editing;
+  root.querySelector('.rf-period-nav').hidden=editing;
+  root.querySelector('.rf-history').hidden=annual||editing;
+  rf('saved').hidden=annual;
+  rf('status').hidden=annual;
+  rf('annual').hidden=!annual;
+  if(!state.date)return;
+  const today=toDateInputValue(new Date()),year=state.date.slice(0,4);
+  rf('period-label').textContent=annual?year:charts.monthName(state.date)+' '+year;
+  for(const [id,selected,mode] of [['monthly-tab',!annual,'summary'],['annual-tab',annual,'annual']]){
+   rf(id).href=api.dateUrl(state.date,mode);
+   if(selected)rf(id).setAttribute('aria-current','page');
+   else rf(id).removeAttribute('aria-current');
+  }
+  for(const [id,step,label] of [['previous',-1,'Previous'],['next',1,'Next']]){
+   const link=rf(id),date=M.periodDate(state.date,step,annual,today);
+   link.dataset.date=date;
+   link.setAttribute('aria-label',label+(annual?' revenue year':' revenue month'));
+   if(step>0&&date.slice(0,annual?4:7)>today.slice(0,annual?4:7)){
+    link.removeAttribute('href');
+    link.setAttribute('aria-disabled','true');
+   }else{
+    link.removeAttribute('aria-disabled');
+    link.href=api.dateUrl(date,annual?'annual':'summary');
+   }
+  }
+ }
+ async function loadAnnual(){
+  const year=state.date.slice(0,4),container=rf('annual');
+  if(yearRequest?.year===year)return;
+  const request=yearRequest={year};
+  container.setAttribute('aria-busy','true');
+  container.textContent='Loading annual revenue…';
+  try{
+   const rows=await api.loadYear(year);
+   if(request!==yearRequest)return;
+   charts.annual(container,year,rows,api);
+   rf('asof').textContent=rows.length+' of 12 months reported';
+  }catch{
+   if(request!==yearRequest)return;
+   const retry=document.createElement('button');
+   retry.type='button';
+   retry.textContent='Try again';
+   retry.onclick=()=>{yearRequest=null;loadAnnual();};
+   container.replaceChildren('Annual revenue could not load. ',retry);
+  }finally{
+   if(request===yearRequest)container.setAttribute('aria-busy','false');
+  }
+ }
  function render(){
   const data=state.data,record=data?.selected||data?.previous,v=record?.values||M.empty(),total=record?M.total(v):0,target=data?.target?.targetCents??null,ratio=target?total/target*100:0;
-  root.setAttribute('aria-busy',String(state.loading));rf('update').disabled=state.loading||!data;
-  rf('update').hidden=state.mode==='edit';rf('update').setAttribute('aria-expanded',String(state.mode==='edit'));rf('form').hidden=state.mode!=='edit';rf('overview').hidden=state.mode==='edit'||!record;$('revenueEmpty').hidden=state.mode==='edit'||Boolean(record)||state.loading;
+  const annual=state.mode==='annual',editing=state.mode==='edit';
+  root.setAttribute('aria-busy',String(state.loading));
+  periodControls(annual,editing);
+  rf('update').disabled=state.loading||!data;
+  rf('update').hidden=editing;
+  rf('update').setAttribute('aria-expanded',String(editing));
+  rf('form').hidden=!editing;
+  rf('overview').hidden=annual||editing||!record;
+  const empty=$('revenueEmpty');
+  empty.hidden=annual||editing||Boolean(record)||!data;
+  if(annual){
+   if(yearRequest?.year!==state.date?.slice(0,4))rf('asof').textContent='';
+   if(state.date)loadAnnual();
+   return;
+  }
+  yearRequest=null;
+  if(!empty.hidden){
+   const latest=data.history.at(-1);
+   empty.textContent=latest?'No revenue reported through '+M.dateLabel(state.date)+'. ':'No revenue reported this month yet.';
+   if(latest){
+    const link=document.createElement('a');
+    link.textContent='View '+M.dateLabel(latest.date)+' report';
+    charts.linkToReport(link,latest.date,api);
+    empty.append(link);
+   }
+  }
   rf('asof').textContent=state.loading?'Loading revenue…':record?(data.selected?'As of ':'Latest update: ')+M.dateLabel(record.date)+(data.selected?'':` · no update for ${M.dateLabel(state.date)}`):state.date?`As of ${M.dateLabel(state.date)}`:'';
-  rf('total').textContent=M.money(total);rf('target-copy').textContent='Month to date'+(target!==null?' · target '+M.money(target):'');rf('percent').textContent=target?ratio.toFixed(1)+'% of target':'Monthly target not entered';rf('remaining').textContent=target?(total>target?M.money(total-target)+' above target':M.money(target-total)+' to go'):'';root.querySelector('.rf-progress span').style.width=Math.min(100,ratio)+'%';root.querySelector('.rf-progress').setAttribute('aria-valuenow',String(Math.min(100,ratio)));
+  rf('total').textContent=M.money(total);
+  rf('target-copy').textContent=target!==null?M.money(target):'—';
+  rf('percent').textContent=target?ratio.toFixed(1)+'% of target':'No target set';
+  rf('remaining').textContent=target?(total>target?M.money(total-target)+' above':M.money(target-total)+' to go'):'';
+  const progress=root.querySelector('.rf-progress');
+  progress.hidden=!target;
+  progress.firstElementChild.style.width=Math.min(100,ratio)+'%';
+  progress.setAttribute('aria-valuenow',String(Math.min(100,ratio)));
   for(const [key,id]of Object.entries(fieldIds)){const out=rf(id+'-out');if(!out)continue;if(M.counts.includes(key)){const n=v[key];out.textContent=n===null?'Count not entered':M.comma(n)+' '+(key==='nextcardSubscriptions'?'subscription':'acquisition')+(n===1?'':'s');}else out.textContent=M.money(v[key]);}
   rf('bofa-total-out').textContent=M.money(M.bofa(v));rf('acquisitions-out').textContent=M.money(M.acquisitions(v));rf('saved').textContent=record?'Saved '+new Date(record.updatedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
   rf('slack').disabled=!record;rf('summary').value=record?M.slack(record.date,v,target):'';
@@ -51,8 +153,8 @@ window.StandupRevenue={create(root,api){
   const gain = Math.max(0, ...changes.map(change => change.cents));
   const loss = Math.max(0, ...changes.map(change => -change.cents));
   const range = gain + loss || 1;
-  const top = 12, height = 98, zero = top + height * gain / range;
-  const dayCount = new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7)),0).getDate();
+  const top = 10, height = 80, zero = top + height * gain / range;
+  const dayCount = M.daysInMonth(selectedDate);
   const plot = document.createElement('div');
   plot.className = 'rf-growth-plot';
   plot.style.setProperty('--days', dayCount);
@@ -137,41 +239,7 @@ window.StandupRevenue={create(root,api){
   const target=state.data.target?.targetCents;
   const forecast=M.monthEndForecast(rows,record,target);
   showForecast(forecast,target);
-  const chart = $('revenueChart');
-  const detail = rf('cumulative-detail');
-  const description = row => '$' + M.comma(row.totalCents / 100) + ' through ' + M.dateLabel(row.date);
-  detail.textContent = description(record);
-  chart.replaceChildren();
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  const width = Math.max(200, chart.clientWidth), height = 170;
-  svg.classList.add('revenue-chart');
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Month-to-date revenue by report date. ' + description(record)
-   +(forecast?'. Projected '+M.money(forecast.projectedCents)+' by '+M.dateLabel(forecast.date):''));
-  const left = 54, right = 20, top = 20, bottom = 30;
-  const days = M.daysInMonth(record.date);
-  const max = Math.max(1, ...rows.map(row => row.totalCents), target || 0, forecast?.projectedCents || 0) * 1.2;
-  const x = day => left + (day - 1) / (days - 1) * (width - left - right);
-  const y = value => height - bottom - value / max * (height - top - bottom);
-  const node=(name,attrs,text)=>{const el=document.createElementNS(svgNS,name);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;svg.append(el);return el;};
-  const sub='var(--rf-sub)',line='var(--rf-line)';for(const value of [0,max/2,max]){node('line',{x1:left,x2:width-right,y1:y(value),y2:y(value),stroke:line});node('text',{x:left-8,y:y(value)+4,'text-anchor':'end',fill:sub,'font-size':11},M.money(Math.round(value)));}
-  for(const day of [1,15,days])node('text',{x:x(day),y:height-12,'text-anchor':'middle',fill:sub,'font-size':12},state.date.slice(5,7)+'/'+day);
-  if(target){
-   node('line',{x1:left,x2:width-right,y1:y(target),y2:y(target),stroke:sub,'stroke-dasharray':'4 4'});
-   const nearEnd=forecast&&Math.abs(y(forecast.projectedCents)-y(target))<18;
-   node('text',{x:width-right-(nearEnd?10:0),y:y(target)-6,'text-anchor':'end',fill:sub,'font-size':11,
-    stroke:'#f7f9fc','stroke-width':3,'paint-order':'stroke'},'Target '+M.money(target));
-  }
-  if(forecast){
-   const color='var(--forecast-color)';
-   const endX=x(days),endY=y(forecast.projectedCents);
-   node('line',{class:'rf-projection',x1:x(Number(record.date.slice(8))),y1:y(record.totalCents),
-    x2:endX,y2:endY,stroke:color,'stroke-width':2.5,'stroke-dasharray':'6 5'});
-   node('circle',{cx:endX,cy:endY,r:4.5,fill:'white',stroke:color,'stroke-width':2.5});
-  }
-  node('polyline',{points:rows.map(row=>x(Number(row.date.slice(8)))+','+y(row.totalCents)).join(' '),fill:'none',stroke:'var(--rf-blue)','stroke-width':2.5});for(const row of rows){const dot=node('circle',{cx:x(Number(row.date.slice(8))),cy:y(row.totalCents),r:row.date===record.date?5:3.5,fill:'var(--rf-blue)'});const title=document.createElementNS(svgNS,'title');title.textContent=description(row);dot.append(title);}chart.append(svg);
+  charts.monthly($('revenueChart'),rf('cumulative-detail'),rows,record,target,forecast,api);
  }
  async function load(date,{force=false,preserve=false}={}){
   if(date===state.date&&state.data&&!force)return;
@@ -214,7 +282,15 @@ window.StandupRevenue={create(root,api){
   try{await navigator.clipboard.writeText(text);rf('summary').hidden=true;status('Copied as plain text; formatted copying is unavailable in this browser.');}
   catch{rf('summary').hidden=false;rf('summary').focus();rf('summary').select();status('Select and copy the Slack summary.');}
  });
- window.addEventListener('resize',()=>{const record=state.data?.selected||state.data?.previous;if(record&&!rf('overview').hidden)cumulativeRevenue(state.data.history,record);});
+ // Sidebars change the available width without firing a window resize.
+ let chartWidth=0;
+ new ResizeObserver(([entry])=>{
+  const width=Math.round(entry.contentRect.width);
+  if(chartWidth===width)return;
+  chartWidth=width;
+  const record=state.data?.selected||state.data?.previous;
+  if(width&&record&&!rf('overview').hidden)cumulativeRevenue(state.data.history,record);
+ }).observe($('revenueChart'));
  window.addEventListener('beforeunload',event=>{if(state.dirty||state.invalid||saving){cache();event.preventDefault();event.returnValue='';}});
  return {load,flush,setMode,get mode(){return state.mode;},get date(){return state.date;},get dirty(){return state.dirty;}};
 }};
