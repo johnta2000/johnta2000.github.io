@@ -359,6 +359,12 @@
     "file": "tools/standups/index.html"
   },
   {
+    "path": "/tools/token-goblin/",
+    "file": "tools/token-goblin/index.html",
+    "analytics": false,
+    "title": "Token Goblin · AI plan to API cost calculator"
+  },
+  {
     "app": "tranquil-connect",
     "path": "/tools/tranquil-connect/",
     "file": "tools/tranquil-connect/index.html"
