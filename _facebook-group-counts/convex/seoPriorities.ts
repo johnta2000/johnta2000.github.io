@@ -30,7 +30,12 @@ async function viewer(ctx: QueryCtx) {
   const members: {id:string, email:string, name:string}[] = JSON.parse(process.env.SEO_PRIORITIES_MEMBERS || "[]");
   const member = members.find(m => m.email === identity.email!.trim().toLowerCase());
   if (!member) throw new ConvexError("ACCESS_REQUIRED");
-  return {me: member.id, members: members.map(({id,name}) => ({id,name}))};
+  // A task owner need not be a viewer. Keep assignment-only addresses out
+  // of the login check and expose only stable IDs and names to the client.
+  const extra: {id:string, name:string}[] = JSON.parse(process.env.SEO_PRIORITIES_ASSIGNEES || "[]");
+  const roster = members.map(({id,name}) => ({id,name}));
+  const assignees = [...roster, ...extra.map(({id,name}) => ({id,name}))];
+  return {me: member.id, members: roster, assignees};
 }
 async function progress(ctx:QueryCtx) {
   const row = await read(ctx,key.work);
@@ -59,7 +64,7 @@ export const change = mutation({
     const user = await viewer(ctx);
     if (!/^[a-f0-9]{10}$/.test(id) || !JSON.parse((await read(ctx,key.ids))?.value || "[]").includes(id))
       throw new ConvexError("UNKNOWN_TASK");
-    if ("owner" in edit && edit.owner !== "" && !user.members.some(m=>m.id===edit.owner))
+    if ("owner" in edit && edit.owner !== "" && !user.assignees.some(m=>m.id===edit.owner))
       throw new ConvexError("UNKNOWN_OWNER");
     if ("decision" in edit) {
       const articles: Record<string,boolean> = JSON.parse((await read(ctx,key.articles))?.value || "{}");
