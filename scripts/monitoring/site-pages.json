@@ -329,6 +329,12 @@
     "title": "nextcard SEO — John Ta"
   },
   {
+    "path": "/tools/seo/priorities/",
+    "file": "tools/seo/priorities/index.html",
+    "analytics": false,
+    "title": "SEO priorities · John Ta"
+  },
+  {
     "app": "seometadata",
     "path": "/tools/seometadata/",
     "file": "tools/seometadata/index.html",
